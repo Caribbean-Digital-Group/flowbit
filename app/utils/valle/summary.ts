@@ -7,13 +7,44 @@ import type { SalesKpis } from '~/types/sales.types'
 import type { DashboardSnapshot } from '../dashboardSnapshot'
 import type { LocationId } from './types'
 
+/** Acción rápida que se puede ejecutar sobre un elemento sin salir del valle. */
+export type QuickActionKey =
+  | 'complete-task'
+  | 'approve'
+  | 'reject'
+  | 'done-activity'
+  | 'complete-mission'
+  | 'edit-mission'
+  | 'cancel-mission'
+
+export interface ItemAction {
+  key: QuickActionKey
+  label: string
+  tone: 'primary' | 'danger' | 'neutral'
+}
+
+export type AgendaKind = 'task' | 'approval' | 'activity' | 'mission'
+
 export interface ValleAgendaItem {
   id: string
-  kind: 'task' | 'approval' | 'activity'
+  kind: AgendaKind
   title: string
   subtitle: string
   route: string
   overdue: boolean
+  /** Registro sobre el que actúan las acciones (en una aprobación, la solicitud). */
+  targetId: string
+  actions: ItemAction[]
+}
+
+export const AGENDA_ACTIONS: Record<AgendaKind, ItemAction[]> = {
+  task: [{ key: 'complete-task', label: 'Completar', tone: 'primary' }],
+  approval: [
+    { key: 'approve', label: 'Aprobar', tone: 'primary' },
+    { key: 'reject', label: 'Rechazar', tone: 'danger' }
+  ],
+  activity: [{ key: 'done-activity', label: 'Hecho', tone: 'primary' }],
+  mission: [{ key: 'complete-mission', label: 'Cumplir', tone: 'primary' }]
 }
 
 export interface ValleDepartment {
@@ -41,7 +72,10 @@ export interface ValleWorldData {
   /** Datos que se piden al entrar a su edificio. `null` = aún sin cargar o sin acceso. */
   departments: ValleDepartment[] | null
   payrollPeriods: VallePayrollPeriod[] | null
+  /** Pendientes propios: tareas, aprobaciones, seguimientos y misiones asignadas. */
   agenda: ValleAgendaItem[] | null
+  /** Misiones abiertas del resto del equipo y las que no tienen responsable. */
+  teamMissions: LocationItem[] | null
 }
 
 export const emptyWorldData = (currency = 'MXN'): ValleWorldData => ({
@@ -54,7 +88,8 @@ export const emptyWorldData = (currency = 'MXN'): ValleWorldData => ({
   lowStock: null,
   departments: null,
   payrollPeriods: null,
-  agenda: null
+  agenda: null,
+  teamMissions: null
 })
 
 export type MarkerKey = 'collected' | 'expenses' | 'profit' | 'forecast' | 'receivable' | 'lowStock' | 'pending'
@@ -202,6 +237,17 @@ export interface LocationItem {
   subtitle: string
   route: string
   flag?: string
+  /** Presentes cuando el elemento admite acciones rápidas. */
+  kind?: AgendaKind
+  targetId?: string
+  actions?: ItemAction[]
+}
+
+export interface LocationSection {
+  title: string
+  items: LocationItem[]
+  /** Texto cuando la sección no tiene elementos. */
+  emptyText: string
 }
 
 export interface LocationSummary {
@@ -212,6 +258,8 @@ export interface LocationSummary {
   items: LocationItem[]
   /** Mensaje cuando no hay datos que mostrar (sin acceso o aún sin registros). */
   emptyNote: string | null
+  /** Listas adicionales, como los pendientes propios de ese módulo. */
+  sections?: LocationSection[]
 }
 
 const count = (value: number): string => new Intl.NumberFormat('es-MX').format(value)
@@ -220,6 +268,26 @@ const NO_DATA = 'No pude leer estos datos. Puede que tu rol no tenga acceso o qu
 
 const blank = (liveLine: string, emptyNote: string | null = NO_DATA): LocationSummary =>
   ({ liveLine, stats: [], itemsTitle: '', items: [], emptyNote })
+
+const agendaToItem = (item: ValleAgendaItem): LocationItem => ({
+  id: `${item.kind}-${item.id}`,
+  title: item.title,
+  subtitle: item.subtitle,
+  route: item.route,
+  flag: item.overdue ? 'Atrasada' : undefined,
+  kind: item.kind,
+  targetId: item.targetId,
+  actions: item.actions
+})
+
+/** Pendientes propios de un tipo, para mostrarlos en el lugar de su módulo. */
+const ownSection = (data: ValleWorldData, kind: AgendaKind, title: string, emptyText: string): LocationSection[] =>
+  data.agenda === null
+    ? []
+    : [{ title, items: data.agenda.filter(item => item.kind === kind).slice(0, 8).map(agendaToItem), emptyText }]
+
+const withSections = (summary: LocationSummary, sections: LocationSection[]): LocationSummary =>
+  sections.length ? { ...summary, sections: [...(summary.sections ?? []), ...sections] } : summary
 
 export const buildLocationSummary = (id: LocationId, data: ValleWorldData): LocationSummary => {
   const money = (amount: number) => formatValleMoney(amount, data.currency)
@@ -327,7 +395,7 @@ export const buildLocationSummary = (id: LocationId, data: ValleWorldData): Loca
       if (!snapshot) return blank('No pude leer el embudo de ventas.')
       const { crm, attention } = snapshot
       const weighted = weightedPipeline(snapshot, data.currency) ?? 0
-      return {
+      return withSections({
         liveLine: attention.crm_overdue_activities > 0
           ? `Hay ${plural(attention.crm_overdue_activities, 'seguimiento vencido', 'seguimientos vencidos')} en ${plural(attention.crm_leads_with_overdue, 'lead', 'leads')}.`
           : `Tienes ${plural(crm.open_count, 'lead abierto', 'leads abiertos')} y los seguimientos van al día.`,
@@ -348,13 +416,13 @@ export const buildLocationSummary = (id: LocationId, data: ValleWorldData): Loca
           flag: l.is_rotting ? 'Estancado' : undefined
         })),
         emptyNote: null
-      }
+      }, ownSection(data, 'activity', 'Tus seguimientos', 'No tienes seguimientos pendientes.'))
     }
 
     case 'taller': {
       if (!snapshot) return blank('No pude leer los proyectos.')
       const overdue = snapshot.attention.overdue_tasks
-      return {
+      return withSections({
         liveLine: overdue > 0
           ? `Hay ${plural(overdue, 'tarea vencida', 'tareas vencidas')} en los proyectos.`
           : `Hay ${plural(snapshot.counts.active_projects, 'proyecto en curso', 'proyectos en curso')} y ninguna tarea vencida.`,
@@ -372,13 +440,13 @@ export const buildLocationSummary = (id: LocationId, data: ValleWorldData): Loca
           flag: t.is_overdue ? 'Vencida' : undefined
         })),
         emptyNote: null
-      }
+      }, ownSection(data, 'task', 'Tus tareas', 'No tienes tareas pendientes.'))
     }
 
     case 'ayuntamiento': {
       if (!snapshot) return blank('No pude leer las aprobaciones.')
       const pending = snapshot.attention.pending_approvals
-      return {
+      return withSections({
         liveLine: pending > 0
           ? `Hay ${plural(pending, 'solicitud en revisión', 'solicitudes en revisión')}.`
           : 'No hay solicitudes en revisión.',
@@ -393,7 +461,7 @@ export const buildLocationSummary = (id: LocationId, data: ValleWorldData): Loca
           route: `/admin/approval-requests/${r.id}`
         })),
         emptyNote: null
-      }
+      }, ownSection(data, 'approval', 'Por decidir o revisar', 'No tienes aprobaciones pendientes.'))
     }
 
     case 'gremio': {
@@ -466,7 +534,15 @@ export const buildLocationSummary = (id: LocationId, data: ValleWorldData): Loca
 
     case 'tablon': {
       if (data.agenda === null) return blank('Estoy leyendo tu agenda…', null)
-      if (data.agenda.length === 0) return blank('No tienes misiones pendientes. ¡Todo al día!', 'Cuando te asignen tareas, aprobaciones o seguimientos, aparecerán aquí.')
+      const team: LocationSection[] = data.teamMissions === null
+        ? []
+        : [{ title: 'Misiones del equipo', items: data.teamMissions, emptyText: 'No hay otras misiones abiertas en el equipo.' }]
+      if (data.agenda.length === 0) {
+        return withSections(
+          blank('No tienes misiones pendientes. ¡Todo al día!', 'Cuando te asignen misiones, tareas, aprobaciones o seguimientos, aparecerán aquí.'),
+          team
+        )
+      }
       const overdue = data.agenda.filter(item => item.overdue).length
       const of = (kind: ValleAgendaItem['kind']) => data.agenda?.filter(item => item.kind === kind).length ?? 0
       return {
@@ -474,20 +550,16 @@ export const buildLocationSummary = (id: LocationId, data: ValleWorldData): Loca
           ? `Tienes ${plural(data.agenda.length, 'misión', 'misiones')}; ${plural(overdue, 'está atrasada', 'están atrasadas')}.`
           : `Tienes ${plural(data.agenda.length, 'misión pendiente', 'misiones pendientes')}, todas en tiempo.`,
         stats: [
+          { label: 'Misiones', value: count(of('mission')) },
           { label: 'Tareas', value: count(of('task')) },
           { label: 'Aprobaciones', value: count(of('approval')) },
           { label: 'Seguimientos CRM', value: count(of('activity')) },
           { label: 'Atrasadas', value: count(overdue), tone: overdue ? 'bad' : 'good' }
         ],
         itemsTitle: 'Tus misiones',
-        items: data.agenda.slice(0, 8).map(item => ({
-          id: `${item.kind}-${item.id}`,
-          title: item.title,
-          subtitle: item.subtitle,
-          route: item.route,
-          flag: item.overdue ? 'Atrasada' : undefined
-        })),
-        emptyNote: null
+        items: data.agenda.slice(0, 12).map(agendaToItem),
+        emptyNote: null,
+        sections: team
       }
     }
 

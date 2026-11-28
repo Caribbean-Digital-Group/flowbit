@@ -85,7 +85,7 @@ flowbit/
 |---|---|---|
 | Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
-| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit) | `/valle-bit` | `useValleWorld`, `useValleAvatar` |
+| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones y acciones rápidas) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
 | Perfil | `/admin/profile` | — |
 | Configuración | `/admin/settings` | — |
@@ -94,8 +94,10 @@ flowbit/
 > Valle Bit es otra vista del mismo ERP, no un módulo con datos propios: reutiliza los composables del panel
 > (mismo RLS) y no calcula cifras por su cuenta. Motor propio en Canvas 2D y pixel art por código en
 > `app/utils/valle/` (puro, probado en `tests/utils/valle.test.ts`); el catálogo de lugares es
-> `app/utils/valle/locations.ts`. `valle_avatar` va por usuario, sin `company_id`. Tipos temporales en
-> `types/valle.types.ts`. Fases pendientes y decisiones: `docs/valle-bit.md`.
+> `app/utils/valle/locations.ts`. `valle_avatar` va por usuario, sin `company_id`. Las misiones (`valle_mission`)
+> solo se leen: alta, edición y estado van por los RPC `valle_*_mission`; aparecen también en la agenda y la campana.
+> Las acciones rápidas llaman a los RPC del panel, sin reglas propias. Tipos temporales en
+> `types/valle.types.ts`. Fase pendiente y decisiones: `docs/valle-bit.md`.
 
 ### CRM
 

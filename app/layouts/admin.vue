@@ -8,6 +8,8 @@ import type { PendingInvitation } from '~/composables/useMembership'
 import type { QuoteResponseNotice } from '~/composables/useOrderQuote'
 import type { ApprovalActivityRow } from '~/types/approval.types'
 import { APPROVAL_ACTIVITY_LABELS } from '~/utils/approvals'
+import type { ValleMissionRow } from '~/types/valle.types'
+import { isMissionOverdue, missionDifficultyLabel, missionDueLabel } from '~/utils/valle/missions'
 
 type TaskViewRow = Database['public']['Views']['v_project_tasks']['Row']
 type CrmActivityViewRow = Database['public']['Views']['v_crm_activities']['Row']
@@ -58,11 +60,14 @@ const { getOpenActivities: getOpenApprovalActivities, markRead: markApprovalActi
 const { getActivitiesByCompany } = useCrmActivity()
 const { getMyInvitations, respondInvitation } = useMembership()
 const { getUnseenQuoteResponses } = useOrderQuote()
+// Misiones de Valle Bit asignadas a la persona (TRY-81)
+const { getAssignedOpen: getAssignedMissions } = useValleMission()
 
 const assignedTasksPreview = ref<TaskViewRow[]>([])
 const pendingApprovalsPreview = ref<ApprovalActivityRow[]>([])
 const crmActivitiesPreview = ref<CrmActivityViewRow[]>([])
 const quoteResponsesPreview = ref<QuoteResponseNotice[]>([])
+const missionsPreview = ref<ValleMissionRow[]>([])
 const isTaskNotifOpen = ref(false)
 const isLoadingAssignedTasks = ref(false)
 const taskNotifRef = ref<HTMLElement | null>(null)
@@ -111,6 +116,7 @@ const taskNotifBadgeTotal = computed(
     + pendingApprovalCount.value
     + openCrmActivityCount.value
     + quoteResponsesPreview.value.length
+    + missionsPreview.value.length
 )
 
 const notificationBadgeLabel = computed(() => {
@@ -127,16 +133,19 @@ async function refreshTaskNotifPanel() {
     pendingApprovalsPreview.value = []
     crmActivitiesPreview.value = []
     quoteResponsesPreview.value = []
+    missionsPreview.value = []
     return
   }
   isLoadingAssignedTasks.value = true
   try {
-    const [tasks, approvals, activities, quoteResponses] = await Promise.all([
+    const [tasks, approvals, activities, quoteResponses, missions] = await Promise.all([
       getAssignedTasksForPartner(partnerId, companyId),
       getOpenApprovalActivities(companyId, partnerId, 30),
       getActivitiesByCompany(companyId),
-      getUnseenQuoteResponses(companyId)
+      getUnseenQuoteResponses(companyId),
+      getAssignedMissions(companyId, partnerId)
     ])
+    missionsPreview.value = missions
     assignedTasksPreview.value = tasks
     quoteResponsesPreview.value = quoteResponses
     pendingApprovalsPreview.value = approvals
@@ -217,6 +226,11 @@ function formatActivityScheduleShort(date: string | null): string {
 function openQuoteResponseFromNotif(notice: QuoteResponseNotice) {
   closeTaskNotif()
   navigateTo(`/admin/orders/${notice.id}`)
+}
+
+function openMissionFromNotif() {
+  closeTaskNotif()
+  navigateTo('/valle-bit?lugar=tablon')
 }
 
 function openCrmActivityFromNotif(activity: CrmActivityViewRow) {
@@ -1277,7 +1291,7 @@ const handleLogout = async () => {
                       Tu bandeja en esta empresa
                     </p>
                     <p class="mt-0.5 text-xs text-slate-500">
-                      Tareas y actividades de seguimiento donde eres responsable, y solicitudes donde eres aprobador asignado.
+                      Tareas, misiones y actividades de seguimiento donde eres responsable, y solicitudes donde eres aprobador asignado.
                     </p>
                   </div>
 
@@ -1327,6 +1341,39 @@ const handleLogout = async () => {
                                 </span>
                                 <span v-if="task.due_date" class="text-[10px] text-slate-400">
                                   Vence {{ formatTaskDueShort(task.due_date) }}
+                                </span>
+                              </div>
+                            </button>
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div v-if="missionsPreview.length > 0" class="border-t border-slate-100 pt-3">
+                        <p class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          Misiones de Valle Bit
+                        </p>
+                        <ul class="space-y-1">
+                          <li v-for="mission in missionsPreview" :key="mission.id">
+                            <button
+                              type="button"
+                              class="w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition hover:border-fuchsia-100 hover:bg-fuchsia-50/60"
+                              @click="openMissionFromNotif"
+                            >
+                              <p class="text-sm font-medium text-slate-900 line-clamp-2">
+                                {{ mission.title }}
+                              </p>
+                              <div class="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <span class="rounded-md bg-fuchsia-100 px-1.5 py-0.5 text-[10px] font-semibold text-fuchsia-800">
+                                  {{ missionDifficultyLabel(mission.difficulty) }}
+                                </span>
+                                <span
+                                  v-if="isMissionOverdue(mission, localDateKey())"
+                                  class="rounded-md bg-red-100 px-1.5 py-0.5 text-[10px] font-semibold text-red-700"
+                                >
+                                  Atrasada
+                                </span>
+                                <span class="text-[10px] text-slate-400">
+                                  {{ missionDueLabel(mission, localDateKey()) }}
                                 </span>
                               </div>
                             </button>

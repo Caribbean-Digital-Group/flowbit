@@ -20,7 +20,17 @@ interface GameCanvasApi {
 
 const authStore = useAuthStore()
 const { selectedCompanyId, selectedCompany } = storeToRefs(authStore)
-const { data, isLoading, load, loadLocation } = useValleWorld()
+const route = useRoute()
+const { data, isLoading, members, openMissions, load, loadLocation, refreshAfterAction, ensureMembers } = useValleWorld()
+const { getProjectsByCompany } = useProject()
+const {
+  dialog, dialogBusy, dialogError, busyItemId, toast,
+  run: runAction, openMissionForm, openTaskForm, confirmDialog, closeDialog
+} = useValleActions({
+  companyId: selectedCompanyId,
+  openMissions,
+  refresh: () => refreshAfterAction(selectedCompanyId.value)
+})
 const { avatar, isSynced, load: loadAvatar, save: saveAvatar } = useValleAvatar()
 
 const gameRef = ref<GameCanvasApi | null>(null)
@@ -45,6 +55,65 @@ const bitLocation = computed(() => openLocation.value ?? nearLocation.value)
 const bitLiveLine = computed(() => (bitLocation.value ? summaries.value[bitLocation.value.id].liveLine : null))
 
 const isPaused = computed(() => openId.value !== null || isBitBusy.value)
+
+/** Lo que dice Bit en el camino: lo urgente del día y, si las hay, las misiones propias. */
+const urgentLine = computed(() => {
+  const missions = data.value.agenda?.filter(item => item.kind === 'mission') ?? []
+  const late = missions.filter(item => item.overdue).length
+  const note = !missions.length
+    ? ''
+    : late
+      ? ` Tienes ${missions.length === 1 ? '1 misión' : `${missions.length} misiones`} en el Tablón; ${late === 1 ? '1 está atrasada' : `${late} están atrasadas`}.`
+      : ` Tienes ${missions.length === 1 ? '1 misión' : `${missions.length} misiones`} en el Tablón.`
+  return `${summaries.value.plaza.liveLine}${note}`
+})
+
+/** Personas del equipo a las que se puede asignar una misión o una tarea. */
+const assigneeOptions = computed(() =>
+  members.value
+    .filter(member => member.invitation_status === 'accepted' && member.is_active)
+    .map(member => ({ value: member.partner_id, label: member.partner_display_name || member.partner_name }))
+    .sort((a, b) => a.label.localeCompare(b.label, 'es')))
+
+const projectOptions = ref<{ value: string; label: string }[]>([])
+
+const dialogTitle = computed(() => {
+  const state = dialog.value
+  if (!state) return ''
+  if (state.type === 'mission') return state.missionId ? 'Editar misión' : 'Nueva misión'
+  if (state.type === 'task') return 'Nueva tarea de proyecto'
+  if (state.key === 'approve') return 'Aprobar solicitud'
+  if (state.key === 'reject') return 'Rechazar solicitud'
+  return 'Cancelar misión'
+})
+
+const dialogConfirmLabel = computed(() => {
+  const state = dialog.value
+  if (!state) return ''
+  if (state.type === 'mission') return state.missionId ? 'Guardar cambios' : 'Crear misión'
+  if (state.type === 'task') return 'Crear tarea'
+  if (state.key === 'approve') return 'Aprobar'
+  if (state.key === 'reject') return 'Rechazar'
+  return 'Cancelar misión'
+})
+
+const handleNewMission = async () => {
+  await ensureMembers(selectedCompanyId.value)
+  openMissionForm()
+}
+
+const handleNewTask = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId) return
+  const [projects] = await Promise.all([getProjectsByCompany(companyId), ensureMembers(companyId)])
+  projectOptions.value = projects
+    .filter(project => project.id && project.status !== 'completed' && project.status !== 'cancelled')
+    .map(project => ({ value: project.id as string, label: `${project.code ? `${project.code} · ` : ''}${project.name ?? 'Proyecto'}` }))
+  openTaskForm()
+}
+
+const isLocationId = (value: unknown): value is LocationId =>
+  typeof value === 'string' && VALLE_LOCATIONS.some(location => location.id === value)
 
 const enterLocation = (id: LocationId) => {
   openId.value = id
@@ -91,12 +160,15 @@ const onKeyDown = (event: KeyboardEvent) => {
   const target = event.target as HTMLElement | null
   if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
   if (event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.key.toLowerCase() === 'b' && !openId.value) isBitOpen.value = !isBitOpen.value
+  if (event.key.toLowerCase() === 'b' && !openId.value && !dialog.value) isBitOpen.value = !isBitOpen.value
 }
 
-watch(selectedCompanyId, companyId => {
+watch(selectedCompanyId, async companyId => {
   openId.value = null
-  void load(companyId)
+  closeDialog()
+  await load(companyId)
+  // Los pendientes propios se piden de una vez: Bit avisa de las misiones desde el camino.
+  void loadLocation('tablon', companyId)
 }, { immediate: true })
 
 onMounted(() => {
@@ -110,6 +182,8 @@ onMounted(() => {
   viewMode.value = saved === 'map' || saved === 'list' ? saved : prefersReducedMotion ? 'list' : 'map'
   window.addEventListener('keydown', onKeyDown)
   void loadAvatar()
+  // Enlace directo desde la agenda o la campana: /valle-bit?lugar=tablon
+  if (isLocationId(route.query.lugar)) enterLocation(route.query.lugar)
 })
 
 onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
@@ -198,7 +272,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       v-model:open="isBitOpen"
       :location="bitLocation"
       :live-line="bitLiveLine"
-      :urgent-line="summaries.plaza.liveLine"
+      :urgent-line="urgentLine"
       @go="goToLocation"
       @open-location="enterLocation"
       @busy-change="busy => (isBitBusy = busy)"
@@ -208,9 +282,33 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       v-if="openLocation && !isBitOpen"
       :location="openLocation"
       :summary="summaries[openLocation.id]"
+      :busy-item-id="busyItemId"
       @close="openId = null"
       @help="isBitOpen = true"
+      @action="runAction"
     >
+      <button
+        v-if="openLocation.id === 'tablon' && authStore.isSelectedCompanyAdmin && data.teamMissions !== null"
+        type="button"
+        class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-indigo-300 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        @click="handleNewMission"
+      >
+        <span aria-hidden="true">＋</span> Nueva misión
+      </button>
+      <p
+        v-if="openLocation.id === 'tablon' && data.agenda !== null && data.teamMissions === null"
+        class="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800"
+      >
+        Las misiones propias aún no están disponibles en esta empresa. Tus tareas, aprobaciones y seguimientos sí aparecen.
+      </p>
+      <button
+        v-if="openLocation.id === 'taller'"
+        type="button"
+        class="flex w-full items-center justify-center gap-2 rounded-xl border-2 border-dashed border-indigo-300 px-4 py-2.5 text-sm font-semibold text-indigo-700 transition-colors hover:bg-indigo-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
+        @click="handleNewTask"
+      >
+        <span aria-hidden="true">＋</span> Nueva tarea
+      </button>
       <ValleAvatarEditor
         v-if="openLocation.id === 'casa'"
         v-model="draftAvatar"
@@ -221,5 +319,70 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
         @save="handleSaveAvatar"
       />
     </ValleLocationPanel>
+
+    <ValleDialog
+      v-if="dialog"
+      :title="dialogTitle"
+      :confirm-label="dialogConfirmLabel"
+      :cancel-label="dialog.type === 'decision' ? 'Volver' : 'Cancelar'"
+      :tone="dialog.type === 'decision' && dialog.key !== 'approve' ? 'danger' : 'primary'"
+      :busy="dialogBusy"
+      :error="dialogError"
+      @confirm="confirmDialog"
+      @close="closeDialog"
+    >
+      <ValleMissionForm v-if="dialog.type === 'mission'" v-model="dialog.form" :assignees="assigneeOptions" :readonly="dialogBusy" />
+      <ValleTaskForm
+        v-else-if="dialog.type === 'task'"
+        v-model="dialog.form"
+        :projects="projectOptions"
+        :assignees="assigneeOptions"
+        :readonly="dialogBusy"
+      />
+      <div v-else class="space-y-3 text-sm text-slate-700">
+        <p class="font-semibold text-slate-900">{{ dialog.item.title }}</p>
+        <p class="text-slate-500">{{ dialog.item.subtitle }}</p>
+        <p v-if="dialog.key === 'cancel-mission'">
+          La misión dejará de aparecer en el Tablón y en la agenda de su responsable.
+        </p>
+        <template v-else>
+          <p v-if="dialog.key === 'approve'">
+            Tu aprobación queda registrada en la bitácora de la solicitud, igual que si la dieras desde el panel.
+            <NuxtLink :to="dialog.item.route" class="font-semibold text-indigo-700 hover:underline">Ver el detalle antes de decidir</NuxtLink>.
+          </p>
+          <label class="block">
+            <span class="mb-1 block font-semibold text-slate-800">
+              {{ dialog.key === 'reject' ? 'Motivo del rechazo' : 'Comentario' }}
+              <span v-if="dialog.key === 'approve'" class="font-normal text-slate-400">(opcional)</span>
+            </span>
+            <textarea
+              v-model="dialog.reason"
+              rows="3"
+              maxlength="1000"
+              class="w-full rounded-xl border border-slate-200 px-3 py-2 text-sm focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200"
+              :required="dialog.key === 'reject'"
+              :disabled="dialogBusy"
+            />
+          </label>
+        </template>
+      </div>
+    </ValleDialog>
+
+    <Transition
+      enter-active-class="transition duration-200"
+      enter-from-class="-translate-y-2 opacity-0"
+      leave-active-class="transition duration-150"
+      leave-to-class="opacity-0"
+    >
+      <p
+        v-if="toast"
+        class="absolute inset-x-3 top-28 z-[60] mx-auto flex max-w-sm items-start gap-2 rounded-2xl px-4 py-3 text-sm font-semibold shadow-xl"
+        :class="toast.tone === 'success' ? 'bg-emerald-600 text-white' : 'bg-rose-600 text-white'"
+        :role="toast.tone === 'error' ? 'alert' : 'status'"
+      >
+        <span aria-hidden="true">🤖</span>
+        <span>{{ toast.text }}</span>
+      </p>
+    </Transition>
   </main>
 </template>
