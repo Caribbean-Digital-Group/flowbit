@@ -2,6 +2,7 @@ import type { Ref } from 'vue'
 import type { ValleMissionRow } from '~/types/valle.types'
 import type { LocationItem, QuickActionKey } from '~/utils/valle/summary'
 import type { MissionFormData, ValleTaskFormData } from '~/utils/valle/missions'
+import type { SfxName } from '~/utils/valle/sound'
 import {
   createEmptyMissionForm,
   createEmptyValleTaskForm,
@@ -18,6 +19,8 @@ export type ValleDialogState =
 export interface ValleToast {
   text: string
   tone: 'success' | 'error'
+  /** Sonido del aviso: `undefined` usa el de su tono y `null` lo deja en silencio. */
+  sound?: SfxName | null
 }
 
 interface Options {
@@ -46,9 +49,9 @@ export const useValleActions = ({ companyId, openMissions, refresh }: Options) =
   const toast = ref<ValleToast | null>(null)
   let toastTimer: ReturnType<typeof setTimeout> | null = null
 
-  const notify = (text: string, tone: ValleToast['tone'] = 'success') => {
+  const notify = (text: string, tone: ValleToast['tone'] = 'success', sound?: SfxName | null) => {
     if (toastTimer) clearTimeout(toastTimer)
-    toast.value = { text, tone }
+    toast.value = { text, tone, sound }
     toastTimer = setTimeout(() => { toast.value = null }, TOAST_MS)
   }
 

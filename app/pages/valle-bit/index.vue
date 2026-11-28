@@ -5,8 +5,10 @@ import { buildLocationSummary, buildScoreboard } from '~/utils/valle/summary'
 import type { LocationId } from '~/utils/valle/types'
 import { VALLE_LOCATIONS, getValleLocation } from '~/utils/valle/locations'
 import type { RankingPeriod, RankingRow, SeenProgress } from '~/utils/valle/progress'
+import { SOUND_MODE_LABELS } from '~/utils/valle/sound'
 import {
   buildLocationAlerts,
+  buildLocationLocks,
   buildLocationStates,
   buildRanking,
   detectCelebrations,
@@ -68,6 +70,12 @@ const showProgress = computed(() => isProgressReady.value && !progressUnavailabl
 const alerts = computed(() => buildLocationAlerts(data.value))
 const locationStates = computed(() => buildLocationStates(data.value))
 const weather = computed(() => weatherFor(data.value))
+/** `true` cuando ya terminó la primera carga: antes de eso un dato vacío no significa «sin acceso». */
+const hasLoadedWorld = ref(false)
+const locks = computed(() => buildLocationLocks(data.value, {
+  loaded: hasLoadedWorld.value && !isLoading.value && !!selectedCompanyId.value,
+  isAdmin: authStore.isSelectedCompanyAdmin
+}))
 
 /** Avatares del equipo; el propio sale de lo que se está usando, aunque aún no se haya sincronizado. */
 const avatarsByUser = computed(() => {
@@ -144,7 +152,11 @@ const loadProgress = async (afterAction = false) => {
   if (gained > 0) messages.unshift(`+${gained} XP.`)
   if (!messages.length) return
   if (celebrationTimer) clearTimeout(celebrationTimer)
-  celebrationTimer = setTimeout(() => notify(messages.join(' ')), afterAction ? 1800 : 600)
+  // Subir de nivel o ganar un logro suena distinto que solo sumar experiencia.
+  const isMilestone = messages.some(message => message.startsWith('¡'))
+  celebrationTimer = setTimeout(() => {
+    notify(messages.join(' '), 'success', isMilestone ? 'levelup' : null)
+  }, afterAction ? 1800 : 600)
 }
 
 const loadTeamAvatars = async () => {
@@ -170,7 +182,14 @@ const loadRanking = async () => {
 }
 
 watch(rankingPeriod, () => { void loadRanking() })
+
+// Cada aviso suena según su tono, salvo que quien lo emite elija otro sonido.
+watch(toast, value => {
+  if (!value) return
+  if (value.sound !== null) playSound(value.sound ?? (value.tone === 'error' ? 'error' : 'success'))
+})
 const { avatar, isSynced, load: loadAvatar, save: saveAvatar } = useValleAvatar()
+const { mode: soundMode, cycle: cycleSound, play: playSound } = useValleSound()
 
 const gameRef = ref<GameCanvasApi | null>(null)
 const viewMode = ref<ViewMode>('map')
@@ -191,7 +210,10 @@ const openLocation = computed(() => (openId.value ? getValleLocation(openId.valu
 const nearLocation = computed(() => (nearId.value ? getValleLocation(nearId.value) ?? null : null))
 /** Lugar del que habla Bit: el que está abierto o, si no, el más cercano. */
 const bitLocation = computed(() => openLocation.value ?? nearLocation.value)
-const bitLiveLine = computed(() => (bitLocation.value ? summaries.value[bitLocation.value.id].liveLine : null))
+const bitLiveLine = computed(() => {
+  const id = bitLocation.value?.id
+  return id ? locks.value[id] ?? summaries.value[id].liveLine : null
+})
 
 const isPaused = computed(() => openId.value !== null || isBitBusy.value)
 
@@ -256,6 +278,7 @@ const isLocationId = (value: unknown): value is LocationId =>
 
 const enterLocation = (id: LocationId) => {
   openId.value = id
+  playSound('enter')
   nearId.value = id
   if (id === 'casa') {
     draftAvatar.value = { ...avatar.value }
@@ -312,7 +335,9 @@ watch(selectedCompanyId, async companyId => {
   rankingRows.value = []
   rankingLoaded.value = false
   teamAvatars.value = {}
+  hasLoadedWorld.value = false
   await load(companyId)
+  hasLoadedWorld.value = true
   void loadProgress()
   // Los pendientes propios se piden de una vez: Bit avisa de las misiones desde el camino.
   void loadLocation('tablon', companyId)
@@ -351,6 +376,7 @@ onBeforeUnmount(() => {
       :alerts="alerts"
       :states="locationStates"
       :weather="weather"
+      :locks="locks"
       @near="onNear"
       @enter="enterLocation"
     />
@@ -359,6 +385,7 @@ onBeforeUnmount(() => {
       :locations="VALLE_LOCATIONS"
       :summaries="summaries"
       :alerts="alerts"
+      :locks="locks"
       @open="enterLocation"
     />
 
@@ -389,6 +416,16 @@ onBeforeUnmount(() => {
           @click="setViewMode(viewMode === 'map' ? 'list' : 'map')"
         >
           {{ viewMode === 'map' ? '☰ Lista' : '🗺️ Mapa' }}
+        </button>
+
+        <button
+          type="button"
+          class="rounded-xl bg-slate-900/85 px-3 py-2 text-sm font-semibold text-white shadow-lg backdrop-blur transition-colors hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-400"
+          :aria-label="`${SOUND_MODE_LABELS[soundMode].label}. ${SOUND_MODE_LABELS[soundMode].next}`"
+          :title="SOUND_MODE_LABELS[soundMode].next"
+          @click="cycleSound"
+        >
+          <span aria-hidden="true">{{ SOUND_MODE_LABELS[soundMode].icon }}</span>
         </button>
       </div>
 
@@ -446,6 +483,7 @@ onBeforeUnmount(() => {
       :location="openLocation"
       :summary="summaries[openLocation.id]"
       :busy-item-id="busyItemId"
+      :lock-reason="locks[openLocation.id] ?? null"
       @close="openId = null"
       @help="isBitOpen = true"
       @action="runAction"

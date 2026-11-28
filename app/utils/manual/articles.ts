@@ -3981,6 +3981,8 @@ export const ARTICLES: DocArticle[] = [
       'Ganas experiencia al completar tareas, cumplir misiones, decidir aprobaciones y cerrar seguimientos, aunque lo hagas desde el panel. En «Tu casa» ves tu nivel, tus logros y cómo se gana.',
       'En la Plaza está el ranking del equipo por semana, mes e histórico.',
       'Los globos rojos sobre un lugar indican cuántos pendientes hay ahí. El Almacén, el Banco y el Mercado cambian de aspecto según cómo va la empresa, y el valle se nubla si el mes va en pérdida.',
+      'Un lugar con candado es uno cuyos datos tu rol no puede ver. Aun así puedes entrar: te explica el motivo y conserva sus accesos.',
+      'El sonido viene apagado. El botón de la bocina, arriba a la derecha, activa los efectos y, con otro toque, la música.',
       'Ves y puedes hacer exactamente lo mismo que tu rol te permite en el panel: Valle Bit no da permisos adicionales.'
     ],
     process: [
