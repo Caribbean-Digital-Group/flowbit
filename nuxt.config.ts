@@ -2,6 +2,9 @@ import tailwindcss from '@tailwindcss/vite'
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 const siteUrl = (process.env.NUXT_PUBLIC_SITE_URL || 'https://tryflowbit.netlify.app').replace(/\/$/, '')
+// Tarjeta al compartir el enlace. Se genera con `npm run og:image` (scripts/og-image/).
+// Las redes la guardan en caché por URL: si cambia la imagen, cambia también el nombre del archivo.
+const ogImageUrl = `${siteUrl}/og-image.jpg`
 
 // Verificación de propiedad en Google Search Console y Bing Webmaster Tools
 // (método «etiqueta HTML»). Se leen al compilar; vacías no se emite la etiqueta.
@@ -40,6 +43,7 @@ export default defineNuxtConfig({
       supabaseUrl: process.env.SUPABASE_URL,
       supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,
       siteUrl,
+      ogImageUrl,
     },
   },
   routeRules: {
@@ -79,12 +83,13 @@ export default defineNuxtConfig({
         { property: 'og:type', content: 'website' },
         { property: 'og:locale', content: 'es_MX' },
         // Respaldo para las páginas que no definen su propia imagen
-        { property: 'og:image', content: `${siteUrl}/og-image.png` },
+        { property: 'og:image', content: ogImageUrl },
+        { property: 'og:image:type', content: 'image/jpeg' },
         { property: 'og:image:width', content: '1200' },
         { property: 'og:image:height', content: '630' },
         { property: 'og:image:alt', content: 'Flowbit ERP, el ERP open source en español hecho para México' },
         { name: 'twitter:card', content: 'summary_large_image' },
-        { name: 'twitter:image', content: `${siteUrl}/og-image.png` },
+        { name: 'twitter:image', content: ogImageUrl },
         ...searchVerificationMeta,
       ],
       link: [
