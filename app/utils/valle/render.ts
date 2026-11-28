@@ -6,6 +6,9 @@ import type { Direction, ValleLocation, WorldMap } from './types'
 import { TILE } from './types'
 import { tileNoise } from './map'
 import type { LocationState } from './progress'
+import type { NpcId } from './npcs'
+import { VALLE_NPCS } from './npcs'
+import { NPC_FRAMES, npcPixels } from './npcSprites'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -41,6 +44,17 @@ export const buildAvatarSprites = (config: AvatarConfig): AvatarSprites => {
   for (const direction of DIRECTIONS) {
     sprites[direction] = Array.from({ length: WALK_FRAMES }, (_, frame) =>
       spriteToCanvas(avatarPixels(config, direction, frame)))
+  }
+  return sprites
+}
+
+export type NpcSprites = Record<NpcId, HTMLCanvasElement[]>
+
+/** Cuadros de cada personaje, listos para `drawImage`. */
+export const buildNpcSprites = (): NpcSprites => {
+  const sprites = {} as NpcSprites
+  for (const npc of VALLE_NPCS) {
+    sprites[npc.id] = Array.from({ length: NPC_FRAMES }, (_, frame) => spriteToCanvas(npcPixels(npc.id, frame)))
   }
   return sprites
 }

@@ -1,9 +1,12 @@
 <script setup lang="ts">
 import type { AvatarConfig } from '~/utils/valle/avatar'
-import type { AvatarSprites } from '~/utils/valle/render'
+import type { AvatarSprites, NpcSprites } from '~/utils/valle/render'
+import type { NpcId } from '~/utils/valle/npcs'
+import { VALLE_NPCS, getValleNpc } from '~/utils/valle/npcs'
 import {
   buildAvatarSprites,
   buildBitSprites,
+  buildNpcSprites,
   drawCloudShadows,
   drawLitWindows,
   drawLocationState,
@@ -16,6 +19,7 @@ import type { Direction, LocationId, Point } from '~/utils/valle/types'
 import { TILE } from '~/utils/valle/types'
 import { SPAWN_TILE, VALLE_LOCATIONS, getValleLocation } from '~/utils/valle/locations'
 import {
+  approachTile,
   buildWorldMap,
   cameraFor,
   findPath,
@@ -23,6 +27,8 @@ import {
   locationAtTile,
   moveWithCollision,
   nearbyLocation,
+  nearbyNpc,
+  npcAtTile,
   pixelScaleFor,
   tileCenter,
   tileOfPixel
@@ -45,6 +51,8 @@ interface Props {
   locks?: Partial<Record<LocationId, string>>
   /** Medalla de aprendizaje ganada en cada lugar: se muestra en su letrero. */
   medals?: Partial<Record<LocationId, string>>
+  /** Aviso sobre la cabeza de un personaje (por ejemplo, cuántas urgencias trae el Hada). */
+  npcBadges?: Partial<Record<NpcId, string>>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -53,12 +61,15 @@ const props = withDefaults(defineProps<Props>(), {
   states: () => ({}),
   weather: 'sunny',
   locks: () => ({}),
-  medals: () => ({})
+  medals: () => ({}),
+  npcBadges: () => ({})
 })
 
 const emit = defineEmits<{
   near: [id: LocationId | null]
   enter: [id: LocationId]
+  'near-npc': [id: NpcId | null]
+  talk: [id: NpcId]
 }>()
 
 /** Píxeles lógicos por segundo: unos 4.5 tiles. */
@@ -79,6 +90,9 @@ const joystick = { x: 0, y: 0 }
 let mapLayer: HTMLCanvasElement | null = null
 let avatarSprites: AvatarSprites | null = null
 let bitSprites: HTMLCanvasElement[] = []
+let npcSprites: NpcSprites | null = null
+let nearNpcId: NpcId | null = null
+let talkOnArrival: NpcId | null = null
 let path: Point[] = []
 let enterOnArrival: LocationId | null = null
 let nearId: LocationId | null = null
@@ -131,6 +145,19 @@ const setNear = (id: LocationId | null) => {
   emit('near', id)
 }
 
+const setNearNpc = (id: NpcId | null) => {
+  if (id === nearNpcId) return
+  nearNpcId = id
+  emit('near-npc', id)
+}
+
+/** Gira al avatar hacia un punto (para mirar a quien le habla). */
+const facePoint = (target: Point) => {
+  const dx = target.x - player.x
+  const dy = target.y - player.y
+  player.direction = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up')
+}
+
 const update = (dt: number) => {
   clock += dt
   let vector = props.paused ? { x: 0, y: 0 } : inputVector()
@@ -141,6 +168,7 @@ const update = (dt: number) => {
   if (manual) {
     path = []
     enterOnArrival = null
+    talkOnArrival = null
   } else if (!props.paused && path.length) {
     const target = tileCenter(path[0] as Point)
     const dx = target.x - player.x
@@ -154,6 +182,12 @@ const update = (dt: number) => {
         const id = enterOnArrival
         enterOnArrival = null
         emit('enter', id)
+      }
+      if (!path.length && talkOnArrival) {
+        const id = talkOnArrival
+        talkOnArrival = null
+        facePoint(tileCenter(getValleNpc(id)?.tile ?? { x: 0, y: 0 }))
+        emit('talk', id)
       }
       vector = { x: 0, y: 0 }
       snapped = path.length > 0
@@ -176,7 +210,7 @@ const update = (dt: number) => {
     player.moving = moved
     if (moved) player.walkTime += dt
     // Un obstáculo en la ruta la cancela en lugar de dejar al avatar empujando.
-    else if (!manual) { path = []; enterOnArrival = null }
+    else if (!manual) { path = []; enterOnArrival = null; talkOnArrival = null }
   } else if (snapped) {
     player.walkTime += dt
   } else {
@@ -194,6 +228,7 @@ const update = (dt: number) => {
   bit.y += (player.y + offset.y - bit.y) * ease
 
   setNear(nearbyLocation(player))
+  setNearNpc(nearbyNpc(player))
 }
 
 const draw = () => {
@@ -255,8 +290,29 @@ const draw = () => {
     ctx.drawImage(sprite, sx(player.x - 8), sy(player.y - 13), 16 * unit, 16 * unit)
   }
 
+  const drawNpc = (id: NpcId) => {
+    const npc = getValleNpc(id)
+    const frames = npcSprites?.[id] ?? []
+    if (!npc || !frames.length) return
+    const center = tileCenter(npc.tile)
+    // Cada personaje anima a su propio ritmo para que no se muevan al unísono.
+    const sprite = frames[Math.floor(clock * 1.6 + npc.tile.x) % frames.length] ?? frames[0]
+    if (!sprite) return
+    const floats = id === 'espiritu' || id === 'hada'
+    const bob = floats ? Math.sin(clock * 2.2 + npc.tile.x) * 1.6 - 2 : 0
+    drawShadow(center.x, center.y + 3, floats ? 4 : 5)
+    if (id === 'espiritu') ctx.globalAlpha = 0.78
+    ctx.drawImage(sprite, sx(center.x - 8), sy(center.y - 13 + bob), 16 * unit, 16 * unit)
+    ctx.globalAlpha = 1
+  }
+
   // Quien está más abajo en pantalla se dibuja encima.
-  if (bit.y <= player.y) { drawBit(); drawPlayer() } else { drawPlayer(); drawBit() }
+  const actors: { y: number; draw: () => void }[] = [
+    { y: bit.y, draw: drawBit },
+    { y: player.y, draw: drawPlayer },
+    ...VALLE_NPCS.map(npc => ({ y: tileCenter(npc.tile).y, draw: () => drawNpc(npc.id) }))
+  ]
+  actors.sort((a, b) => a.y - b.y).forEach(actor => actor.draw())
 
   // Clima y hora: tinte sobre todo el mapa y, de noche, ventanas encendidas.
   if (props.weather === 'cloudy') {
@@ -272,6 +328,30 @@ const draw = () => {
     ctx.setTransform(unit, 0, 0, unit, -camX, -camY)
     for (const location of VALLE_LOCATIONS) drawLitWindows(ctx, location)
     ctx.setTransform(1, 0, 0, 1, 0, 0)
+  }
+
+  // Personajes: globo de conversación sobre su cabeza y, al acercarse, su nombre.
+  const tagSize = Math.round(Math.max(10, 3.6 * scale) * dpr)
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  for (const npc of VALLE_NPCS) {
+    const center = tileCenter(npc.tile)
+    const headX = sx(center.x)
+    const headY = sy(center.y - 15)
+    if (headX < -80 || headX > canvas.width + 80 || headY < -80 || headY > canvas.height + 80) continue
+    const isNear = npc.id === nearNpcId
+    const badge = props.npcBadges[npc.id]
+    ctx.font = `700 ${tagSize}px ui-sans-serif, system-ui, sans-serif`
+    const text = isNear ? npc.name : badge ?? '…'
+    const tagW = Math.max(tagSize * 1.7, ctx.measureText(text).width + tagSize)
+    const tagH = tagSize * 1.6
+    const tagY = headY - tagH * 0.6 + (isNear ? 0 : Math.sin(clock * 3 + npc.tile.y) * dpr * 1.5)
+    ctx.fillStyle = isNear ? npc.color : badge ? '#e11d48' : 'rgba(255, 255, 255, 0.95)'
+    ctx.beginPath()
+    ctx.roundRect(headX - tagW / 2, tagY - tagH / 2, tagW, tagH, tagH / 2)
+    ctx.fill()
+    ctx.fillStyle = isNear || badge ? '#ffffff' : '#475569'
+    ctx.fillText(text, headX, tagY + dpr)
   }
 
   // Letreros de cada ubicación.
@@ -340,6 +420,7 @@ const stop = () => {
 const walkTo = (id: LocationId) => {
   const location = getValleLocation(id)
   if (!location) return
+  talkOnArrival = null
   const from = tileOfPixel(player.x, player.y)
   const route = findPath(map, from, location.entrance)
   if (!route.length) {
@@ -350,9 +431,30 @@ const walkTo = (id: LocationId) => {
   enterOnArrival = id
 }
 
-/** Entra a la ubicación junto a la que está el avatar. */
+/** Camina hasta quedar junto a un personaje y le habla al llegar. */
+const walkToNpc = (id: NpcId) => {
+  const npc = getValleNpc(id)
+  if (!npc) return
+  const approach = approachTile(map, tileOfPixel(player.x, player.y), npc)
+  if (!approach || !approach.path.length) {
+    facePoint(tileCenter(npc.tile))
+    emit('talk', id)
+    return
+  }
+  path = approach.path
+  enterOnArrival = null
+  talkOnArrival = id
+}
+
+/** Habla con el personaje cercano o, si no hay, entra al lugar junto al que está el avatar. */
 const interact = () => {
-  if (nearId && !props.paused) emit('enter', nearId)
+  if (props.paused) return
+  if (nearNpcId) {
+    facePoint(tileCenter(getValleNpc(nearNpcId)?.tile ?? { x: 0, y: 0 }))
+    emit('talk', nearNpcId)
+  } else if (nearId) {
+    emit('enter', nearId)
+  }
 }
 
 const setJoystick = (x: number, y: number) => {
@@ -375,7 +477,7 @@ const onKeyDown = (event: KeyboardEvent) => {
     return
   }
   if (key === 'e' || key === 'enter' || key === ' ') {
-    if (nearId) event.preventDefault()
+    if (nearId || nearNpcId) event.preventDefault()
     interact()
   }
 }
@@ -399,6 +501,13 @@ const onPointerDown = (event: PointerEvent) => {
     camera.x + (event.clientX - rect.left) / scale,
     camera.y + (event.clientY - rect.top) / scale
   )
+  // Tocar a un personaje (o justo sobre su cabeza) es querer hablarle.
+  const npc = npcAtTile(tile) ?? npcAtTile({ x: tile.x, y: tile.y + 1 })
+  if (npc) {
+    walkToNpc(npc.id)
+    return
+  }
+  talkOnArrival = null
   const location = locationAtTile(tile)
   if (location) {
     walkTo(location.id)
@@ -418,13 +527,14 @@ watch(() => props.avatar, config => {
 }, { deep: true })
 
 watch(() => props.paused, paused => {
-  if (paused) { clearInput(); path = []; enterOnArrival = null }
+  if (paused) { clearInput(); path = []; enterOnArrival = null; talkOnArrival = null }
 })
 
 onMounted(() => {
   mapLayer = renderMapLayer(map, VALLE_LOCATIONS)
   avatarSprites = buildAvatarSprites(props.avatar)
   bitSprites = buildBitSprites()
+  npcSprites = buildNpcSprites()
   resize()
   if (containerRef.value) {
     resizeObserver = new ResizeObserver(resize)
@@ -446,7 +556,7 @@ onBeforeUnmount(() => {
   document.removeEventListener('visibilitychange', onVisibility)
 })
 
-defineExpose({ walkTo, interact, setJoystick })
+defineExpose({ walkTo, walkToNpc, interact, setJoystick })
 </script>
 
 <template>

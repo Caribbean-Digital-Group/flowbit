@@ -3984,6 +3984,8 @@ export const ARTICLES: DocArticle[] = [
       'Cada lugar tiene lecciones: son las guías de este manual. Léelas ahí mismo, responde el reto de Bit y gana 10 XP por cada una.',
       'Con las lecciones ganas las insignias de bronce, plata y oro de cada lugar. La medalla aparece en su letrero del mapa y en tu vitrina de «Tu casa».',
       'En la Plaza está el ranking de aprendizaje del equipo, por lecciones e insignias.',
+      'En el mapa viven siete personajes. Acércate y pulsa «Hablar» (o E), o tócalos: el Hada madrina te dice lo urgente de hoy, el Mago sugiere mejoras a tus procesos, Sir Foco da consejos de productividad, Don Trueque te cuenta cómo van tus leads y Sofía la Sabia te recomienda qué aprender.',
+      'El Capitán Pausa te guía en una rutina de activación física de 5 minutos junto a tu escritorio. Puedes pausarla o saltar pasos.',
       'Un lugar con candado es uno cuyos datos tu rol no puede ver. Aun así puedes entrar: te explica el motivo y conserva sus accesos.',
       'El sonido viene apagado. El botón de la bocina, arriba a la derecha, activa los efectos y, con otro toque, la música.',
       'Ves y puedes hacer exactamente lo mismo que tu rol te permite en el panel: Valle Bit no da permisos adicionales.'
@@ -4002,6 +4004,9 @@ export const ARTICLES: DocArticle[] = [
       { question: '¿Qué diferencia hay entre una misión y una tarea?', answer: 'Una tarea pertenece a un proyecto y se administra en Proyectos. Una misión es un encargo suelto, sin proyecto, que se crea y se cumple en el Tablón del valle.' },
       { question: '¿Quién puede crear y cumplir misiones?', answer: 'Las crean, editan y cancelan los owner y admin. La cumple su responsable; si no tiene responsable, cualquiera del equipo.' },
       { question: '¿Aprobar desde el valle vale igual que en el panel?', answer: 'Sí. Usa el mismo motor de aprobaciones: queda en la bitácora de la solicitud y aplica las mismas reglas. Al rechazar se pide el motivo.' },
+      { question: '¿Los personajes usan inteligencia artificial?', answer: 'No. Lo que dicen sale de los datos de tu empresa y de consejos escritos de antemano. No se envía tu información a ningún servicio externo y ninguna cifra es inventada: si un personaje no pudo leer un dato, te lo dice.' },
+      { question: '¿Qué considera «urgente» el Hada madrina?', answer: 'Las aprobaciones que te toca decidir, cualquier pendiente atrasado y las tareas de prioridad alta o urgente. El número sobre su cabeza es cuántas tienes.' },
+      { question: '¿La rutina del Capitán Pausa da experiencia?', answer: 'No. Es para tu bienestar: el sistema no puede saber si la hiciste, así que no cuenta para niveles ni rankings.' },
       { question: '¿Cómo gano las insignias de un lugar?', answer: 'Aprendiendo sus lecciones. Entra al lugar, abre una lección en «Aprende en este lugar», lee la guía y responde la pregunta de Bit. Con la cuarta parte de las lecciones ganas bronce, con el 60 % plata y con todas, oro.' },
       { question: '¿Qué pasa si fallo el reto de Bit?', answer: 'Nada. Bit te muestra la respuesta y te hace otra pregunta distinta; puedes volver a leer la guía e intentarlo las veces que quieras.' },
       { question: '¿Cuántas lecciones puedo aprender al día?', answer: 'Las que quieras: todas cuentan para tus insignias. La experiencia por lecciones tiene un tope de 100 XP al día, es decir, diez lecciones.' },

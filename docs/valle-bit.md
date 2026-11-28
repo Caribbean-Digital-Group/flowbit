@@ -246,9 +246,9 @@ No es IA generativa: todo sale del manual y de los datos del ERP.
 | Entrada | Acción |
 |---|---|
 | Flechas / WASD | Caminar |
-| Clic o toque en el mapa | Caminar hasta ese punto; sobre un edificio, ir y entrar |
+| Clic o toque en el mapa | Caminar hasta ese punto; sobre un edificio, ir y entrar; sobre un personaje, ir y hablarle |
 | Joystick (pantallas táctiles) | Caminar |
-| `E`, Enter o «Entrar a…» | Entrar al lugar cercano |
+| `E`, Enter o el botón inferior | Hablar con el personaje cercano o entrar al lugar cercano |
 | `B` | Ayuda de Bit |
 | `Esc` | Cerrar panel |
 
@@ -272,6 +272,7 @@ entera para que el pixel art se vea nítido.
 | `app/utils/valle/progress.ts` | Niveles, logros, ranking, globos, aspecto de edificios, hora del día, clima y candados |
 | `app/utils/valle/sound.ts` | Efectos y música como datos |
 | `app/utils/valle/learning.ts` | Lecciones por lugar, insignias, reto de Bit y ranking de aprendizaje |
+| `app/utils/valle/npcs.ts`, `npcSprites.ts` | Personajes del mapa: catálogo, lo que dicen y su pixel art |
 | `app/utils/valle/render.ts` | Dibujo en canvas (solo navegador) |
 | `app/composables/useValleWorld.ts` | Carga de datos con los composables del panel |
 | `app/composables/useValleAvatar.ts` | Lectura y guardado del avatar |
@@ -282,7 +283,7 @@ entera para que el pixel art se vea nítido.
 | `app/composables/useValleLearning.ts` | Lecciones completadas, registro y ranking de aprendizaje |
 | `app/components/Valle/` | Canvas, marcadores, panel, editor, Bit, joystick, modo lista, formularios de misión y tarea, diálogo, tarjeta de progreso, ranking, equipo y ajuste del ranking |
 | `app/layouts/valle.vue`, `app/pages/valle-bit/index.vue` | Layout a pantalla completa y página |
-| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts`, `valleSound.test.ts`, `valleLearning.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
+| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts`, `valleSound.test.ts`, `valleLearning.test.ts`, `valleNpcs.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
 
 ## Aprendizaje: lecciones e insignias por lugar (TRY-84)
 
@@ -368,6 +369,46 @@ lecciones por persona, y el ranking cuenta solo guías que existen en el manual.
 calcula sus insignias (`buildLearningRanking`). Se ordena por lecciones y
 desempata por insignias de oro. Está en la Plaza, debajo del ranking de
 experiencia, y respeta el mismo ajuste del owner: oculto, cada quien ve solo lo suyo.
+
+## Personajes del mapa (TRY-85)
+
+Siete habitantes con los que el avatar puede hablar. Catálogo y textos en
+`app/utils/valle/npcs.ts`; sprites en `app/utils/valle/npcSprites.ts`.
+
+| Personaje | Qué hace | De dónde saca lo que dice |
+|---|---|---|
+| 🧚 Hada madrina | Recuerda lo urgente de hoy | Pendientes propios (`data.agenda`) filtrados con `isUrgent`, más avisos de la empresa |
+| 🧙 Mago Merlón | Sugiere cómo optimizar procesos | `processSuggestions`: reglas sobre stock bajo, cartera vencida, aprobaciones, leads estancados, borradores, por surtir, movimientos abiertos, gastos y utilidad |
+| 🛡️ Sir Foco | Consejos de productividad | Empieza por el pendiente más atrasado y rota una lista curada |
+| 🦸 Capitán Pausa | Rutina de activación física de 5 minutos | `ACTIVATION_ROUTINES`: tres rutinas de cinco pasos de un minuto; cambia cada día |
+| 🧑‍💼 Don Trueque | Tips de ventas y estado de los leads | Embudo de `get_dashboard_snapshot` más una lista curada |
+| 🦉 Sofía la Sabia | Recomienda qué aprender | El lugar donde falta menos para la siguiente insignia (TRY-84) |
+| 👻 Espíritu del valle | Charla al azar | Lista de frases; no se repite hasta agotarlas |
+
+Reglas:
+
+- **Sin IA generativa.** Son reglas y listas curadas: nada se envía a terceros y
+  ninguna cifra es inventada. Si un dato no se pudo leer, el personaje lo dice.
+- **Urgente** (`isUrgent`): aprobación por decidir, cualquier pendiente atrasado
+  o tarea de prioridad alta o urgente. El Hada lleva ese número sobre la cabeza.
+- **«Otra» respuesta** avanza un turno y recorre la lista sin repetir hasta dar
+  la vuelta.
+- **El Héroe no da experiencia:** la base no puede saber si la rutina se hizo. La
+  rutina (`Valle/ActivationRoutine.vue`) se puede pausar, saltar y repetir, y
+  lleva la cuenta por reloj para no atrasarse si la pestaña se duerme.
+
+En el mapa:
+
+- Cada personaje **ocupa su casilla** (tile `npc`, no caminable). Van sobre
+  pasto, junto a una calle y a tres casillas o más de cualquier entrada; las
+  pruebas verifican que no tapen calles ni edificios, que se pueda llegar a todos
+  y que junto a un personaje nunca haya duda entre «Hablar» y «Entrar».
+- Se les habla al acercarse (botón o tecla `E`) o tocándolos: el avatar camina
+  hasta la casilla libre más cercana (`approachTile`).
+- En el modo lista aparecen como tarjetas bajo «Habitantes del valle».
+
+Para agregar un personaje: su entrada en `VALLE_NPCS`, su función en
+`buildNpcTalk` y su sprite en `npcSprites.ts`.
 
 ## Lugares con candado (TRY-83)
 

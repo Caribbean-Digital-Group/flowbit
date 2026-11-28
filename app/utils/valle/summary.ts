@@ -32,6 +32,8 @@ export interface ValleAgendaItem {
   subtitle: string
   route: string
   overdue: boolean
+  /** Tarea de prioridad alta o urgente. */
+  highPriority?: boolean
   /** Registro sobre el que actúan las acciones (en una aprobación, la solicitud). */
   targetId: string
   actions: ItemAction[]
