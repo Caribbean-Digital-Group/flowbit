@@ -7508,6 +7508,48 @@ export type Database = {
         }
         Relationships: []
       }
+      valle_guide_completion: {
+        Row: {
+          article_id: string
+          company_id: string
+          created_at: string
+          id: string
+          partner_id: string
+          xp_awarded: number
+        }
+        Insert: {
+          article_id: string
+          company_id: string
+          created_at?: string
+          id?: string
+          partner_id: string
+          xp_awarded?: number
+        }
+        Update: {
+          article_id?: string
+          company_id?: string
+          created_at?: string
+          id?: string
+          partner_id?: string
+          xp_awarded?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "valle_guide_completion_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "valle_guide_completion_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       valle_mission: {
         Row: {
           active: boolean
@@ -13645,6 +13687,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      valle_complete_guide: {
+        Args: { p_article_id: string; p_company_id: string }
+        Returns: Json
+      }
       valle_create_mission: {
         Args: {
           p_assignee_partner_id?: string
@@ -13679,6 +13725,15 @@ export type Database = {
         }
       }
       valle_daily_xp_cap: { Args: never; Returns: number }
+      valle_get_learning_ranking: {
+        Args: { p_company_id: string }
+        Returns: {
+          article_ids: string[]
+          guides: number
+          last_at: string
+          partner_id: string
+        }[]
+      }
       valle_get_progress: { Args: { p_company_id: string }; Returns: Json }
       valle_get_ranking: {
         Args: { p_company_id: string; p_since?: string }
@@ -13693,6 +13748,9 @@ export type Database = {
         Args: { p_company_id: string; p_partner_id: string }
         Returns: boolean
       }
+      valle_learning_daily_cap: { Args: never; Returns: number }
+      valle_learning_max_guides: { Args: never; Returns: number }
+      valle_learning_xp_per_guide: { Args: never; Returns: number }
       valle_set_mission_status: {
         Args: { p_mission_id: string; p_status: string }
         Returns: {

@@ -43,6 +43,8 @@ interface Props {
   weather?: Weather
   /** Lugares sin acceso: se dibujan con candado y sin globo de pendientes. */
   locks?: Partial<Record<LocationId, string>>
+  /** Medalla de aprendizaje ganada en cada lugar: se muestra en su letrero. */
+  medals?: Partial<Record<LocationId, string>>
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -50,7 +52,8 @@ const props = withDefaults(defineProps<Props>(), {
   alerts: () => ({}),
   states: () => ({}),
   weather: 'sunny',
-  locks: () => ({})
+  locks: () => ({}),
+  medals: () => ({})
 })
 
 const emit = defineEmits<{
@@ -278,7 +281,8 @@ const draw = () => {
   ctx.textBaseline = 'middle'
   for (const location of VALLE_LOCATIONS) {
     const locked = !!props.locks[location.id]
-    const label = `${locked ? '🔒' : location.emoji} ${location.name}`
+    const medal = props.medals[location.id]
+    const label = `${locked ? '🔒' : location.emoji} ${location.name}${medal ? ` ${medal}` : ''}`
     const centerX = sx((location.rect.x + location.rect.w / 2) * TILE)
     const centerY = sy(location.rect.y * TILE) - fontSize * 0.9
     const width = ctx.measureText(label).width + fontSize * 1.2

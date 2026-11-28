@@ -14,9 +14,11 @@ interface Props {
   alerts?: Partial<Record<LocationId, LocationAlert>>
   /** Lugares sin acceso, con su motivo. */
   locks?: Partial<Record<LocationId, string>>
+  /** Avance de lecciones por lugar, ya redactado («🥈 5 de 8 lecciones»). */
+  learning?: Partial<Record<LocationId, string>>
 }
 
-withDefaults(defineProps<Props>(), { alerts: () => ({}), locks: () => ({}) })
+withDefaults(defineProps<Props>(), { alerts: () => ({}), locks: () => ({}), learning: () => ({}) })
 
 const emit = defineEmits<{ open: [id: LocationId] }>()
 </script>
@@ -52,6 +54,9 @@ const emit = defineEmits<{ open: [id: LocationId] }>()
             </span>
           </span>
           <span class="flex-1 px-4 py-3 text-sm text-slate-600">{{ locks[location.id] ?? summaries[location.id].liveLine }}</span>
+          <span v-if="learning[location.id]" class="border-t border-slate-100 px-4 py-2 text-xs font-medium text-sky-700">
+            {{ learning[location.id] }}
+          </span>
         </button>
       </li>
     </ul>
