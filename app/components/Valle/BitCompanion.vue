@@ -22,13 +22,17 @@ interface Props {
   urgentLine: string
   /** Pendientes por lugar: Bit ofrece llevarte a donde más te necesitan. */
   alerts?: Partial<Record<LocationId, LocationAlert>>
+  /** Invitación a aprender la siguiente lección del lugar, si queda alguna. */
+  learningLine?: string | null
 }
 
-const props = withDefaults(defineProps<Props>(), { alerts: () => ({}) })
+const props = withDefaults(defineProps<Props>(), { alerts: () => ({}), learningLine: null })
 
 const emit = defineEmits<{
   go: [id: LocationId]
   'open-location': [id: LocationId]
+  /** Abrir la siguiente lección del lugar actual. */
+  learn: []
   'busy-change': [busy: boolean]
 }>()
 
@@ -189,13 +193,24 @@ onBeforeUnmount(() => {
         <div class="min-w-0 flex-1 text-sm text-slate-700">
           <p>{{ bubbleLocation.welcome }}</p>
           <p v-if="liveLine" class="mt-1 font-semibold text-slate-900">{{ liveLine }}</p>
-          <button
-            type="button"
-            class="mt-2 text-xs font-semibold text-violet-700 hover:underline focus:outline-none focus-visible:underline"
-            @click="isOpen = true"
-          >
-            Cuéntame más
-          </button>
+          <p v-if="learningLine" class="mt-1 text-sky-800">📘 {{ learningLine }}</p>
+          <div class="mt-2 flex flex-wrap gap-x-4 gap-y-1">
+            <button
+              v-if="learningLine"
+              type="button"
+              class="text-xs font-semibold text-sky-700 hover:underline focus:outline-none focus-visible:underline"
+              @click="hideBubble(); emit('learn')"
+            >
+              Aprender ahora
+            </button>
+            <button
+              type="button"
+              class="text-xs font-semibold text-violet-700 hover:underline focus:outline-none focus-visible:underline"
+              @click="isOpen = true"
+            >
+              Cuéntame más
+            </button>
+          </div>
         </div>
         <button
           type="button"
@@ -255,6 +270,15 @@ onBeforeUnmount(() => {
         <template v-if="location">
           <p>{{ location.welcome }}</p>
           <p v-if="liveLine" class="rounded-2xl bg-violet-50 px-4 py-3 font-semibold text-violet-900">{{ liveLine }}</p>
+          <button
+            v-if="learningLine"
+            type="button"
+            class="flex w-full items-start gap-2 rounded-2xl bg-sky-50 px-4 py-3 text-left text-sky-900 hover:bg-sky-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500"
+            @click="isOpen = false; emit('learn')"
+          >
+            <span aria-hidden="true">📘</span>
+            <span>{{ learningLine }} <span class="font-semibold">Aprender ahora →</span></span>
+          </button>
 
           <template v-if="article">
             <div>

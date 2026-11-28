@@ -271,6 +271,7 @@ entera para que el pixel art se vea nítido.
 | `app/utils/valle/missions.ts` | Reglas de presentación y validación de misiones y de la tarea rápida |
 | `app/utils/valle/progress.ts` | Niveles, logros, ranking, globos, aspecto de edificios, hora del día, clima y candados |
 | `app/utils/valle/sound.ts` | Efectos y música como datos |
+| `app/utils/valle/learning.ts` | Lecciones por lugar, insignias, reto de Bit y ranking de aprendizaje |
 | `app/utils/valle/render.ts` | Dibujo en canvas (solo navegador) |
 | `app/composables/useValleWorld.ts` | Carga de datos con los composables del panel |
 | `app/composables/useValleAvatar.ts` | Lectura y guardado del avatar |
@@ -278,9 +279,95 @@ entera para que el pixel art se vea nítido.
 | `app/composables/useValleActions.ts` | Acciones rápidas, diálogos y avisos |
 | `app/composables/useValleProgress.ts` | Progreso propio, ranking, ajuste del ranking y avatares del equipo |
 | `app/composables/useValleSound.ts` | Reproducción con Web Audio y control de modo |
+| `app/composables/useValleLearning.ts` | Lecciones completadas, registro y ranking de aprendizaje |
 | `app/components/Valle/` | Canvas, marcadores, panel, editor, Bit, joystick, modo lista, formularios de misión y tarea, diálogo, tarjeta de progreso, ranking, equipo y ajuste del ranking |
 | `app/layouts/valle.vue`, `app/pages/valle-bit/index.vue` | Layout a pantalla completa y página |
-| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts`, `valleSound.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
+| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts`, `valleSound.test.ts`, `valleLearning.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
+
+## Aprendizaje: lecciones e insignias por lugar (TRY-84)
+
+Las guías del manual son las «lecciones» del valle. No se escribe contenido
+aparte: todo se deriva de `app/utils/manual/articles.ts`, así que **una guía
+nueva aparece sola como lección**.
+
+### Qué guía va en qué lugar
+
+`locationForArticle` (`app/utils/valle/learning.ts`) asigna cada guía por su
+módulo, con excepciones por id:
+
+| Lugar | Guías |
+|---|---|
+| Plaza | Módulo `core` (primeros pasos, dashboard, búsqueda, manual, Bit, Valle Bit) |
+| Mercado | `orders` (órdenes y cotizaciones) y `partners` |
+| Banco | Por id: métodos de pago, reporte de ventas, gastos, estado de resultados y cuentas por cobrar |
+| Almacén | `products`, `warehouses`, `pickings` |
+| Oficina comercial | `crm` |
+| Taller | `projects`, `tasks` |
+| Ayuntamiento | `approvals` |
+| Gremio | `employees`, `hr`, `team` |
+| Tesorería | `payroll` |
+| Tienda | `storefront`, `pos`, `website` |
+| Tablón | Por id: `agenda` |
+| Tu casa | Por id: `profile`, `settings`, `companies` |
+
+Un módulo sin lugar asignado cae en la Plaza. Al crear un módulo nuevo en el
+manual, agrega su lugar en `MODULE_LOCATIONS`.
+
+### Completar una lección
+
+1. Se abre desde «Aprende en este lugar» en el panel del lugar, o desde la
+   invitación de Bit al llegar.
+2. Se lee la guía dentro del valle (`Valle/LessonDialog.vue`).
+3. **Reto de Bit:** una pregunta de tres opciones generada con `buildChallenge`.
+   La correcta es un consejo o una respuesta de preguntas frecuentes de la propia
+   guía; las otras dos salen de guías de **otros lugares**. Es determinista por
+   guía e intento, y cada reintento cambia la pregunta. Fallar no penaliza.
+4. Al acertar se llama a `valle_complete_guide` y la guía queda también como
+   leída en `/manual` (`useManualProgress`).
+
+### Insignias
+
+Por lugar, según la proporción de lecciones aprendidas (`badgeThresholds`):
+
+| Insignia | Se gana con |
+|---|---|
+| 🥉 Visitante | La cuarta parte de las lecciones del lugar (mínimo 1) |
+| 🥈 Conocedor | El 60 % |
+| 🥇 Maestro | Todas |
+
+Con pocas lecciones los niveles pueden coincidir. **🦉 Sabio del valle** se gana
+con oro en todos los lugares. Hay además tres logros de estudio (1, 10 y 40
+lecciones) junto a los demás logros.
+
+Las insignias no se guardan: se calculan con las lecciones completadas y el
+catálogo actual. Si se agregan guías a un lugar, su insignia de oro vuelve a
+quedar pendiente hasta aprenderlas.
+
+La medalla ganada aparece en el letrero del lugar en el mapa, en el modo lista y
+en la vitrina de «Tu casa».
+
+### Recompensas y base de datos
+
+Migración `20261201120000_valle_learning.sql`:
+
+- `valle_guide_completion`: una fila por persona, empresa y guía. Solo lectura
+  (cada quien ve lo suyo); se escribe con `valle_complete_guide`, que es idempotente.
+- Cada lección da **10 XP** (`valle_learning_xp_per_guide`), con un tope propio
+  de **100 XP al día** (`valle_learning_daily_cap`), además del tope general. Con
+  el tope alcanzado la lección cuenta igual para la insignia, sin XP.
+- `valle_xp_event` admite el tipo `guide`; `valle_get_progress` suma `guides`.
+
+**Límite conocido:** el catálogo vive en el código, así que la base no puede
+comprobar que el id exista ni que el reto se respondió bien. Por eso el XP por
+lección es bajo y tiene tope propio, el id se acota por formato, hay un máximo de
+lecciones por persona, y el ranking cuenta solo guías que existen en el manual.
+
+### Ranking de aprendizaje
+
+`valle_get_learning_ranking` devuelve las lecciones de cada persona; el cliente
+calcula sus insignias (`buildLearningRanking`). Se ordena por lecciones y
+desempata por insignias de oro. Está en la Plaza, debajo del ranking de
+experiencia, y respeta el mismo ajuste del owner: oculto, cada quien ve solo lo suyo.
 
 ## Lugares con candado (TRY-83)
 

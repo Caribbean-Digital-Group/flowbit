@@ -161,6 +161,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
           </ul>
         </div>
 
+        <slot name="after" />
+
         <div v-if="location.links.length">
           <h3 class="mb-2 text-sm font-semibold text-slate-800">También en este lugar</h3>
           <div class="flex flex-wrap gap-2">

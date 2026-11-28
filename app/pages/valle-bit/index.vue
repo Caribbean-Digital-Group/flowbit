@@ -6,6 +6,18 @@ import type { LocationId } from '~/utils/valle/types'
 import { VALLE_LOCATIONS, getValleLocation } from '~/utils/valle/locations'
 import type { RankingPeriod, RankingRow, SeenProgress } from '~/utils/valle/progress'
 import { SOUND_MODE_LABELS } from '~/utils/valle/sound'
+import { ARTICLES } from '~/utils/manual/articles'
+import type { LearningRankingRow, Lesson } from '~/utils/valle/learning'
+import {
+  BADGE_TIERS,
+  MASTER_BADGE,
+  badgeName,
+  buildLearning,
+  buildLearningRanking,
+  buildLessons,
+  earnedTier,
+  learningTotals
+} from '~/utils/valle/learning'
 import {
   buildLocationAlerts,
   buildLocationLocks,
@@ -132,7 +144,7 @@ const writeSeen = (companyId: string, seen: SeenProgress) => {
  * Lee la experiencia propia. Si subió el nivel o hay logros nuevos desde la
  * última vez, Bit felicita. Tras una acción espera a que se lea su aviso.
  */
-const loadProgress = async (afterAction = false) => {
+const loadProgress = async (afterAction = false, announceXp = afterAction) => {
   const companyId = selectedCompanyId.value
   if (!companyId) return
   const previousXp = progress.value.xp
@@ -148,7 +160,7 @@ const loadProgress = async (afterAction = false) => {
   const messages = detectCelebrations(readSeen(companyId), nextLevel, nextAchievements)
   writeSeen(companyId, toSeenProgress(nextLevel, nextAchievements))
 
-  const gained = wasReady && afterAction ? next.xp - previousXp : 0
+  const gained = wasReady && announceXp ? next.xp - previousXp : 0
   if (gained > 0) messages.unshift(`+${gained} XP.`)
   if (!messages.length) return
   if (celebrationTimer) clearTimeout(celebrationTimer)
@@ -182,6 +194,132 @@ const loadRanking = async () => {
 }
 
 watch(rankingPeriod, () => { void loadRanking() })
+
+// ── Aprendizaje: lecciones del manual, insignias por lugar y su ranking ──────
+const { getCompleted, complete: completeGuide, getRanking: getLearningRanking, isUnavailable: learningUnavailable } = useValleLearning()
+const { hydrate: hydrateManual, isRead: isManualRead, toggleRead: toggleManualRead } = useManualProgress()
+
+/** El catálogo del manual no cambia durante la visita: se agrupa una sola vez. */
+const lessonsByLocation = buildLessons(ARTICLES)
+const completedGuides = ref<string[]>([])
+const isLearningReady = ref(false)
+const learningRows = ref<LearningRankingRow[]>([])
+const activeLesson = ref<Lesson | null>(null)
+const isLessonBusy = ref(false)
+const lessonError = ref<string | null>(null)
+
+const showLearning = computed(() => isLearningReady.value && !learningUnavailable.value)
+const learning = computed(() => buildLearning(lessonsByLocation, new Set(completedGuides.value)))
+const learningSummary = computed(() => learningTotals(learning.value))
+
+/** Medalla ganada en cada lugar, para su letrero en el mapa. */
+const medals = computed(() => {
+  const result: Partial<Record<LocationId, string>> = {}
+  if (!showLearning.value) return result
+  for (const place of Object.values(learning.value)) {
+    if (place.tier !== 'none') result[place.location] = BADGE_TIERS[place.tier].emoji
+  }
+  return result
+})
+
+const learningLabels = computed(() => {
+  const result: Partial<Record<LocationId, string>> = {}
+  if (!showLearning.value) return result
+  for (const place of Object.values(learning.value)) {
+    if (!place.total) continue
+    const medal = place.tier === 'none' ? '📘' : BADGE_TIERS[place.tier].emoji
+    result[place.location] = `${medal} ${place.done} de ${place.total} lecciones`
+  }
+  return result
+})
+
+/** Lo que Bit propone aprender en el lugar donde está el avatar. */
+const bitLearningLine = computed(() => {
+  const id = bitLocation.value?.id
+  if (!id || !showLearning.value) return null
+  const place = learning.value[id]
+  if (!place.next) return null
+  const pending = place.total - place.done
+  return `${pending === 1 ? 'Queda 1 lección' : `Quedan ${pending} lecciones`} por aprender aquí. La siguiente: «${place.next.title}».`
+})
+
+const learningRankingEntries = computed(() => buildLearningRanking(
+  learningRows.value,
+  activeMembers.value.map(member => ({
+    partner_id: member.partner_id,
+    name: member.partner_display_name || member.partner_name,
+    user_id: member.partner_user_id
+  })),
+  avatarsByUser.value,
+  authStore.partner?.id ?? null,
+  lessonsByLocation
+))
+
+const loadLearning = async () => {
+  const companyId = selectedCompanyId.value
+  const partnerId = authStore.partner?.id
+  if (!companyId || !partnerId) return
+  const ids = await getCompleted(companyId, partnerId)
+  if (companyId !== selectedCompanyId.value) return
+  completedGuides.value = ids
+  isLearningReady.value = true
+}
+
+const loadLearningRanking = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId || learningUnavailable.value) return
+  const rows = await getLearningRanking(companyId)
+  if (companyId === selectedCompanyId.value) learningRows.value = rows
+}
+
+const openLesson = (lesson: Lesson) => {
+  lessonError.value = null
+  activeLesson.value = lesson
+}
+
+/** Abre la siguiente lección pendiente del lugar donde está el avatar. */
+const openNextLesson = () => {
+  const id = bitLocation.value?.id
+  const next = id ? learning.value[id].next : null
+  if (!id || !next) return
+  if (openId.value !== id) enterLocation(id)
+  openLesson(next)
+}
+
+/** El reto se superó: se registra la lección y se celebra lo ganado. */
+const completeLesson = async () => {
+  const lesson = activeLesson.value
+  const companyId = selectedCompanyId.value
+  if (!lesson || !companyId || isLessonBusy.value) return
+  const place = Object.values(learning.value).find(entry => lessonsByLocation[entry.location].some(item => item.id === lesson.id))
+  const tierBefore = place?.tier ?? 'none'
+  const wasMaster = learningSummary.value.isMaster
+
+  isLessonBusy.value = true
+  const result = await completeGuide(companyId, lesson.id)
+  isLessonBusy.value = false
+  if (!result.ok) {
+    lessonError.value = result.errorMessage ?? 'No se pudo registrar la lección.'
+    return
+  }
+
+  if (!completedGuides.value.includes(lesson.id)) completedGuides.value = [...completedGuides.value, lesson.id]
+  // La misma guía queda como leída en /manual, que lleva su progreso en el navegador.
+  hydrateManual()
+  if (!isManualRead(lesson.id)) toggleManualRead(lesson.id)
+  activeLesson.value = null
+
+  const messages = [result.xp > 0 ? `¡Lección aprendida! +${result.xp} XP.` : '¡Lección aprendida! Ya llegaste al tope de experiencia de hoy, pero cuenta para tu insignia.']
+  const tier = place ? earnedTier(tierBefore, learning.value[place.location].tier) : null
+  const locationName = place ? getValleLocation(place.location)?.name ?? '' : ''
+  if (tier) messages.push(`${BADGE_TIERS[tier].emoji} Ganaste la insignia ${badgeName(tier, locationName)}.`)
+  if (!wasMaster && learningSummary.value.isMaster) messages.push(`${MASTER_BADGE.emoji} ¡Eres ${MASTER_BADGE.title}!`)
+  notify(messages.join(' '), 'success', tier ? 'levelup' : 'success')
+
+  // El XP ya se anunció aquí: se refresca el progreso sin repetir el «+XP».
+  await loadProgress(true, false)
+  if (learningRows.value.length || openId.value === 'plaza') void loadLearningRanking()
+}
 
 // Cada aviso suena según su tono, salvo que quien lo emite elija otro sonido.
 watch(toast, value => {
@@ -285,7 +423,10 @@ const enterLocation = (id: LocationId) => {
     isAvatarSaved.value = false
   }
   void loadLocation(id, selectedCompanyId.value)
-  if (id === 'plaza') void loadRanking()
+  if (id === 'plaza') {
+    void loadRanking()
+    void loadLearningRanking()
+  }
   if (id === 'gremio' && !Object.keys(teamAvatars.value).length) void loadTeamAvatars()
 }
 
@@ -324,7 +465,7 @@ const onKeyDown = (event: KeyboardEvent) => {
   const target = event.target as HTMLElement | null
   if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
   if (event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.key.toLowerCase() === 'b' && !openId.value && !dialog.value) isBitOpen.value = !isBitOpen.value
+  if (event.key.toLowerCase() === 'b' && !openId.value && !dialog.value && !activeLesson.value) isBitOpen.value = !isBitOpen.value
 }
 
 watch(selectedCompanyId, async companyId => {
@@ -335,9 +476,14 @@ watch(selectedCompanyId, async companyId => {
   rankingRows.value = []
   rankingLoaded.value = false
   teamAvatars.value = {}
+  completedGuides.value = []
+  isLearningReady.value = false
+  learningRows.value = []
+  activeLesson.value = null
   hasLoadedWorld.value = false
   await load(companyId)
   hasLoadedWorld.value = true
+  void loadLearning()
   void loadProgress()
   // Los pendientes propios se piden de una vez: Bit avisa de las misiones desde el camino.
   void loadLocation('tablon', companyId)
@@ -377,6 +523,7 @@ onBeforeUnmount(() => {
       :states="locationStates"
       :weather="weather"
       :locks="locks"
+      :medals="medals"
       @near="onNear"
       @enter="enterLocation"
     />
@@ -386,6 +533,7 @@ onBeforeUnmount(() => {
       :summaries="summaries"
       :alerts="alerts"
       :locks="locks"
+      :learning="learningLabels"
       @open="enterLocation"
     />
 
@@ -473,6 +621,8 @@ onBeforeUnmount(() => {
       :live-line="bitLiveLine"
       :urgent-line="urgentLine"
       :alerts="alerts"
+      :learning-line="bitLearningLine"
+      @learn="openNextLesson"
       @go="goToLocation"
       @open-location="enterLocation"
       @busy-change="busy => (isBitBusy = busy)"
@@ -518,6 +668,11 @@ onBeforeUnmount(() => {
         :enabled="progress.ranking_enabled"
         :can-configure="authStore.isSelectedCompanyOwner"
       />
+      <ValleLearningRanking
+        v-if="openLocation.id === 'plaza' && showLearning && showProgress"
+        :entries="learningRankingEntries"
+        :enabled="progress.ranking_enabled"
+      />
       <ValleTeamRoster v-if="openLocation.id === 'gremio'" :people="teamPeople" />
       <template v-if="openLocation.id === 'casa'">
         <ValleProgressCard
@@ -526,6 +681,13 @@ onBeforeUnmount(() => {
           :level="level"
           :achievements="achievements"
           :unavailable="progressUnavailable"
+        />
+        <ValleLearningBadges
+          v-if="showLearning"
+          :locations="VALLE_LOCATIONS"
+          :learning="learning"
+          :totals="learningSummary"
+          @go="goToLocation"
         />
         <h3 class="text-sm font-semibold text-slate-800">Tu avatar</h3>
       </template>
@@ -538,7 +700,32 @@ onBeforeUnmount(() => {
         @update:model-value="isAvatarSaved = false"
         @save="handleSaveAvatar"
       />
+      <template #after>
+        <ValleLearningSection
+          v-if="showLearning"
+          :location-name="openLocation.name"
+          :learning="learning[openLocation.id]"
+          :lessons="lessonsByLocation[openLocation.id]"
+          :completed="completedGuides"
+          @open="openLesson"
+        />
+        <p v-else-if="isLearningReady && learningUnavailable" class="rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          Las lecciones e insignias de aprendizaje aún no están disponibles en esta empresa.
+        </p>
+      </template>
     </ValleLocationPanel>
+
+    <ValleLessonDialog
+      v-if="activeLesson"
+      :key="activeLesson.id"
+      :lesson="activeLesson"
+      :articles="ARTICLES"
+      :already-done="completedGuides.includes(activeLesson.id)"
+      :busy="isLessonBusy"
+      :error="lessonError"
+      @complete="completeLesson"
+      @close="activeLesson = null"
+    />
 
     <ValleDialog
       v-if="dialog"

@@ -52,7 +52,7 @@ export const levelFor = (xp: number): LevelInfo => {
 
 // ── Progreso que devuelve `valle_get_progress` ───────────────────────────────
 
-export type XpKind = 'task' | 'approval' | 'activity' | 'mission'
+export type XpKind = 'task' | 'approval' | 'activity' | 'mission' | 'guide'
 
 export interface XpEvent {
   kind: XpKind
@@ -74,6 +74,10 @@ export interface ValleProgress {
   activities: number
   missions: number
   hard_missions: number
+  /** Lecciones del manual completadas en el valle. */
+  guides: number
+  guide_xp_today: number
+  guide_daily_cap: number
   active_days: number
   ranking_enabled: boolean
   recent: XpEvent[]
@@ -91,12 +95,15 @@ export const emptyProgress = (): ValleProgress => ({
   activities: 0,
   missions: 0,
   hard_missions: 0,
+  guides: 0,
+  guide_xp_today: 0,
+  guide_daily_cap: 100,
   active_days: 0,
   ranking_enabled: true,
   recent: []
 })
 
-const XP_KINDS: XpKind[] = ['task', 'approval', 'activity', 'mission']
+const XP_KINDS: XpKind[] = ['task', 'approval', 'activity', 'mission', 'guide']
 
 /** Convierte la respuesta del RPC en un progreso completo y con números válidos. */
 export const normalizeProgress = (value: unknown): ValleProgress => {
@@ -119,6 +126,9 @@ export const normalizeProgress = (value: unknown): ValleProgress => {
     activities: num('activities'),
     missions: num('missions'),
     hard_missions: num('hard_missions'),
+    guides: num('guides'),
+    guide_xp_today: num('guide_xp_today'),
+    guide_daily_cap: num('guide_daily_cap') || base.guide_daily_cap,
     active_days: num('active_days'),
     ranking_enabled: raw.ranking_enabled !== false,
     recent: recent
@@ -138,7 +148,8 @@ export const XP_KIND_LABELS: Record<XpKind, { label: string; emoji: string }> = 
   task: { label: 'Tarea completada', emoji: '🛠️' },
   approval: { label: 'Aprobación decidida', emoji: '🏛️' },
   activity: { label: 'Seguimiento de CRM', emoji: '📈' },
-  mission: { label: 'Misión cumplida', emoji: '📜' }
+  mission: { label: 'Misión cumplida', emoji: '📜' },
+  guide: { label: 'Lección aprendida', emoji: '📘' }
 }
 
 /** Cómo se gana experiencia. Espejo de los triggers de la migración 20261130120000. */
@@ -146,7 +157,8 @@ export const XP_RULES: { emoji: string; text: string; xp: string }[] = [
   { emoji: '🛠️', text: 'Completar una tarea de proyecto, según su prioridad. A tiempo vale 50 % más.', xp: '20 a 75' },
   { emoji: '📜', text: 'Cumplir una misión, según su dificultad.', xp: '20, 40 u 80' },
   { emoji: '🏛️', text: 'Decidir una solicitud de aprobación.', xp: '15' },
-  { emoji: '📈', text: 'Cerrar un seguimiento de CRM.', xp: '10' }
+  { emoji: '📈', text: 'Cerrar un seguimiento de CRM.', xp: '10' },
+  { emoji: '📘', text: 'Aprender una lección del manual en cualquier lugar del valle (hasta 10 al día).', xp: '10' }
 ]
 
 // ── Logros ───────────────────────────────────────────────────────────────────
@@ -186,6 +198,9 @@ const ACHIEVEMENT_RULES: AchievementRule[] = [
   { key: 'days-30', scope: 'personal', emoji: '🌳', title: 'Veterano', description: 'Gana experiencia en 30 días distintos.', test: p => p.active_days >= 30 },
   { key: 'level-5', scope: 'personal', emoji: '⭐', title: 'Especialista', description: 'Alcanza el nivel 5.', test: p => levelFor(p.xp).level >= 5 },
   { key: 'level-10', scope: 'personal', emoji: '🌟', title: 'Maestro', description: 'Alcanza el nivel 10.', test: p => levelFor(p.xp).level >= 10 },
+  { key: 'guides-1', scope: 'personal', emoji: '📘', title: 'Primera lección', description: 'Aprende tu primera lección del manual en el valle.', test: p => p.guides >= 1 },
+  { key: 'guides-10', scope: 'personal', emoji: '📚', title: 'Buen estudiante', description: 'Aprende 10 lecciones.', test: p => p.guides >= 10 },
+  { key: 'guides-40', scope: 'personal', emoji: '🎓', title: 'Erudito', description: 'Aprende 40 lecciones.', test: p => p.guides >= 40 },
   { key: 'company-profit', scope: 'company', emoji: '💰', title: 'Mes en positivo', description: 'La utilidad del mes en curso es positiva.', test: (_p, d) => (monthProfit(d) ?? 0) > 0 },
   { key: 'company-stock', scope: 'company', emoji: '📦', title: 'Almacén en orden', description: 'Ningún producto está por debajo de su mínimo.', test: (_p, d) => d.lowStock === 0 && (d.snapshot?.counts.active_products ?? 0) > 0 },
   { key: 'company-receivables', scope: 'company', emoji: '📬', title: 'Cartera sana', description: 'No hay cartera vencida y sí ventas por cobrar o cobradas.', test: (_p, d) => overdueReceivables(d.kpis) === 0 && (d.kpis?.totals.net_collected ?? 0) > 0 },

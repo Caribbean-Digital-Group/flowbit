@@ -85,7 +85,7 @@ flowbit/
 |---|---|---|
 | Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
-| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress` |
+| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
 | Perfil | `/admin/profile` | — |
 | Configuración | `/admin/settings` | — |
@@ -99,7 +99,9 @@ flowbit/
 > Las acciones rápidas llaman a los RPC del panel, sin reglas propias. La experiencia la otorgan triggers en
 > `project_task`, `crm_activity`, `approval_request_approver` y `valle_mission` (`valle_xp_event`, una vez por
 > elemento, tope diario); nunca se escribe desde el cliente y un fallo ahí no debe romper la operación del ERP.
-> Niveles y logros se derivan, no se guardan. El owner oculta el ranking en `/admin/settings`. El sonido es
+> Niveles y logros se derivan, no se guardan. El owner oculta el ranking en `/admin/settings`. Las guías del manual son las
+> lecciones del valle: `app/utils/valle/learning.ts` las asigna a un lugar por su módulo (al crear un módulo en el
+> manual, agrega su lugar en `MODULE_LOCATIONS`) y de ahí salen insignias por lugar y el ranking de aprendizaje. El sonido es
 > opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Tipos temporales
 > en `types/valle.types.ts`. Reglas y decisiones: `docs/valle-bit.md`.
 
@@ -299,6 +301,7 @@ flowbit/
 > Sistema Manual → Documentación → Bit → Compartir documentado en `docs/manual-bit.md`.
 > El contenido vive en `app/utils/manual/` y es la fuente única de las cuatro superficies:
 > al documentar un módulo nuevo, agrega su artículo ahí y no toques las vistas.
+> Cada artículo es además una lección de Valle Bit con su reto: procura que tenga consejos concretos y propios del módulo.
 
 ---
 

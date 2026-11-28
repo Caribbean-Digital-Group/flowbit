@@ -62,3 +62,13 @@ export type ValleMissionDatabase = Omit<Database, 'public'> & {
     }
   }
 }
+
+/** Lección del manual completada en Valle Bit (TRY-84). Solo lectura: se escribe con `valle_complete_guide`. */
+export type ValleGuideCompletionRow = {
+  id: string
+  company_id: string
+  partner_id: string
+  article_id: string
+  xp_awarded: number
+  created_at: string
+}
