@@ -1,7 +1,16 @@
 <script setup lang="ts">
 import type { AvatarConfig } from '~/utils/valle/avatar'
 import type { AvatarSprites } from '~/utils/valle/render'
-import { buildAvatarSprites, buildBitSprites, renderMapLayer } from '~/utils/valle/render'
+import {
+  buildAvatarSprites,
+  buildBitSprites,
+  drawCloudShadows,
+  drawLitWindows,
+  drawLocationState,
+  renderMapLayer
+} from '~/utils/valle/render'
+import type { DayPhase, LocationAlert, LocationState, Weather } from '~/utils/valle/progress'
+import { DAY_TINTS, alertLabel, dayPhase } from '~/utils/valle/progress'
 import type { Direction, LocationId, Point } from '~/utils/valle/types'
 import { TILE } from '~/utils/valle/types'
 import { SPAWN_TILE, VALLE_LOCATIONS, getValleLocation } from '~/utils/valle/locations'
@@ -26,9 +35,19 @@ interface Props {
   avatar: AvatarConfig
   /** Congela el movimiento mientras hay un panel abierto. */
   paused?: boolean
+  /** Pendientes por lugar: se anuncian con un globo junto al letrero. */
+  alerts?: Partial<Record<LocationId, LocationAlert>>
+  /** Aspecto de los edificios según sus datos. */
+  states?: Partial<Record<LocationId, LocationState>>
+  weather?: Weather
 }
 
-const props = withDefaults(defineProps<Props>(), { paused: false })
+const props = withDefaults(defineProps<Props>(), {
+  paused: false,
+  alerts: () => ({}),
+  states: () => ({}),
+  weather: 'sunny'
+})
 
 const emit = defineEmits<{
   near: [id: LocationId | null]
@@ -64,6 +83,9 @@ let viewH = 0
 let dpr = 1
 let scale = 3
 let resizeObserver: ResizeObserver | null = null
+// La fase del día sigue la hora local; se revisa cada medio minuto, no en cada cuadro.
+let phase: DayPhase = 'day'
+let phaseCheckedAt = -Infinity
 
 const KEY_VECTORS: Record<string, Point> = {
   arrowup: { x: 0, y: -1 }, w: { x: 0, y: -1 },
@@ -185,6 +207,19 @@ const draw = () => {
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   ctx.drawImage(mapLayer, -camX, -camY, mapLayer.width * unit, mapLayer.height * unit)
 
+  // Mundo vivo, en coordenadas del mundo: aspecto de edificios y sombras de nubes.
+  if (clock - phaseCheckedAt > 30) {
+    phase = dayPhase(new Date().getHours())
+    phaseCheckedAt = clock
+  }
+  ctx.setTransform(unit, 0, 0, unit, -camX, -camY)
+  for (const location of VALLE_LOCATIONS) {
+    const state = props.states[location.id]
+    if (state) drawLocationState(ctx, location, state)
+  }
+  if (props.weather === 'cloudy') drawCloudShadows(ctx, clock, map.width * TILE, map.height * TILE)
+  ctx.setTransform(1, 0, 0, 1, 0, 0)
+
   const drawShadow = (x: number, y: number, width: number) => {
     ctx.fillStyle = 'rgba(15, 23, 42, 0.22)'
     ctx.beginPath()
@@ -212,6 +247,22 @@ const draw = () => {
   // Quien está más abajo en pantalla se dibuja encima.
   if (bit.y <= player.y) { drawBit(); drawPlayer() } else { drawPlayer(); drawBit() }
 
+  // Clima y hora: tinte sobre todo el mapa y, de noche, ventanas encendidas.
+  if (props.weather === 'cloudy') {
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.12)'
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  const tint = DAY_TINTS[phase]
+  if (tint) {
+    ctx.fillStyle = tint
+    ctx.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  if (phase === 'night') {
+    ctx.setTransform(unit, 0, 0, unit, -camX, -camY)
+    for (const location of VALLE_LOCATIONS) drawLitWindows(ctx, location)
+    ctx.setTransform(1, 0, 0, 1, 0, 0)
+  }
+
   // Letreros de cada ubicación.
   const fontSize = Math.round(Math.max(11, 4.2 * scale) * dpr)
   ctx.font = `600 ${fontSize}px ui-sans-serif, system-ui, sans-serif`
@@ -230,6 +281,25 @@ const draw = () => {
     ctx.fill()
     ctx.fillStyle = '#ffffff'
     ctx.fillText(label, centerX, centerY + dpr)
+
+    // Globo de pendientes, con un leve rebote para llamar la atención.
+    const alert = props.alerts[location.id]
+    if (alert) {
+      const text = alertLabel(alert)
+      const radius = Math.max(height * 0.5, (ctx.measureText(text).width + fontSize * 0.7) / 2)
+      const bubbleX = centerX + width / 2 + radius * 0.4
+      const bubbleY = centerY - height * 0.35 + Math.sin(clock * 3) * dpr * 1.5
+      ctx.fillStyle = '#ffffff'
+      ctx.beginPath()
+      ctx.arc(bubbleX, bubbleY, radius + dpr * 1.5, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#e11d48'
+      ctx.beginPath()
+      ctx.arc(bubbleX, bubbleY, radius, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.fillStyle = '#ffffff'
+      ctx.fillText(text, bubbleX, bubbleY + dpr)
+    }
   }
 }
 

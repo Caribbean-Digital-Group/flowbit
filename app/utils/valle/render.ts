@@ -5,6 +5,7 @@ import { WALK_FRAMES, avatarPixels, bitPixels } from './avatar'
 import type { Direction, ValleLocation, WorldMap } from './types'
 import { TILE } from './types'
 import { tileNoise } from './map'
+import type { LocationState } from './progress'
 
 type Ctx = CanvasRenderingContext2D
 
@@ -208,4 +209,137 @@ export const renderMapLayer = (map: WorldMap, locations: ValleLocation[]): HTMLC
     else drawBuilding(ctx, location)
   }
   return canvas
+}
+
+// ── Mundo vivo: se dibuja en cada cuadro, en coordenadas del mundo ───────────
+
+/** Ventanas de un edificio, en píxeles del mundo (las mismas que pinta `drawBuilding`). */
+const windowRects = (location: ValleLocation): { x: number; y: number; w: number; h: number }[] => {
+  if (location.shape !== 'building') return []
+  const x = location.rect.x * TILE
+  const y = location.rect.y * TILE
+  const w = location.rect.w * TILE
+  const roofH = Math.floor(location.rect.h * TILE * 0.45)
+  return [x + 10, x + w - 22].map(wx => ({ x: wx, y: y + roofH + 9, w: 12, h: 10 }))
+}
+
+const drawCrate = (ctx: Ctx, x: number, y: number) => {
+  ctx.fillStyle = '#b45309'
+  ctx.fillRect(x, y, 8, 8)
+  ctx.fillStyle = '#92400e'
+  ctx.fillRect(x, y, 8, 1)
+  ctx.fillRect(x, y + 7, 8, 1)
+  ctx.fillRect(x + 3, y, 2, 8)
+}
+
+/**
+ * Aspecto de un edificio según sus datos:
+ * Almacén con más o menos cajas, Banco iluminado o apagado, Mercado con más o menos toldos.
+ */
+export const drawLocationState = (ctx: Ctx, location: ValleLocation, state: LocationState) => {
+  const x = location.rect.x * TILE
+  const y = location.rect.y * TILE
+  const w = location.rect.w * TILE
+  const h = location.rect.h * TILE
+  const windows = windowRects(location)
+
+  if (location.id === 'almacen') {
+    const floor = y + h - 11
+    if (state === 'low') {
+      // Tarimas vacías.
+      ctx.fillStyle = '#92400e'
+      ctx.fillRect(x + 6, floor + 6, 20, 2)
+      ctx.fillRect(x + w - 26, floor + 6, 20, 2)
+      return
+    }
+    drawCrate(ctx, x + 6, floor)
+    drawCrate(ctx, x + w - 14, floor)
+    if (state === 'high') {
+      drawCrate(ctx, x + 16, floor)
+      drawCrate(ctx, x + w - 24, floor)
+      drawCrate(ctx, x + 11, floor - 8)
+      drawCrate(ctx, x + w - 19, floor - 8)
+    }
+    return
+  }
+
+  if (location.id === 'banco') {
+    if (state === 'low') {
+      for (const win of windows) {
+        ctx.fillStyle = '#64748b'
+        ctx.fillRect(win.x, win.y, win.w, win.h)
+      }
+      return
+    }
+    if (state === 'high') {
+      for (const win of windows) {
+        ctx.fillStyle = '#fde68a'
+        ctx.fillRect(win.x, win.y, win.w, win.h)
+        ctx.fillStyle = '#475569'
+        ctx.fillRect(win.x + 5.5, win.y, 1, win.h)
+      }
+      // Moneda dorada sobre el techo.
+      const cx = x + w / 2
+      ctx.fillStyle = '#b45309'
+      ctx.fillRect(cx - 6, y - 3, 12, 12)
+      ctx.fillStyle = '#facc15'
+      ctx.fillRect(cx - 5, y - 2, 10, 10)
+      ctx.fillStyle = '#b45309'
+      ctx.fillRect(cx - 1, y, 2, 6)
+      ctx.fillRect(cx - 2, y + 1, 4, 1)
+      ctx.fillRect(cx - 2, y + 4, 4, 1)
+    }
+    return
+  }
+
+  if (location.id === 'mercado') {
+    if (state === 'low') {
+      const closed = windows[1]
+      if (closed) {
+        ctx.fillStyle = '#94a3b8'
+        ctx.fillRect(closed.x, closed.y, closed.w, closed.h)
+      }
+      return
+    }
+    const awnings = state === 'high' ? windows : windows.slice(0, 1)
+    for (const win of awnings) {
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 === 0 ? '#dc2626' : '#ffffff'
+        ctx.fillRect(win.x - 2 + i * 4, win.y - 5, 4, 5)
+      }
+    }
+    if (state === 'high') {
+      // Puesto con mercancía junto a la puerta.
+      ctx.fillStyle = '#92400e'
+      ctx.fillRect(x + 6, y + h - 9, 14, 6)
+      const goods = ['#f97316', '#22c55e', '#facc15', '#ef4444']
+      goods.forEach((color, i) => {
+        ctx.fillStyle = color
+        ctx.fillRect(x + 7 + i * 3, y + h - 11, 2, 2)
+      })
+    }
+  }
+}
+
+/** Ventanas encendidas de noche; se pintan encima del tinte nocturno. */
+export const drawLitWindows = (ctx: Ctx, location: ValleLocation) => {
+  for (const win of windowRects(location)) {
+    ctx.fillStyle = '#fde047'
+    ctx.fillRect(win.x, win.y, win.w, win.h)
+    ctx.fillStyle = 'rgba(253, 224, 71, 0.25)'
+    ctx.fillRect(win.x - 2, win.y - 2, win.w + 4, win.h + 4)
+  }
+}
+
+/** Sombras de nubes que cruzan el mapa cuando el mes va en pérdida. */
+export const drawCloudShadows = (ctx: Ctx, clock: number, worldW: number, worldH: number) => {
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.13)'
+  for (let i = 0; i < 6; i++) {
+    const span = worldW + 240
+    const cx = ((clock * (7 + i * 1.5) + i * 190) % span) - 120
+    const cy = (worldH / 6) * i + 40 + Math.sin(clock * 0.15 + i) * 12
+    ctx.beginPath()
+    ctx.ellipse(cx, cy, 70 + i * 6, 26 + (i % 3) * 5, 0, 0, Math.PI * 2)
+    ctx.fill()
+  }
 }

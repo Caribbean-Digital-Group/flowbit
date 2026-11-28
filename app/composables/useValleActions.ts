@@ -27,7 +27,7 @@ interface Options {
   refresh: () => Promise<void>
 }
 
-const TOAST_MS = 4000
+const TOAST_MS = 4500
 
 /**
  * Acciones rápidas de Valle Bit. No tiene reglas propias: llama a los mismos
@@ -182,5 +182,5 @@ export const useValleActions = ({ companyId, openMissions, refresh }: Options) =
 
   onBeforeUnmount(() => { if (toastTimer) clearTimeout(toastTimer) })
 
-  return { dialog, dialogBusy, dialogError, busyItemId, toast, run, openMissionForm, openTaskForm, confirmDialog, closeDialog }
+  return { dialog, dialogBusy, dialogError, busyItemId, toast, notify, run, openMissionForm, openTaskForm, confirmDialog, closeDialog }
 }

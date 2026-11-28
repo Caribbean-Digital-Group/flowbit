@@ -5,15 +5,15 @@ Cada lugar del mapa es un módulo de Flowbit y los marcadores muestran las cifra
 reales del mes de la empresa en uso. Para el uso desde la aplicación, ver el
 artículo «Valle Bit» del manual (`/manual/valle-bit`).
 
-Se entrega en tres fases. Este documento describe la **Fase 1 (TRY-77)** y la
-**Fase 2 (TRY-81)**, y deja anotado lo acordado para la tercera.
+Se entregó en tres fases: mundo recorrible (**TRY-77**), misiones y acciones
+rápidas (**TRY-81**) y progresión con mundo vivo (**TRY-82**).
 
 ## Principios
 
 - **Es otra vista, no otro módulo.** Lee y actúa con los mismos composables y
   RPC que el panel, así que aplican el mismo RLS y los mismos permisos. Nadie ve
   ni hace en el valle algo que no pueda en `/admin`. Lo único propio son el
-  avatar y las misiones.
+  avatar, las misiones y la experiencia.
 - **No calcula cifras por su cuenta.** Los marcadores salen de `get_sales_kpis`,
   `get_dashboard_snapshot`, los gastos pagados y el stock bajo.
 - **Sin dependencias ni assets.** Motor propio sobre Canvas 2D; todo el arte se
@@ -132,6 +132,83 @@ Sobre los pendientes **propios**, en el Tablón y en el lugar de su módulo:
 Los seguimientos de CRM del valle son solo los de la persona, igual que en la
 campana del panel.
 
+## Experiencia y niveles (Fase 3)
+
+La experiencia (XP) la otorga **la base**, nunca el navegador. Triggers sobre las
+tablas del ERP insertan en `valle_xp_event` (migración
+`20261130120000_valle_progression.sql`):
+
+| Evento | Tabla y condición | XP | Para quién |
+|---|---|---|---|
+| Tarea completada | `project_task.status → completed` | 20 baja, 30 media, 40 alta, 50 urgente; +50 % si fue en su fecha límite o antes | Responsable; si no tiene, quien la completó |
+| Misión cumplida | `valle_mission.status → done` | 20 sencilla, 40 normal, 80 difícil | Quien la cumplió |
+| Aprobación decidida | `approval_request_approver.status: pending → approved / rejected` | 15 | Quien decidió |
+| Seguimiento cerrado | `crm_activity.status → done` | 10 | Responsable; si no tiene, quien lo cerró |
+
+Reglas:
+
+- **Una sola vez por elemento:** `UNIQUE (source_kind, source_id)`. Reabrir y
+  volver a completar no suma.
+- **Tope diario:** `valle_daily_xp_cap()` = 400 XP por persona y empresa. El
+  último evento del día puede otorgarse parcial.
+- **Solo el equipo:** un contacto externo no gana XP.
+- **Nunca rompe el ERP:** `valle_award_xp` y cada trigger atrapan cualquier
+  error y lo dejan como `WARNING`. La tarea, la aprobación o el seguimiento se
+  guardan igual.
+- **Sin escritura desde el cliente:** la tabla no tiene políticas ni permisos de
+  escritura y `valle_award_xp` no es ejecutable por `authenticated`.
+- **Lectura:** cada quien lee solo sus propios eventos. El XP de los demás solo
+  sale agregado por `valle_get_ranking`.
+- **Sin retroactivo:** cuenta desde que se aplica la migración.
+- El XP es **por empresa**.
+
+El nivel no se guarda: `levelFor(xp)` (`app/utils/valle/progress.ts`). Para llegar
+al nivel *n* se necesitan `50 · (n − 1) · n` XP acumulados: 100, 300, 600, 1000…
+
+`XP_RULES` en `progress.ts` es el texto que ve el usuario; si cambian los montos
+en la migración, hay que cambiarlo ahí también.
+
+### Logros
+
+No hay tabla de desbloqueos. `evaluateAchievements` los deriva de:
+
+- **Personales (15):** los conteos que devuelve `valle_get_progress` (tareas,
+  tareas a tiempo, aprobaciones, seguimientos, misiones, misiones difíciles,
+  días con actividad) y el nivel. No se pueden falsear: salen de la bitácora.
+- **De empresa (4):** el estado de hoy según los datos que ya carga el valle
+  (utilidad del mes positiva, nada bajo mínimo, sin cartera vencida, sin
+  pendientes atrasados). Pueden apagarse si la situación cambia.
+
+Bit felicita al subir de nivel o al ganar un logro personal. Lo ya visto se
+recuerda por empresa en `localStorage` (`flowbit:valle-seen:{companyId}`); en la
+primera visita no felicita.
+
+### Ranking
+
+`valle_get_ranking(p_company_id, p_since)` devuelve el XP por persona desde una
+fecha (semana desde el lunes, mes desde el día 1, o histórico) y su XP total,
+para mostrar el nivel. Se ve en la **Plaza**, con los avatares.
+
+- **El owner puede ocultarlo** en `/admin/settings` (tarjeta «Valle Bit: ranking
+  del equipo», `Valle/RankingSetting.vue`). El ajuste vive en `valle_settings` y
+  solo se escribe con `valle_set_ranking_enabled`, que exige ser owner.
+- **Oculto**, el RPC devuelve únicamente la fila de quien llama. Como la tabla de
+  eventos solo deja leer lo propio, no hay forma de reconstruirlo desde el cliente.
+
+## Mundo vivo (Fase 3)
+
+Todo se deriva de los datos ya cargados, con funciones puras en `progress.ts`, y
+se dibuja en cada cuadro (`Valle/GameCanvas.vue`, `render.ts`).
+
+| Elemento | Regla |
+|---|---|
+| Globos de pendientes | `buildLocationAlerts`: Almacén = stock bajo; Ayuntamiento = aprobaciones en revisión; Taller = tareas vencidas; Oficina = seguimientos vencidos; Mercado = órdenes por surtir; Tablón = pendientes propios; Banco = «!» si hay cartera vencida. También en el modo lista y en el panel de Bit («Dónde te necesitan hoy») |
+| Almacén | Cajas apiladas sin productos bajo mínimo, pocas con 1 a 5, tarimas vacías con más |
+| Banco | Ventanas doradas y moneda con utilidad positiva; ventanas apagadas con pérdida |
+| Mercado | Dos toldos y un puesto si lo cobrado sube contra el mes anterior; un toldo si es igual; una ventana cerrada si baja |
+| Día y noche | `dayPhase` con la hora local: amanecer 5–7, día 7–18, atardecer 18–20, noche 20–5 (con ventanas encendidas) |
+| Clima | `weatherFor`: nublado, con sombras de nubes, cuando la utilidad del mes es negativa |
+
 ## Avatar
 
 Editor por capas en «Tu casa»: tono de piel, peinado, color de cabello, ropa y
@@ -140,7 +217,9 @@ cuadros).
 
 - Tabla `valle_avatar` (migración `20261128120000_valle_avatar.sql`): una fila
   por usuario, **sin `company_id`**, porque el avatar es el mismo en todas sus
-  empresas. RLS: cada quien lee y escribe solo el suyo.
+  empresas. RLS: cada quien escribe solo el suyo.
+- Desde la Fase 3 lo leen también los compañeros de equipo de alguna empresa en
+  común (`valle_shares_team_with`). Se muestran en el ranking y en el Gremio.
 - `normalizeAvatar` acepta únicamente valores del catálogo: lo guardado llega
   al canvas como color.
 - Se guarda también en `localStorage` (`flowbit:valle-avatar`). Si la migración
@@ -190,22 +269,20 @@ entera para que el pixel art se vea nítido.
 | `app/utils/valle/avatar.ts` | Opciones del avatar y sprites |
 | `app/utils/valle/summary.ts` | Marcadores, resumen por lugar y acciones por tipo de pendiente |
 | `app/utils/valle/missions.ts` | Reglas de presentación y validación de misiones y de la tarea rápida |
+| `app/utils/valle/progress.ts` | Niveles, logros, ranking, globos, aspecto de edificios, hora del día y clima |
 | `app/utils/valle/render.ts` | Dibujo en canvas (solo navegador) |
 | `app/composables/useValleWorld.ts` | Carga de datos con los composables del panel |
 | `app/composables/useValleAvatar.ts` | Lectura y guardado del avatar |
 | `app/composables/useValleMission.ts` | Lectura de misiones y llamadas a sus RPC |
 | `app/composables/useValleActions.ts` | Acciones rápidas, diálogos y avisos |
-| `app/components/Valle/` | Canvas, marcadores, panel, editor, Bit, joystick, modo lista, formularios de misión y tarea, y diálogo |
+| `app/composables/useValleProgress.ts` | Progreso propio, ranking, ajuste del ranking y avatares del equipo |
+| `app/components/Valle/` | Canvas, marcadores, panel, editor, Bit, joystick, modo lista, formularios de misión y tarea, diálogo, tarjeta de progreso, ranking, equipo y ajuste del ranking |
 | `app/layouts/valle.vue`, `app/pages/valle-bit/index.vue` | Layout a pantalla completa y página |
-| `tests/utils/valle.test.ts`, `tests/utils/valleMissions.test.ts` | Pruebas del motor, el avatar, los marcadores y las misiones |
+| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
 
-## Fase siguiente (acordada, sin implementar)
+## Pendiente
 
-**Fase 3 — Progresión y mundo vivo.** XP otorgado solo por triggers de la base
-(`valle_mission.completed_by` y `completed_at` ya registran quién cumplió y cuándo),
-niveles, logros y ranking por empresa (ocultable por el owner). Alertas sobre
-los edificios, aspecto del edificio según sus datos, día y noche, clima según la
-utilidad, y avatares del equipo en el Gremio (requiere una política de lectura
-adicional en `valle_avatar`).
-
-Pendiente también: página de marketing en `app/utils/features.ts`.
+- Página de marketing en `app/utils/features.ts`.
+- Candado visual en los lugares cuyos datos el rol no puede leer (hoy el panel
+  muestra un aviso).
+- Sonido y música.

@@ -4,6 +4,19 @@ import type { LocationSummary } from '~/utils/valle/summary'
 import { buildLocationSummary, buildScoreboard } from '~/utils/valle/summary'
 import type { LocationId } from '~/utils/valle/types'
 import { VALLE_LOCATIONS, getValleLocation } from '~/utils/valle/locations'
+import type { RankingPeriod, RankingRow, SeenProgress } from '~/utils/valle/progress'
+import {
+  buildLocationAlerts,
+  buildLocationStates,
+  buildRanking,
+  detectCelebrations,
+  emptyProgress,
+  evaluateAchievements,
+  levelFor,
+  rankingSince,
+  toSeenProgress,
+  weatherFor
+} from '~/utils/valle/progress'
 
 definePageMeta({ layout: 'valle' })
 
@@ -23,14 +36,140 @@ const { selectedCompanyId, selectedCompany } = storeToRefs(authStore)
 const route = useRoute()
 const { data, isLoading, members, openMissions, load, loadLocation, refreshAfterAction, ensureMembers } = useValleWorld()
 const { getProjectsByCompany } = useProject()
+const { getProgress, getRanking, getTeamAvatars, isUnavailable: progressUnavailable } = useValleProgress()
 const {
-  dialog, dialogBusy, dialogError, busyItemId, toast,
+  dialog, dialogBusy, dialogError, busyItemId, toast, notify,
   run: runAction, openMissionForm, openTaskForm, confirmDialog, closeDialog
 } = useValleActions({
   companyId: selectedCompanyId,
   openMissions,
-  refresh: () => refreshAfterAction(selectedCompanyId.value)
+  refresh: async () => {
+    await refreshAfterAction(selectedCompanyId.value)
+    await loadProgress(true)
+    if (rankingLoaded.value) void loadRanking()
+  }
 })
+
+// ── Progresión: experiencia, nivel, logros y ranking ─────────────────────────
+const progress = ref(emptyProgress())
+const isProgressReady = ref(false)
+const rankingRows = ref<RankingRow[]>([])
+const rankingPeriod = ref<RankingPeriod>('week')
+const rankingLoaded = ref(false)
+const isRankingLoading = ref(false)
+const teamAvatars = ref<Record<string, AvatarConfig>>({})
+let celebrationTimer: ReturnType<typeof setTimeout> | null = null
+
+const level = computed(() => levelFor(progress.value.xp))
+const achievements = computed(() => evaluateAchievements(progress.value, data.value))
+const showProgress = computed(() => isProgressReady.value && !progressUnavailable.value)
+
+// ── Mundo vivo: lo que el mapa refleja de los datos ──────────────────────────
+const alerts = computed(() => buildLocationAlerts(data.value))
+const locationStates = computed(() => buildLocationStates(data.value))
+const weather = computed(() => weatherFor(data.value))
+
+/** Avatares del equipo; el propio sale de lo que se está usando, aunque aún no se haya sincronizado. */
+const avatarsByUser = computed(() => {
+  const userId = authStore.user?.id
+  return userId ? { ...teamAvatars.value, [userId]: avatar.value } : teamAvatars.value
+})
+
+const activeMembers = computed(() =>
+  members.value.filter(member => member.invitation_status === 'accepted' && member.is_active))
+
+const rankingEntries = computed(() => buildRanking(
+  rankingRows.value,
+  activeMembers.value.map(member => ({
+    partner_id: member.partner_id,
+    name: member.partner_display_name || member.partner_name,
+    user_id: member.partner_user_id
+  })),
+  avatarsByUser.value,
+  authStore.partner?.id ?? null
+))
+
+const teamPeople = computed(() =>
+  activeMembers.value
+    .map(member => ({
+      id: member.partner_id,
+      name: member.partner_display_name || member.partner_name,
+      avatar: (member.partner_user_id && avatarsByUser.value[member.partner_user_id]) || null,
+      isMe: member.partner_id === authStore.partner?.id
+    }))
+    .sort((a, b) => Number(b.isMe) - Number(a.isMe) || a.name.localeCompare(b.name, 'es')))
+
+const seenKey = (companyId: string) => `flowbit:valle-seen:${companyId}`
+
+const readSeen = (companyId: string): SeenProgress | null => {
+  try {
+    const raw = window.localStorage.getItem(seenKey(companyId))
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Partial<SeenProgress>
+    return { level: Number(parsed.level) || 1, achievements: Array.isArray(parsed.achievements) ? parsed.achievements.map(String) : [] }
+  } catch {
+    return null
+  }
+}
+
+const writeSeen = (companyId: string, seen: SeenProgress) => {
+  try {
+    window.localStorage.setItem(seenKey(companyId), JSON.stringify(seen))
+  } catch {
+    // modo privado: se volverá a felicitar en la próxima visita
+  }
+}
+
+/**
+ * Lee la experiencia propia. Si subió el nivel o hay logros nuevos desde la
+ * última vez, Bit felicita. Tras una acción espera a que se lea su aviso.
+ */
+const loadProgress = async (afterAction = false) => {
+  const companyId = selectedCompanyId.value
+  if (!companyId) return
+  const previousXp = progress.value.xp
+  const next = await getProgress(companyId)
+  if (companyId !== selectedCompanyId.value) return
+  const wasReady = isProgressReady.value
+  progress.value = next
+  isProgressReady.value = true
+  if (progressUnavailable.value) return
+
+  const nextLevel = levelFor(next.xp).level
+  const nextAchievements = evaluateAchievements(next, data.value)
+  const messages = detectCelebrations(readSeen(companyId), nextLevel, nextAchievements)
+  writeSeen(companyId, toSeenProgress(nextLevel, nextAchievements))
+
+  const gained = wasReady && afterAction ? next.xp - previousXp : 0
+  if (gained > 0) messages.unshift(`+${gained} XP.`)
+  if (!messages.length) return
+  if (celebrationTimer) clearTimeout(celebrationTimer)
+  celebrationTimer = setTimeout(() => notify(messages.join(' ')), afterAction ? 1800 : 600)
+}
+
+const loadTeamAvatars = async () => {
+  await ensureMembers(selectedCompanyId.value)
+  const userIds = activeMembers.value.map(member => member.partner_user_id).filter((id): id is string => !!id)
+  if (userIds.length) teamAvatars.value = await getTeamAvatars(userIds)
+}
+
+const loadRanking = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId || progressUnavailable.value) return
+  isRankingLoading.value = true
+  const period = rankingPeriod.value
+  const [rows] = await Promise.all([
+    getRanking(companyId, rankingSince(period)),
+    rankingLoaded.value ? Promise.resolve() : loadTeamAvatars()
+  ])
+  if (companyId === selectedCompanyId.value && period === rankingPeriod.value) {
+    rankingRows.value = rows
+    rankingLoaded.value = true
+  }
+  isRankingLoading.value = false
+}
+
+watch(rankingPeriod, () => { void loadRanking() })
 const { avatar, isSynced, load: loadAvatar, save: saveAvatar } = useValleAvatar()
 
 const gameRef = ref<GameCanvasApi | null>(null)
@@ -123,6 +262,8 @@ const enterLocation = (id: LocationId) => {
     isAvatarSaved.value = false
   }
   void loadLocation(id, selectedCompanyId.value)
+  if (id === 'plaza') void loadRanking()
+  if (id === 'gremio' && !Object.keys(teamAvatars.value).length) void loadTeamAvatars()
 }
 
 /** Desde un marcador o desde Bit: en el mapa el avatar camina hasta allá; en lista se abre directo. */
@@ -166,7 +307,13 @@ const onKeyDown = (event: KeyboardEvent) => {
 watch(selectedCompanyId, async companyId => {
   openId.value = null
   closeDialog()
+  progress.value = emptyProgress()
+  isProgressReady.value = false
+  rankingRows.value = []
+  rankingLoaded.value = false
+  teamAvatars.value = {}
   await load(companyId)
+  void loadProgress()
   // Los pendientes propios se piden de una vez: Bit avisa de las misiones desde el camino.
   void loadLocation('tablon', companyId)
 }, { immediate: true })
@@ -186,7 +333,10 @@ onMounted(() => {
   if (isLocationId(route.query.lugar)) enterLocation(route.query.lugar)
 })
 
-onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
+onBeforeUnmount(() => {
+  window.removeEventListener('keydown', onKeyDown)
+  if (celebrationTimer) clearTimeout(celebrationTimer)
+})
 </script>
 
 <template>
@@ -198,6 +348,9 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       ref="gameRef"
       :avatar="avatar"
       :paused="isPaused"
+      :alerts="alerts"
+      :states="locationStates"
+      :weather="weather"
       @near="onNear"
       @enter="enterLocation"
     />
@@ -205,6 +358,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       v-else
       :locations="VALLE_LOCATIONS"
       :summaries="summaries"
+      :alerts="alerts"
       @open="enterLocation"
     />
 
@@ -239,7 +393,15 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       </div>
 
       <div class="pointer-events-auto">
-        <ValleHud :markers="markers" :currency="data.currency" :loading="isLoading" @select="goToLocation" />
+        <ValleHud
+          :markers="markers"
+          :currency="data.currency"
+          :loading="isLoading"
+          :level="showProgress ? level : null"
+          :avatar="avatar"
+          @select="goToLocation"
+          @profile="goToLocation('casa')"
+        />
       </div>
     </div>
 
@@ -273,6 +435,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       :location="bitLocation"
       :live-line="bitLiveLine"
       :urgent-line="urgentLine"
+      :alerts="alerts"
       @go="goToLocation"
       @open-location="enterLocation"
       @busy-change="busy => (isBitBusy = busy)"
@@ -309,6 +472,25 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
       >
         <span aria-hidden="true">＋</span> Nueva tarea
       </button>
+      <ValleRanking
+        v-if="openLocation.id === 'plaza' && showProgress"
+        v-model:period="rankingPeriod"
+        :entries="rankingEntries"
+        :loading="isRankingLoading"
+        :enabled="progress.ranking_enabled"
+        :can-configure="authStore.isSelectedCompanyOwner"
+      />
+      <ValleTeamRoster v-if="openLocation.id === 'gremio'" :people="teamPeople" />
+      <template v-if="openLocation.id === 'casa'">
+        <ValleProgressCard
+          v-if="isProgressReady"
+          :progress="progress"
+          :level="level"
+          :achievements="achievements"
+          :unavailable="progressUnavailable"
+        />
+        <h3 class="text-sm font-semibold text-slate-800">Tu avatar</h3>
+      </template>
       <ValleAvatarEditor
         v-if="openLocation.id === 'casa'"
         v-model="draftAvatar"

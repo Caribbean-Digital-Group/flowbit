@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { LocationSummary } from '~/utils/valle/summary'
 import type { LocationId, ValleLocation } from '~/utils/valle/types'
+import type { LocationAlert } from '~/utils/valle/progress'
+import { alertLabel } from '~/utils/valle/progress'
 
 /**
  * Modo lista: las mismas ubicaciones del mapa como tarjetas, sin canvas.
@@ -9,9 +11,10 @@ import type { LocationId, ValleLocation } from '~/utils/valle/types'
 interface Props {
   locations: ValleLocation[]
   summaries: Record<LocationId, LocationSummary>
+  alerts?: Partial<Record<LocationId, LocationAlert>>
 }
 
-defineProps<Props>()
+withDefaults(defineProps<Props>(), { alerts: () => ({}) })
 
 const emit = defineEmits<{ open: [id: LocationId] }>()
 </script>
@@ -28,9 +31,16 @@ const emit = defineEmits<{ open: [id: LocationId] }>()
         >
           <span class="flex items-center gap-3 px-4 py-3 text-white" :style="{ backgroundColor: location.roofColor }">
             <span class="text-2xl leading-none" aria-hidden="true">{{ location.emoji }}</span>
-            <span class="min-w-0">
+            <span class="min-w-0 flex-1">
               <span class="block truncate font-bold">{{ location.name }}</span>
               <span class="block truncate text-xs text-white/85">{{ location.moduleLabel }}</span>
+            </span>
+            <span
+              v-if="alerts[location.id]"
+              class="flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-rose-600"
+            >
+              {{ alertLabel(alerts[location.id]!) }}
+              <span class="sr-only">pendientes</span>
             </span>
           </span>
           <span class="flex-1 px-4 py-3 text-sm text-slate-600">{{ summaries[location.id].liveLine }}</span>
