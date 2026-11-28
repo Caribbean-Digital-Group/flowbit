@@ -446,6 +446,27 @@ solo efectos, y efectos con música. La elección se guarda en `localStorage`
   la elección guardada es con sonido, se retoma con el primer clic o tecla.
 - Se silencia al ocultar la pestaña y se libera al salir del valle.
 
+## Demo en la landing (TRY-86)
+
+La landing (`app/pages/index.vue`) tiene la sección `#valle-bit` con una demo
+interactiva: `app/components/Landing/ValleDemo.vue`. Usa el mapa, los sprites y
+las rutas reales de `app/utils/valle/`, con un avatar que camina.
+
+- **Componente aparte del juego, a propósito.** `Valle/GameCanvas.vue` escucha el
+  teclado de toda la ventana y bloquea el gesto táctil; en una página pública eso
+  rompería el scroll. La demo solo toma las flechas y WASD con el foco en el mapa
+  y deja pasar el desplazamiento vertical (`touch-action: pan-y`).
+- **Datos de ejemplo.** No hay sesión ni consultas: los marcadores y globos son
+  ilustrativos y llevan la etiqueta «Datos de ejemplo».
+- **Recorrido automático** al cargar; se detiene con el primer clic, tecla o botón.
+- La animación corre solo con la demo en pantalla y la pestaña visible. Con
+  `prefers-reduced-motion` no arranca sola: se mueve cuando el visitante lo pide.
+- Carga solo en cliente (`<ClientOnly>`): el resto de la landing se sigue
+  renderizando en servidor con su SEO.
+- Todo lo que hace el mapa se puede hacer con los botones de abajo.
+
+Si cambian el mapa, los lugares o los personajes, la demo cambia sola.
+
 ## Página de funcionalidad (TRY-83)
 
 Entrada `valle-bit` en `app/utils/features.ts`: genera `/funcionalidades/valle-bit`
