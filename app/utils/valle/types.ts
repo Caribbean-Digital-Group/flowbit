@@ -3,7 +3,8 @@
 /** Lado de un tile en píxeles lógicos. */
 export const TILE = 16
 
-export type TileKind = 'grass' | 'flowers' | 'path' | 'tree' | 'water' | 'solid'
+/** `npc` es pasto ocupado por un personaje: se dibuja como pasto y no se puede pisar. */
+export type TileKind = 'grass' | 'flowers' | 'path' | 'tree' | 'water' | 'solid' | 'npc'
 
 export type Direction = 'down' | 'up' | 'left' | 'right'
 

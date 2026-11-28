@@ -3,6 +3,8 @@
 import type { LocationId, Point, TileKind, ValleLocation, WorldMap } from './types'
 import { TILE } from './types'
 import { MAP_HEIGHT, MAP_WIDTH, ROAD_COLS, ROAD_ROWS, VALLE_LOCATIONS } from './locations'
+import type { NpcId, ValleNpc } from './npcs'
+import { NPC_TALK_RADIUS, VALLE_NPCS } from './npcs'
 
 /** Ruido determinista por tile: el mapa se ve igual en cada visita. */
 export const tileNoise = (x: number, y: number): number => {
@@ -10,7 +12,7 @@ export const tileNoise = (x: number, y: number): number => {
   return n - Math.floor(n)
 }
 
-export const buildWorldMap = (locations: ValleLocation[] = VALLE_LOCATIONS): WorldMap => {
+export const buildWorldMap = (locations: ValleLocation[] = VALLE_LOCATIONS, npcs: ValleNpc[] = VALLE_NPCS): WorldMap => {
   const tiles: TileKind[][] = []
   for (let y = 0; y < MAP_HEIGHT; y++) {
     const row: TileKind[] = []
@@ -50,6 +52,17 @@ export const buildWorldMap = (locations: ValleLocation[] = VALLE_LOCATIONS): Wor
     }
     set(entrance.x - 1, entrance.y, 'path')
     set(entrance.x, entrance.y, 'path')
+  }
+
+  // Los personajes están de pie sobre pasto y no se pueden atravesar.
+  // Sus vecinos se despejan de árboles para que siempre se les pueda rodear.
+  for (const npc of npcs) {
+    for (let y = npc.tile.y - 1; y <= npc.tile.y + 1; y++) {
+      for (let x = npc.tile.x - 1; x <= npc.tile.x + 1; x++) {
+        if (tiles[y]?.[x] === 'tree' && x > 0 && y > 0 && x < MAP_WIDTH - 1 && y < MAP_HEIGHT - 1) set(x, y, 'grass')
+      }
+    }
+    set(npc.tile.x, npc.tile.y, 'npc')
   }
 
   return { width: MAP_WIDTH, height: MAP_HEIGHT, tiles }
@@ -186,3 +199,39 @@ export const cameraFor = (target: Point, viewW: number, viewH: number, map: Worl
 /** Escala entera para que el pixel art se vea nítido en cualquier pantalla. */
 export const pixelScaleFor = (viewW: number, viewH: number): number =>
   Math.min(5, Math.max(2, Math.floor(Math.min(viewW, viewH) / (TILE * 11))))
+
+/** Personaje cuya casilla es el tile, si lo hay. */
+export const npcAtTile = (tile: Point, npcs: ValleNpc[] = VALLE_NPCS): ValleNpc | null =>
+  npcs.find(npc => npc.tile.x === tile.x && npc.tile.y === tile.y) ?? null
+
+/** Personaje más cercano con el que el avatar puede hablar. */
+export const nearbyNpc = (position: Point, npcs: ValleNpc[] = VALLE_NPCS): NpcId | null => {
+  let best: NpcId | null = null
+  let bestDistance = NPC_TALK_RADIUS * TILE
+  for (const npc of npcs) {
+    const center = tileCenter(npc.tile)
+    const distance = Math.hypot(position.x - center.x, position.y - center.y)
+    if (distance <= bestDistance) {
+      best = npc.id
+      bestDistance = distance
+    }
+  }
+  return best
+}
+
+/**
+ * Casilla caminable junto a un personaje a la que conviene ir para hablarle:
+ * la que tenga la ruta más corta desde donde está el avatar.
+ */
+export const approachTile = (map: WorldMap, from: Point, npc: ValleNpc): { tile: Point; path: Point[] } | null => {
+  let best: { tile: Point; path: Point[] } | null = null
+  for (const step of [{ x: 0, y: 1 }, { x: -1, y: 0 }, { x: 1, y: 0 }, { x: 0, y: -1 }]) {
+    const tile = { x: npc.tile.x + step.x, y: npc.tile.y + step.y }
+    if (!isWalkableTile(map, tile.x, tile.y)) continue
+    const here = tile.x === from.x && tile.y === from.y
+    const path = here ? [] : findPath(map, from, tile)
+    if (!here && !path.length) continue
+    if (!best || path.length < best.path.length) best = { tile, path }
+  }
+  return best
+}

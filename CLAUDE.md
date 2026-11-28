@@ -101,7 +101,8 @@ flowbit/
 > elemento, tope diario); nunca se escribe desde el cliente y un fallo ahí no debe romper la operación del ERP.
 > Niveles y logros se derivan, no se guardan. El owner oculta el ranking en `/admin/settings`. Las guías del manual son las
 > lecciones del valle: `app/utils/valle/learning.ts` las asigna a un lugar por su módulo (al crear un módulo en el
-> manual, agrega su lugar en `MODULE_LOCATIONS`) y de ahí salen insignias por lugar y el ranking de aprendizaje. El sonido es
+> manual, agrega su lugar en `MODULE_LOCATIONS`) y de ahí salen insignias por lugar y el ranking de aprendizaje. Los personajes del mapa
+> (`app/utils/valle/npcs.ts`) hablan con reglas sobre esos mismos datos y listas curadas, sin IA generativa. El sonido es
 > opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Tipos temporales
 > en `types/valle.types.ts`. Reglas y decisiones: `docs/valle-bit.md`.
 

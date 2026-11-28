@@ -176,6 +176,7 @@ export const useValleWorld = () => {
         subtitle: task.project_name ?? 'Proyecto',
         route: `/admin/tasks/${task.id}`,
         overdue: Boolean(task.is_overdue),
+        highPriority: task.priority === 'high' || task.priority === 'urgent',
         targetId: task.id,
         actions: AGENDA_ACTIONS.task,
         at: dateMs(task.due_date ?? task.created_at)

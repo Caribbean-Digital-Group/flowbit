@@ -567,6 +567,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Ranking del equipo', description: 'Tabla de posiciones por semana, mes e histórico. El dueño de la empresa puede ocultarla cuando quiera.' },
       { title: 'Un valle que refleja tu empresa', description: 'El Almacén, el Banco y el Mercado cambian de aspecto según tus datos, y el cielo se nubla si el mes va en pérdida.' },
       { title: 'Avatar personalizable', description: 'Elige tono de piel, peinado, ropa y accesorio. Tus compañeros lo ven en el ranking.' },
+      { title: 'Habitantes que te orientan', description: 'Siete personajes en el mapa: un hada que recuerda lo urgente, un mago que sugiere mejoras a tus procesos, un comerciante que informa de tus leads y un héroe con una rutina de activación de 5 minutos.' },
       { title: 'Modo lista accesible', description: 'Las mismas ubicaciones como tarjetas, sin mapa, para lector de pantalla o para quien prefiere menos movimiento.' }
     ],
     useCases: [

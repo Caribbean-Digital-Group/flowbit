@@ -7,6 +7,8 @@ import { VALLE_LOCATIONS, getValleLocation } from '~/utils/valle/locations'
 import type { RankingPeriod, RankingRow, SeenProgress } from '~/utils/valle/progress'
 import { SOUND_MODE_LABELS } from '~/utils/valle/sound'
 import { ARTICLES } from '~/utils/manual/articles'
+import type { NpcId } from '~/utils/valle/npcs'
+import { VALLE_NPCS, buildNpcTalk, getValleNpc, urgentCount } from '~/utils/valle/npcs'
 import type { LearningRankingRow, Lesson } from '~/utils/valle/learning'
 import {
   BADGE_TIERS,
@@ -41,6 +43,7 @@ const VIEW_MODE_KEY = 'flowbit:valle-view'
 
 interface GameCanvasApi {
   walkTo: (id: LocationId) => void
+  walkToNpc: (id: NpcId) => void
   interact: () => void
   setJoystick: (x: number, y: number) => void
 }
@@ -353,7 +356,51 @@ const bitLiveLine = computed(() => {
   return id ? locks.value[id] ?? summaries.value[id].liveLine : null
 })
 
-const isPaused = computed(() => openId.value !== null || isBitBusy.value)
+// ── Personajes del mapa ──────────────────────────────────────────────────────
+const nearNpcId = ref<NpcId | null>(null)
+const talkingTo = ref<NpcId | null>(null)
+/** Avanza cada vez que se pide «otra» respuesta. */
+const talkTurn = ref(0)
+/** Cambia en cada conversación: solo lo usa el Espíritu para no empezar siempre igual. */
+const talkSeed = ref(0)
+
+const nearNpc = computed(() => (nearNpcId.value ? getValleNpc(nearNpcId.value) ?? null : null))
+const activeNpc = computed(() => (talkingTo.value ? getValleNpc(talkingTo.value) ?? null : null))
+
+const npcTalk = computed(() => {
+  if (!talkingTo.value) return null
+  return buildNpcTalk(talkingTo.value, {
+    data: data.value,
+    learning: showLearning.value ? learning.value : null,
+    learningTotals: showLearning.value ? learningSummary.value : null,
+    firstName: authStore.partnerDisplayName.split(/[\s@]/)[0] ?? '',
+    now: new Date()
+  }, talkTurn.value, talkSeed.value)
+})
+
+/** El Hada lleva sobre la cabeza cuántas cosas urgentes hay. */
+const npcBadges = computed(() => {
+  const urgent = urgentCount(data.value)
+  const badges: Partial<Record<NpcId, string>> = {}
+  if (urgent > 0) badges.hada = urgent > 9 ? '9+' : String(urgent)
+  return badges
+})
+
+const talkTo = (id: NpcId) => {
+  talkTurn.value = 0
+  talkSeed.value = Math.floor(Math.random() * 1000)
+  talkingTo.value = id
+  playSound('enter')
+  // El Hada, el Caballero y la Sabia hablan de los pendientes propios.
+  void loadLocation('tablon', selectedCompanyId.value)
+}
+
+const goFromNpc = (id: LocationId) => {
+  talkingTo.value = null
+  goToLocation(id)
+}
+
+const isPaused = computed(() => openId.value !== null || isBitBusy.value || talkingTo.value !== null)
 
 /** Lo que dice Bit en el camino: lo urgente del día y, si las hay, las misiones propias. */
 const urgentLine = computed(() => {
@@ -445,7 +492,10 @@ const onNear = (id: LocationId | null) => {
 
 const setViewMode = (mode: ViewMode) => {
   viewMode.value = mode
-  if (mode === 'list') nearId.value = null
+  if (mode === 'list') {
+    nearId.value = null
+    nearNpcId.value = null
+  }
   try {
     window.localStorage.setItem(VIEW_MODE_KEY, mode)
   } catch {
@@ -465,7 +515,7 @@ const onKeyDown = (event: KeyboardEvent) => {
   const target = event.target as HTMLElement | null
   if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
   if (event.metaKey || event.ctrlKey || event.altKey) return
-  if (event.key.toLowerCase() === 'b' && !openId.value && !dialog.value && !activeLesson.value) isBitOpen.value = !isBitOpen.value
+  if (event.key.toLowerCase() === 'b' && !openId.value && !dialog.value && !activeLesson.value && !talkingTo.value) isBitOpen.value = !isBitOpen.value
 }
 
 watch(selectedCompanyId, async companyId => {
@@ -524,6 +574,9 @@ onBeforeUnmount(() => {
       :weather="weather"
       :locks="locks"
       :medals="medals"
+      :npc-badges="npcBadges"
+      @near-npc="id => (nearNpcId = id)"
+      @talk="talkTo"
       @near="onNear"
       @enter="enterLocation"
     />
@@ -534,7 +587,10 @@ onBeforeUnmount(() => {
       :alerts="alerts"
       :locks="locks"
       :learning="learningLabels"
+      :npcs="VALLE_NPCS"
+      :npc-badges="npcBadges"
       @open="enterLocation"
+      @talk="talkTo"
     />
 
     <!-- Barra superior: salida, empresa, modo de vista y marcadores -->
@@ -604,7 +660,17 @@ onBeforeUnmount(() => {
       </div>
 
       <button
-        v-if="nearLocation"
+        v-if="nearNpc"
+        type="button"
+        class="absolute bottom-6 right-3 z-20 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
+        @click="talkTo(nearNpc.id)"
+      >
+        <span aria-hidden="true">💬</span>
+        Hablar con {{ nearNpc.name }}
+        <kbd class="hidden rounded-md bg-slate-100 px-1.5 py-0.5 text-xs font-semibold text-slate-500 sm:inline">E</kbd>
+      </button>
+      <button
+        v-else-if="nearLocation"
         type="button"
         class="absolute bottom-6 right-3 z-20 flex items-center gap-2 rounded-2xl bg-white px-4 py-3 text-sm font-bold text-slate-800 shadow-xl transition-transform hover:scale-105 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 sm:left-1/2 sm:right-auto sm:-translate-x-1/2"
         @click="enterLocation(nearLocation.id)"
@@ -714,6 +780,17 @@ onBeforeUnmount(() => {
         </p>
       </template>
     </ValleLocationPanel>
+
+    <ValleNpcDialog
+      v-if="activeNpc && npcTalk"
+      :npc="activeNpc"
+      :talk="npcTalk"
+      @close="talkingTo = null"
+      @more="talkTurn += 1"
+      @go="goFromNpc"
+      @routine-step="playSound('enter')"
+      @routine-done="playSound('levelup')"
+    />
 
     <ValleLessonDialog
       v-if="activeLesson"
