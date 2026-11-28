@@ -3581,12 +3581,15 @@ export type Database = {
       }
       order: {
         Row: {
+          active: boolean
           amount_discount: number | null
           amount_paid: number
           amount_refunded: number
           amount_tax: number | null
           amount_total: number | null
           amount_untaxed: number | null
+          archived_at: string | null
+          archived_by: string | null
           checkout_token: string | null
           company_id: string
           confirmation_date: string | null
@@ -3649,12 +3652,15 @@ export type Database = {
           warehouse_id: string | null
         }
         Insert: {
+          active?: boolean
           amount_discount?: number | null
           amount_paid?: number
           amount_refunded?: number
           amount_tax?: number | null
           amount_total?: number | null
           amount_untaxed?: number | null
+          archived_at?: string | null
+          archived_by?: string | null
           checkout_token?: string | null
           company_id: string
           confirmation_date?: string | null
@@ -3717,12 +3723,15 @@ export type Database = {
           warehouse_id?: string | null
         }
         Update: {
+          active?: boolean
           amount_discount?: number | null
           amount_paid?: number
           amount_refunded?: number
           amount_tax?: number | null
           amount_total?: number | null
           amount_untaxed?: number | null
+          archived_at?: string | null
+          archived_by?: string | null
           checkout_token?: string | null
           company_id?: string
           confirmation_date?: string | null
@@ -10034,6 +10043,7 @@ export type Database = {
           margin: number | null
           margin_percent: number | null
           margin_real: number | null
+          order_active: boolean | null
           order_id: string | null
           order_name: string | null
           order_state: Database["public"]["Enums"]["order_state"] | null
@@ -10348,12 +10358,16 @@ export type Database = {
       }
       v_orders: {
         Row: {
+          active: boolean | null
           amount_discount: number | null
           amount_paid: number | null
           amount_refunded: number | null
           amount_tax: number | null
           amount_total: number | null
           amount_untaxed: number | null
+          archived_at: string | null
+          archived_by: string | null
+          archived_by_name: string | null
           balance_due: number | null
           checkout_token: string | null
           company_currency: string | null
@@ -10399,6 +10413,15 @@ export type Database = {
           project_code: string | null
           project_id: string | null
           project_name: string | null
+          quote_responded_at: string | null
+          quote_response_name: string | null
+          quote_response_note: string | null
+          quote_response_seen_at: string | null
+          quote_shared_at: string | null
+          quote_status: string | null
+          quote_token: string | null
+          quote_valid_until: string | null
+          quote_viewed_at: string | null
           reference: string | null
           shipping_city: string | null
           shipping_cost: number | null
@@ -12635,6 +12658,7 @@ export type Database = {
         Args: { p_category_id: string; p_manager_id: string }
         Returns: boolean
       }
+      archive_order: { Args: { p_order_id: string }; Returns: boolean }
       assert_category_available_for_request: {
         Args: { p_category_id: string }
         Returns: undefined
@@ -13229,6 +13253,7 @@ export type Database = {
         }
         Returns: string
       }
+      order_archive_blocker: { Args: { p_order_id: string }; Returns: string }
       order_line_pending_quantity: {
         Args: {
           p_delivered: number
@@ -13616,6 +13641,7 @@ export type Database = {
         }
         Returns: Json
       }
+      unarchive_order: { Args: { p_order_id: string }; Returns: boolean }
       update_member_role: {
         Args: {
           p_rel_id: string
