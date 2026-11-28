@@ -31,6 +31,8 @@ export const useOrderLine = () => {
       .from('v_order_lines')
       .select('*')
       .eq('company_id', companyId)
+      // Las líneas de órdenes archivadas no se listan (TRY-87)
+      .eq('order_active', true)
       .order('created_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, to))
