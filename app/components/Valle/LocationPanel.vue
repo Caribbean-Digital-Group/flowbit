@@ -12,9 +12,11 @@ interface Props {
   summary: LocationSummary
   /** `id` del elemento con una acción en curso: deshabilita sus botones. */
   busyItemId?: string | null
+  /** Motivo por el que este lugar está con candado, si lo está. */
+  lockReason?: string | null
 }
 
-const props = withDefaults(defineProps<Props>(), { busyItemId: null })
+const props = withDefaults(defineProps<Props>(), { busyItemId: null, lockReason: null })
 
 const emit = defineEmits<{
   close: []
@@ -98,6 +100,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
           </span>
         </button>
 
+        <p v-if="lockReason" class="flex items-start gap-3 rounded-2xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          <span class="text-xl leading-none" aria-hidden="true">🔒</span>
+          <span><span class="font-semibold">Lugar con candado.</span> {{ lockReason }}</span>
+        </p>
+
         <slot />
 
         <dl v-if="summary.stats.length" class="grid grid-cols-2 gap-3">
@@ -109,7 +116,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
           </div>
         </dl>
 
-        <p v-if="summary.emptyNote" class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">
+        <p v-if="summary.emptyNote && !lockReason" class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">
           {{ summary.emptyNote }}
         </p>
 

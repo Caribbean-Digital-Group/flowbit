@@ -7,6 +7,7 @@ import {
   drawCloudShadows,
   drawLitWindows,
   drawLocationState,
+  drawLock,
   renderMapLayer
 } from '~/utils/valle/render'
 import type { DayPhase, LocationAlert, LocationState, Weather } from '~/utils/valle/progress'
@@ -40,13 +41,16 @@ interface Props {
   /** Aspecto de los edificios según sus datos. */
   states?: Partial<Record<LocationId, LocationState>>
   weather?: Weather
+  /** Lugares sin acceso: se dibujan con candado y sin globo de pendientes. */
+  locks?: Partial<Record<LocationId, string>>
 }
 
 const props = withDefaults(defineProps<Props>(), {
   paused: false,
   alerts: () => ({}),
   states: () => ({}),
-  weather: 'sunny'
+  weather: 'sunny',
+  locks: () => ({})
 })
 
 const emit = defineEmits<{
@@ -214,6 +218,10 @@ const draw = () => {
   }
   ctx.setTransform(unit, 0, 0, unit, -camX, -camY)
   for (const location of VALLE_LOCATIONS) {
+    if (props.locks[location.id]) {
+      drawLock(ctx, location)
+      continue
+    }
     const state = props.states[location.id]
     if (state) drawLocationState(ctx, location, state)
   }
@@ -269,7 +277,8 @@ const draw = () => {
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   for (const location of VALLE_LOCATIONS) {
-    const label = `${location.emoji} ${location.name}`
+    const locked = !!props.locks[location.id]
+    const label = `${locked ? '🔒' : location.emoji} ${location.name}`
     const centerX = sx((location.rect.x + location.rect.w / 2) * TILE)
     const centerY = sy(location.rect.y * TILE) - fontSize * 0.9
     const width = ctx.measureText(label).width + fontSize * 1.2
@@ -283,7 +292,7 @@ const draw = () => {
     ctx.fillText(label, centerX, centerY + dpr)
 
     // Globo de pendientes, con un leve rebote para llamar la atención.
-    const alert = props.alerts[location.id]
+    const alert = locked ? undefined : props.alerts[location.id]
     if (alert) {
       const text = alertLabel(alert)
       const radius = Math.max(height * 0.5, (ctx.measureText(text).width + fontSize * 0.7) / 2)

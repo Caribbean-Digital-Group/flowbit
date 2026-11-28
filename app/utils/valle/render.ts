@@ -343,3 +343,22 @@ export const drawCloudShadows = (ctx: Ctx, clock: number, worldW: number, worldH
     ctx.fill()
   }
 }
+
+/** Candado sobre la puerta de un lugar cuyos datos la persona no puede leer. */
+export const drawLock = (ctx: Ctx, location: ValleLocation) => {
+  const cx = (location.rect.x + location.rect.w / 2) * TILE
+  const bottom = (location.rect.y + location.rect.h) * TILE
+  // Arco
+  ctx.fillStyle = '#475569'
+  ctx.fillRect(cx - 4, bottom - 19, 8, 2)
+  ctx.fillRect(cx - 5, bottom - 18, 2, 6)
+  ctx.fillRect(cx + 3, bottom - 18, 2, 6)
+  // Cuerpo
+  ctx.fillStyle = '#92400e'
+  ctx.fillRect(cx - 7, bottom - 13, 14, 11)
+  ctx.fillStyle = '#facc15'
+  ctx.fillRect(cx - 6, bottom - 12, 12, 9)
+  ctx.fillStyle = '#92400e'
+  ctx.fillRect(cx - 1, bottom - 10, 2, 3)
+  ctx.fillRect(cx - 0.5, bottom - 8, 1, 3)
+}

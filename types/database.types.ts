@@ -7487,6 +7487,186 @@ export type Database = {
           },
         ]
       }
+      valle_avatar: {
+        Row: {
+          config: Json
+          created_at: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          config?: Json
+          created_at?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          config?: Json
+          created_at?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      valle_mission: {
+        Row: {
+          active: boolean
+          assignee_partner_id: string | null
+          company_id: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          difficulty: string
+          due_date: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          active?: boolean
+          assignee_partner_id?: string | null
+          company_id: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          difficulty?: string
+          due_date?: string | null
+          id?: string
+          status?: string
+          title: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          assignee_partner_id?: string | null
+          company_id?: string
+          completed_at?: string | null
+          completed_by?: string | null
+          created_at?: string
+          created_by?: string | null
+          description?: string | null
+          difficulty?: string
+          due_date?: string | null
+          id?: string
+          status?: string
+          title?: string
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "valle_mission_assignee_partner_id_fkey"
+            columns: ["assignee_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "valle_mission_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "valle_mission_completed_by_fkey"
+            columns: ["completed_by"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      valle_settings: {
+        Row: {
+          company_id: string
+          created_at: string
+          ranking_enabled: boolean
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          ranking_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          ranking_enabled?: boolean
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "valle_settings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      valle_xp_event: {
+        Row: {
+          company_id: string
+          created_at: string
+          id: string
+          label: string | null
+          on_time: boolean
+          partner_id: string
+          source_id: string
+          source_kind: string
+          xp: number
+        }
+        Insert: {
+          company_id: string
+          created_at?: string
+          id?: string
+          label?: string | null
+          on_time?: boolean
+          partner_id: string
+          source_id: string
+          source_kind: string
+          xp: number
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          id?: string
+          label?: string | null
+          on_time?: boolean
+          partner_id?: string
+          source_id?: string
+          source_kind?: string
+          xp?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "valle_xp_event_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "valle_xp_event_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       warehouse: {
         Row: {
           active: boolean | null
@@ -13452,6 +13632,130 @@ export type Database = {
       validate_storefront_coupon: {
         Args: { p_code: string; p_slug: string; p_subtotal: number }
         Returns: Json
+      }
+      valle_award_xp: {
+        Args: {
+          p_company_id: string
+          p_label?: string
+          p_on_time?: boolean
+          p_partner_id: string
+          p_source_id: string
+          p_source_kind: string
+          p_xp: number
+        }
+        Returns: undefined
+      }
+      valle_create_mission: {
+        Args: {
+          p_assignee_partner_id?: string
+          p_company_id: string
+          p_description?: string
+          p_difficulty?: string
+          p_due_date?: string
+          p_title: string
+        }
+        Returns: {
+          active: boolean
+          assignee_partner_id: string | null
+          company_id: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          difficulty: string
+          due_date: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "valle_mission"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      valle_daily_xp_cap: { Args: never; Returns: number }
+      valle_get_progress: { Args: { p_company_id: string }; Returns: Json }
+      valle_get_ranking: {
+        Args: { p_company_id: string; p_since?: string }
+        Returns: {
+          events: number
+          partner_id: string
+          total_xp: number
+          xp: number
+        }[]
+      }
+      valle_is_team_partner: {
+        Args: { p_company_id: string; p_partner_id: string }
+        Returns: boolean
+      }
+      valle_set_mission_status: {
+        Args: { p_mission_id: string; p_status: string }
+        Returns: {
+          active: boolean
+          assignee_partner_id: string | null
+          company_id: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          difficulty: string
+          due_date: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "valle_mission"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      valle_set_ranking_enabled: {
+        Args: { p_company_id: string; p_enabled: boolean }
+        Returns: boolean
+      }
+      valle_shares_team_with: { Args: { p_user_id: string }; Returns: boolean }
+      valle_update_mission: {
+        Args: {
+          p_assignee_partner_id?: string
+          p_description?: string
+          p_difficulty?: string
+          p_due_date?: string
+          p_mission_id: string
+          p_title: string
+        }
+        Returns: {
+          active: boolean
+          assignee_partner_id: string | null
+          company_id: string
+          completed_at: string | null
+          completed_by: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          difficulty: string
+          due_date: string | null
+          id: string
+          status: string
+          title: string
+          updated_at: string
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "valle_mission"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       void_order_payment: {
         Args: { p_payment_id: string; p_reason: string }

@@ -371,3 +371,40 @@ export type Weather = 'sunny' | 'cloudy'
 
 /** Nublado cuando el mes va en pérdida; soleado en positivo o sin datos. */
 export const weatherFor = (data: ValleWorldData): Weather => ((monthProfit(data) ?? 0) < 0 ? 'cloudy' : 'sunny')
+
+// ── Lugares sin acceso ───────────────────────────────────────────────────────
+
+export interface LockContext {
+  /** Ya terminó la primera carga de datos de la empresa. */
+  loaded: boolean
+  /** Owner o admin de la empresa en uso. */
+  isAdmin: boolean
+}
+
+const READ_FAILED = 'No se pudieron leer los datos de este lugar. Puede que tu rol no tenga acceso.'
+
+/**
+ * Lugares que se marcan con candado y por qué. No hace consultas: se deduce de
+ * lo que el valle ya intentó leer. Un lugar con candado sigue abriéndose, porque
+ * conserva accesos útiles (por ejemplo, «Mis recibos» en la Tesorería).
+ */
+export const buildLocationLocks = (data: ValleWorldData, context: LockContext): Partial<Record<LocationId, string>> => {
+  const locks: Partial<Record<LocationId, string>> = {}
+  if (!context.isAdmin) {
+    locks.tesoreria = 'Los periodos de nómina solo los ven owner y admin. Tus recibos están en «Mis recibos».'
+  }
+  if (!context.loaded) return locks
+
+  if (data.kpis === null) {
+    locks.banco = READ_FAILED
+    locks.mercado = READ_FAILED
+    locks.tienda = READ_FAILED
+  }
+  if (data.snapshot === null) {
+    locks.oficina = READ_FAILED
+    locks.taller = READ_FAILED
+    locks.ayuntamiento = READ_FAILED
+    if (data.lowStock === null) locks.almacen = READ_FAILED
+  }
+  return locks
+}

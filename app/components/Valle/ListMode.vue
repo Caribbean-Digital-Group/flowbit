@@ -12,9 +12,11 @@ interface Props {
   locations: ValleLocation[]
   summaries: Record<LocationId, LocationSummary>
   alerts?: Partial<Record<LocationId, LocationAlert>>
+  /** Lugares sin acceso, con su motivo. */
+  locks?: Partial<Record<LocationId, string>>
 }
 
-withDefaults(defineProps<Props>(), { alerts: () => ({}) })
+withDefaults(defineProps<Props>(), { alerts: () => ({}), locks: () => ({}) })
 
 const emit = defineEmits<{ open: [id: LocationId] }>()
 </script>
@@ -36,14 +38,20 @@ const emit = defineEmits<{ open: [id: LocationId] }>()
               <span class="block truncate text-xs text-white/85">{{ location.moduleLabel }}</span>
             </span>
             <span
-              v-if="alerts[location.id]"
+              v-if="locks[location.id]"
+              class="flex h-6 flex-shrink-0 items-center gap-1 rounded-full bg-black/25 px-2 text-xs font-semibold"
+            >
+              <span aria-hidden="true">🔒</span> Sin acceso
+            </span>
+            <span
+              v-else-if="alerts[location.id]"
               class="flex h-6 min-w-6 flex-shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-rose-600"
             >
               {{ alertLabel(alerts[location.id]!) }}
               <span class="sr-only">pendientes</span>
             </span>
           </span>
-          <span class="flex-1 px-4 py-3 text-sm text-slate-600">{{ summaries[location.id].liveLine }}</span>
+          <span class="flex-1 px-4 py-3 text-sm text-slate-600">{{ locks[location.id] ?? summaries[location.id].liveLine }}</span>
         </button>
       </li>
     </ul>

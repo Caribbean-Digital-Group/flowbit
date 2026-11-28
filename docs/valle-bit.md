@@ -269,20 +269,56 @@ entera para que el pixel art se vea nítido.
 | `app/utils/valle/avatar.ts` | Opciones del avatar y sprites |
 | `app/utils/valle/summary.ts` | Marcadores, resumen por lugar y acciones por tipo de pendiente |
 | `app/utils/valle/missions.ts` | Reglas de presentación y validación de misiones y de la tarea rápida |
-| `app/utils/valle/progress.ts` | Niveles, logros, ranking, globos, aspecto de edificios, hora del día y clima |
+| `app/utils/valle/progress.ts` | Niveles, logros, ranking, globos, aspecto de edificios, hora del día, clima y candados |
+| `app/utils/valle/sound.ts` | Efectos y música como datos |
 | `app/utils/valle/render.ts` | Dibujo en canvas (solo navegador) |
 | `app/composables/useValleWorld.ts` | Carga de datos con los composables del panel |
 | `app/composables/useValleAvatar.ts` | Lectura y guardado del avatar |
 | `app/composables/useValleMission.ts` | Lectura de misiones y llamadas a sus RPC |
 | `app/composables/useValleActions.ts` | Acciones rápidas, diálogos y avisos |
 | `app/composables/useValleProgress.ts` | Progreso propio, ranking, ajuste del ranking y avatares del equipo |
+| `app/composables/useValleSound.ts` | Reproducción con Web Audio y control de modo |
 | `app/components/Valle/` | Canvas, marcadores, panel, editor, Bit, joystick, modo lista, formularios de misión y tarea, diálogo, tarjeta de progreso, ranking, equipo y ajuste del ranking |
 | `app/layouts/valle.vue`, `app/pages/valle-bit/index.vue` | Layout a pantalla completa y página |
-| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
+| `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts`, `valleSound.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
 
-## Pendiente
+## Lugares con candado (TRY-83)
 
-- Página de marketing en `app/utils/features.ts`.
-- Candado visual en los lugares cuyos datos el rol no puede leer (hoy el panel
-  muestra un aviso).
-- Sonido y música.
+`buildLocationLocks` (`progress.ts`) marca un lugar cuando la persona no puede
+leer sus datos. No hace consultas: se deduce de lo que el valle ya intentó leer.
+
+| Lugar | Se marca cuando |
+|---|---|
+| Tesorería | La persona no es owner ni admin (los periodos de nómina solo los ven ellos) |
+| Banco, Mercado, Tienda | Falló `get_sales_kpis` |
+| Oficina comercial, Taller, Ayuntamiento | Falló `get_dashboard_snapshot` |
+| Almacén | Falló `get_dashboard_snapshot` y tampoco se pudo leer el stock bajo |
+
+Mientras dura la primera carga no se marca nada por lectura fallida: un dato
+vacío todavía no significa «sin acceso».
+
+Un lugar con candado **sigue abriéndose**: su panel explica el motivo y conserva
+sus accesos (por ejemplo, «Mis recibos»). En el mapa lleva un candado sobre la
+puerta y en su letrero, sin globo de pendientes ni aspecto por datos; en el modo
+lista, la etiqueta «Sin acceso».
+
+## Sonido (TRY-83)
+
+Apagado por defecto. El botón de la barra superior recorre tres modos: apagado,
+solo efectos, y efectos con música. La elección se guarda en `localStorage`
+(`flowbit:valle-sound`).
+
+- **Sin archivos de audio.** `app/utils/valle/sound.ts` describe efectos y música
+  como notas; `useValleSound` los toca con osciladores de Web Audio.
+- **Efectos:** al entrar a un lugar, al completar una acción (o al fallar) y al
+  subir de nivel o ganar un logro. Cada aviso (`ValleToast`) puede elegir su
+  sonido o ir en silencio.
+- **Música:** una melodía original en bucle de 32 pasos, a volumen bajo.
+- **Gesto del usuario:** el contexto de audio se crea con el clic del botón. Si
+  la elección guardada es con sonido, se retoma con el primer clic o tecla.
+- Se silencia al ocultar la pestaña y se libera al salir del valle.
+
+## Página de funcionalidad (TRY-83)
+
+Entrada `valle-bit` en `app/utils/features.ts`: genera `/funcionalidades/valle-bit`
+y aparece en el hub, la landing, el footer y el sitemap.
