@@ -80,7 +80,7 @@ const SEEDS: LocationSeed[] = [
     id: 'plaza', col: 1, row: 1, name: 'Plaza', moduleLabel: 'Dashboard', emoji: '⛲', shape: 'fountain',
     roofColor: '#64748b', adminRoute: '/admin',
     links: [{ label: 'Agenda', route: '/admin/agenda' }],
-    welcome: 'Esta es la Plaza, el centro del valle. Aquí ves de un vistazo lo que requiere tu atención.'
+    welcome: 'Esta es la Plaza, el centro del valle. Aquí ves lo que requiere tu atención y el ranking del equipo.'
   },
   {
     id: 'tablon', col: 2, row: 1, name: 'Tablón de misiones', moduleLabel: 'Agenda', emoji: '📜', shape: 'board',
@@ -124,10 +124,10 @@ const SEEDS: LocationSeed[] = [
     welcome: 'Esta es la Oficina comercial. Aquí se da seguimiento a los prospectos hasta cerrarlos.'
   },
   {
-    id: 'casa', col: 3, row: 2, name: 'Tu casa', moduleLabel: 'Perfil y avatar', emoji: '🏠',
+    id: 'casa', col: 3, row: 2, name: 'Tu casa', moduleLabel: 'Perfil, progreso y avatar', emoji: '🏠',
     roofColor: '#4f46e5', adminRoute: '/admin/profile',
     links: [{ label: 'Mis empresas', route: '/admin/companies' }],
-    welcome: 'Esta es tu casa. Aquí personalizas tu avatar.'
+    welcome: 'Esta es tu casa. Aquí ves tu nivel, tu experiencia y tus logros, y personalizas tu avatar.'
   }
 ]
 

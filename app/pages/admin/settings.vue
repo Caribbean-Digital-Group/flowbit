@@ -238,5 +238,11 @@ watch(selectedCompanyId, () => {
     >
       <CompanyForm v-model="formData" :readonly="!isEditing" />
     </div>
+
+    <!-- Valle Bit: solo el owner decide si el equipo ve el ranking -->
+    <ValleRankingSetting
+      v-if="selectedCompanyId && authStore.isSelectedCompanyOwner"
+      :company-id="selectedCompanyId"
+    />
   </div>
 </template>

@@ -3978,6 +3978,9 @@ export const ARTICLES: DocArticle[] = [
       'Owner y admin crean misiones con «Nueva misión» y las asignan a una persona del equipo, o las dejan abiertas para que cualquiera las cumpla.',
       'Las misiones que te asignan aparecen también en tu Agenda y en la campana del panel.',
       'Desde el Taller puedes crear una tarea de proyecto con «Nueva tarea» y asignarle responsable.',
+      'Ganas experiencia al completar tareas, cumplir misiones, decidir aprobaciones y cerrar seguimientos, aunque lo hagas desde el panel. En «Tu casa» ves tu nivel, tus logros y cómo se gana.',
+      'En la Plaza está el ranking del equipo por semana, mes e histórico.',
+      'Los globos rojos sobre un lugar indican cuántos pendientes hay ahí. El Almacén, el Banco y el Mercado cambian de aspecto según cómo va la empresa, y el valle se nubla si el mes va en pérdida.',
       'Ves y puedes hacer exactamente lo mismo que tu rol te permite en el panel: Valle Bit no da permisos adicionales.'
     ],
     process: [
@@ -3994,7 +3997,11 @@ export const ARTICLES: DocArticle[] = [
       { question: '¿Qué diferencia hay entre una misión y una tarea?', answer: 'Una tarea pertenece a un proyecto y se administra en Proyectos. Una misión es un encargo suelto, sin proyecto, que se crea y se cumple en el Tablón del valle.' },
       { question: '¿Quién puede crear y cumplir misiones?', answer: 'Las crean, editan y cancelan los owner y admin. La cumple su responsable; si no tiene responsable, cualquiera del equipo.' },
       { question: '¿Aprobar desde el valle vale igual que en el panel?', answer: 'Sí. Usa el mismo motor de aprobaciones: queda en la bitácora de la solicitud y aplica las mismas reglas. Al rechazar se pide el motivo.' },
-      { question: '¿Mis compañeros ven mi avatar?', answer: 'Todavía no. Tu avatar se ve solo en tu mapa.' }
+      { question: '¿Cómo se gana experiencia?', answer: 'Una tarea de proyecto completada da de 20 a 50 XP según su prioridad, y 50 % más si la terminas en su fecha límite o antes. Una misión da 20, 40 u 80 según su dificultad. Decidir una aprobación da 15 y cerrar un seguimiento de CRM da 10. Cada elemento cuenta una sola vez y hay un tope de 400 XP al día.' },
+      { question: '¿Puedo editar mi experiencia o la de alguien más?', answer: 'No. La registra el sistema cuando ocurre la acción y nadie puede modificarla, ni siquiera el owner.' },
+      { question: '¿Se puede ocultar el ranking?', answer: 'Sí. El owner lo oculta o lo muestra en Configuración, en la tarjeta «Valle Bit: ranking del equipo». Oculto, cada persona ve solo su propia experiencia.' },
+      { question: '¿Por qué perdí un logro?', answer: 'Los logros personales no se pierden. Los de empresa (mes en positivo, almacén en orden, cartera sana, todo al día) reflejan la situación de hoy y se apagan si cambia.' },
+      { question: '¿Mis compañeros ven mi avatar?', answer: 'Sí, quienes comparten equipo contigo en alguna empresa lo ven en el ranking y en el Gremio.' }
     ],
     shortcuts: [
       { keys: 'Flechas / WASD', action: 'Caminar' },

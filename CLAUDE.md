@@ -85,7 +85,7 @@ flowbit/
 |---|---|---|
 | Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
-| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones y acciones rápidas) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions` |
+| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
 | Perfil | `/admin/profile` | — |
 | Configuración | `/admin/settings` | — |
@@ -96,8 +96,11 @@ flowbit/
 > `app/utils/valle/` (puro, probado en `tests/utils/valle.test.ts`); el catálogo de lugares es
 > `app/utils/valle/locations.ts`. `valle_avatar` va por usuario, sin `company_id`. Las misiones (`valle_mission`)
 > solo se leen: alta, edición y estado van por los RPC `valle_*_mission`; aparecen también en la agenda y la campana.
-> Las acciones rápidas llaman a los RPC del panel, sin reglas propias. Tipos temporales en
-> `types/valle.types.ts`. Fase pendiente y decisiones: `docs/valle-bit.md`.
+> Las acciones rápidas llaman a los RPC del panel, sin reglas propias. La experiencia la otorgan triggers en
+> `project_task`, `crm_activity`, `approval_request_approver` y `valle_mission` (`valle_xp_event`, una vez por
+> elemento, tope diario); nunca se escribe desde el cliente y un fallo ahí no debe romper la operación del ERP.
+> Niveles y logros se derivan, no se guardan. El owner oculta el ranking en `/admin/settings`. Tipos temporales
+> en `types/valle.types.ts`. Reglas y decisiones: `docs/valle-bit.md`.
 
 ### CRM
 

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { LocationId, ValleLocation } from '~/utils/valle/types'
 import { VALLE_LOCATIONS } from '~/utils/valle/locations'
+import type { LocationAlert } from '~/utils/valle/progress'
+import { alertLabel } from '~/utils/valle/progress'
 
 /**
  * Bit, el guía del valle. Acompaña en todo el mapa:
@@ -18,9 +20,11 @@ interface Props {
   liveLine: string | null
   /** Lo más urgente del día, para cuando el avatar está en el camino. */
   urgentLine: string
+  /** Pendientes por lugar: Bit ofrece llevarte a donde más te necesitan. */
+  alerts?: Partial<Record<LocationId, LocationAlert>>
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { alerts: () => ({}) })
 
 const emit = defineEmits<{
   go: [id: LocationId]
@@ -80,6 +84,13 @@ const persist = () => {
 
 const article = computed(() =>
   props.location ? getContextForRoute(props.location.adminRoute.split('?')[0] ?? '') : undefined)
+
+/** Lugares con pendientes, de más a menos. */
+const urgentPlaces = computed(() =>
+  VALLE_LOCATIONS
+    .filter(place => props.alerts[place.id])
+    .map(place => ({ place, alert: props.alerts[place.id] as LocationAlert }))
+    .sort((a, b) => (b.alert === true ? 1 : b.alert) - (a.alert === true ? 1 : a.alert)))
 
 const tour = computed(() => (tourStep.value === null ? null : TOUR_STEPS[tourStep.value] ?? null))
 
@@ -300,6 +311,22 @@ onBeforeUnmount(() => {
             Dime a dónde quieres ir y te llevo:
           </p>
         </template>
+
+        <div v-if="urgentPlaces.length">
+          <h3 class="mb-2 font-semibold text-slate-800">Dónde te necesitan hoy</h3>
+          <div class="flex flex-wrap gap-2">
+            <button
+              v-for="entry in urgentPlaces"
+              :key="entry.place.id"
+              type="button"
+              class="flex items-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-semibold text-rose-800 hover:bg-rose-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500"
+              @click="goTo(entry.place.id)"
+            >
+              <span aria-hidden="true">{{ entry.place.emoji }}</span> {{ entry.place.name }}
+              <span class="rounded-full bg-rose-600 px-1.5 text-[10px] text-white">{{ alertLabel(entry.alert) }}</span>
+            </button>
+          </div>
+        </div>
 
         <div>
           <h3 class="mb-2 font-semibold text-slate-800">{{ location ? 'Ir a otro lugar' : 'Lugares del valle' }}</h3>
