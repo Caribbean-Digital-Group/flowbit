@@ -318,8 +318,8 @@ describe('resumen por ubicación', () => {
     const data = {
       ...emptyWorldData(),
       agenda: [
-        { id: '1', kind: 'task' as const, title: 'Cotizar', subtitle: 'Proyecto A', route: '/admin/tasks/1', overdue: true },
-        { id: '2', kind: 'approval' as const, title: 'Viáticos', subtitle: 'Aprobación por decidir', route: '/admin/approval-requests/2', overdue: false }
+        { id: '1', kind: 'task' as const, title: 'Cotizar', subtitle: 'Proyecto A', route: '/admin/tasks/1', overdue: true, targetId: '1', actions: [] },
+        { id: '2', kind: 'approval' as const, title: 'Viáticos', subtitle: 'Aprobación por decidir', route: '/admin/approval-requests/2', overdue: false, targetId: '2', actions: [] }
       ]
     }
     const summary = buildLocationSummary('tablon', data)

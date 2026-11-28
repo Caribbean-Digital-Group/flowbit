@@ -3974,7 +3974,11 @@ export const ARTICLES: DocArticle[] = [
       'Bit te acompaña: al llegar a un lugar te dice qué es y qué pasa hoy ahí. Tócalo o pulsa B para ver consejos, preguntas frecuentes y la guía del módulo.',
       'En «Tu casa» personalizas tu avatar: tono de piel, peinado, color de cabello, ropa y accesorio. Es el mismo en todas tus empresas.',
       'Si prefieres no usar el mapa, el botón «Lista» muestra los mismos lugares como tarjetas.',
-      'Ves exactamente lo mismo que tu rol te permite ver en el panel: Valle Bit no muestra datos adicionales.'
+      'En el Tablón de misiones están tus pendientes: misiones, tareas, aprobaciones y seguimientos. Puedes cumplirlos, completarlos o decidirlos ahí mismo.',
+      'Owner y admin crean misiones con «Nueva misión» y las asignan a una persona del equipo, o las dejan abiertas para que cualquiera las cumpla.',
+      'Las misiones que te asignan aparecen también en tu Agenda y en la campana del panel.',
+      'Desde el Taller puedes crear una tarea de proyecto con «Nueva tarea» y asignarle responsable.',
+      'Ves y puedes hacer exactamente lo mismo que tu rol te permite en el panel: Valle Bit no da permisos adicionales.'
     ],
     process: [
       { step: 1, title: 'Entra al valle', description: 'En el dashboard, pulsa «Entrar a Valle Bit».' },
@@ -3986,7 +3990,10 @@ export const ARTICLES: DocArticle[] = [
       { question: '¿Las cifras de Valle Bit son reales?', answer: 'Sí. Son las mismas que ves en el dashboard, el estado de resultados y los reportes, para la empresa que tienes seleccionada y el mes en curso.' },
       { question: '¿Cómo se calculan «Gastos» y «Utilidad»?', answer: 'Gastos suma las compras pagadas y los gastos de operación pagados en el mes. Utilidad es lo cobrado menos esos gastos, igual que en el estado de resultados (base de caja).' },
       { question: '¿Qué son los «Ingresos previstos»?', answer: 'Lo que falta por cobrar de tus ventas confirmadas más el embudo de CRM ponderado por la probabilidad de cada etapa.' },
-      { question: '¿Puedo crear o editar registros dentro del valle?', answer: 'Por ahora Valle Bit es de consulta: cada lugar muestra su resumen y te lleva al módulo del panel para hacer cambios.' },
+      { question: '¿Qué puedo hacer sin salir del valle?', answer: 'Cumplir misiones, completar tus tareas de proyecto, aprobar o rechazar las solicitudes que te tocan, marcar como hechos tus seguimientos de CRM y crear tareas y misiones. Para todo lo demás, cada lugar te lleva a su módulo del panel.' },
+      { question: '¿Qué diferencia hay entre una misión y una tarea?', answer: 'Una tarea pertenece a un proyecto y se administra en Proyectos. Una misión es un encargo suelto, sin proyecto, que se crea y se cumple en el Tablón del valle.' },
+      { question: '¿Quién puede crear y cumplir misiones?', answer: 'Las crean, editan y cancelan los owner y admin. La cumple su responsable; si no tiene responsable, cualquiera del equipo.' },
+      { question: '¿Aprobar desde el valle vale igual que en el panel?', answer: 'Sí. Usa el mismo motor de aprobaciones: queda en la bitácora de la solicitud y aplica las mismas reglas. Al rechazar se pide el motivo.' },
       { question: '¿Mis compañeros ven mi avatar?', answer: 'Todavía no. Tu avatar se ve solo en tu mapa.' }
     ],
     shortcuts: [

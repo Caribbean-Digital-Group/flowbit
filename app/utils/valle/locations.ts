@@ -46,7 +46,7 @@ const SEEDS: LocationSeed[] = [
       { label: 'Tablero de aprobaciones', route: '/admin/approval-dashboard' },
       { label: 'Flujos', route: '/admin/approval-flows' }
     ],
-    welcome: 'Este es el Ayuntamiento. Aquí se piden y se deciden las solicitudes de aprobación.'
+    welcome: 'Este es el Ayuntamiento. Aquí se piden y se deciden las solicitudes de aprobación. Las que te tocan puedes decidirlas aquí mismo.'
   },
   {
     id: 'tesoreria', col: 2, row: 0, name: 'Tesorería', moduleLabel: 'Nómina', emoji: '💼',
@@ -86,7 +86,7 @@ const SEEDS: LocationSeed[] = [
     id: 'tablon', col: 2, row: 1, name: 'Tablón de misiones', moduleLabel: 'Agenda', emoji: '📜', shape: 'board',
     roofColor: '#92400e', adminRoute: '/admin/agenda',
     links: [{ label: 'Tareas', route: '/admin/tasks' }],
-    welcome: 'Este es el Tablón de misiones. Tus misiones son tu agenda: tareas, aprobaciones y seguimientos.'
+    welcome: 'Este es el Tablón de misiones. Aquí están tus pendientes: misiones, tareas, aprobaciones y seguimientos. Puedes resolverlos sin salir del valle.'
   },
   {
     id: 'tienda', col: 3, row: 1, name: 'Tienda', moduleLabel: 'Tienda en línea y POS', emoji: '🛍️',
@@ -112,7 +112,7 @@ const SEEDS: LocationSeed[] = [
     id: 'taller', col: 1, row: 2, name: 'Taller', moduleLabel: 'Proyectos', emoji: '🛠️',
     roofColor: '#ea580c', adminRoute: '/admin/projects',
     links: [{ label: 'Tareas', route: '/admin/tasks' }],
-    welcome: 'Este es el Taller. Aquí avanzan los proyectos y sus tareas.'
+    welcome: 'Este es el Taller. Aquí avanzan los proyectos y sus tareas. Puedes completar las tuyas o crear una nueva.'
   },
   {
     id: 'oficina', col: 2, row: 2, name: 'Oficina comercial', moduleLabel: 'CRM', emoji: '📈',

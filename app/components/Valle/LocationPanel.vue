@@ -1,22 +1,38 @@
 <script setup lang="ts">
-import type { LocationSummary } from '~/utils/valle/summary'
+import type { ItemAction, LocationItem, LocationSummary, QuickActionKey } from '~/utils/valle/summary'
 import type { ValleLocation } from '~/utils/valle/types'
 
 /**
- * Interior de una ubicación: datos del módulo en solo lectura y accesos al panel.
+ * Interior de una ubicación: datos del módulo, pendientes propios con acciones
+ * rápidas y accesos al panel. Las acciones se emiten; ejecutarlas es cosa de la página.
  * En mobile es una hoja inferior; en desktop, un panel lateral.
  */
 interface Props {
   location: ValleLocation
   summary: LocationSummary
+  /** `id` del elemento con una acción en curso: deshabilita sus botones. */
+  busyItemId?: string | null
 }
 
-defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { busyItemId: null })
 
 const emit = defineEmits<{
   close: []
   help: []
+  action: [item: LocationItem, key: QuickActionKey]
 }>()
+
+const ACTION_CLASSES: Record<ItemAction['tone'], string> = {
+  primary: 'bg-indigo-600 text-white hover:bg-indigo-700',
+  danger: 'border border-rose-200 bg-white text-rose-700 hover:bg-rose-50',
+  neutral: 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+}
+
+/** Lista principal y secciones adicionales, con el mismo formato. */
+const lists = computed(() => [
+  ...(props.summary.items.length ? [{ title: props.summary.itemsTitle, items: props.summary.items, emptyText: '' }] : []),
+  ...(props.summary.sections ?? [])
+])
 
 const TONE_CLASSES: Record<'good' | 'warn' | 'bad', string> = {
   good: 'text-emerald-600',
@@ -27,7 +43,8 @@ const TONE_CLASSES: Record<'good' | 'warn' | 'bad', string> = {
 const panelRef = ref<HTMLElement | null>(null)
 
 const onKeyDown = (event: KeyboardEvent) => {
-  if (event.key === 'Escape') emit('close')
+  // Si hay un diálogo encima (formulario o confirmación), Esc le pertenece a él.
+  if (event.key === 'Escape' && !event.defaultPrevented) emit('close')
 }
 
 onMounted(() => {
@@ -96,22 +113,43 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeyDown))
           {{ summary.emptyNote }}
         </p>
 
-        <div v-if="summary.items.length">
-          <h3 class="mb-2 text-sm font-semibold text-slate-800">{{ summary.itemsTitle }}</h3>
-          <ul class="divide-y divide-slate-100 rounded-2xl border border-slate-100">
-            <li v-for="item in summary.items" :key="item.id">
+        <div v-for="list in lists" :key="list.title">
+          <h3 class="mb-2 text-sm font-semibold text-slate-800">{{ list.title }}</h3>
+          <p v-if="!list.items.length" class="rounded-2xl bg-slate-50 px-4 py-3 text-sm text-slate-500">
+            {{ list.emptyText }}
+          </p>
+          <ul v-else class="divide-y divide-slate-100 rounded-2xl border border-slate-100">
+            <li v-for="item in list.items" :key="item.id" class="px-3 py-2.5">
               <NuxtLink
                 :to="item.route"
-                class="flex items-center gap-3 px-3 py-2.5 transition-colors hover:bg-slate-50 focus:outline-none focus-visible:bg-slate-50"
+                class="flex items-center gap-3 rounded-lg transition-colors hover:bg-slate-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500"
               >
                 <span class="min-w-0 flex-1">
                   <span class="block truncate text-sm font-medium text-slate-800">{{ item.title }}</span>
                   <span class="block truncate text-xs text-slate-500">{{ item.subtitle }}</span>
                 </span>
-                <span v-if="item.flag" class="flex-shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                <span
+                  v-if="item.flag"
+                  class="flex-shrink-0 rounded-full px-2 py-0.5 text-xs font-medium"
+                  :class="item.flag === 'Atrasada' || item.flag === 'Vencida' ? 'bg-rose-100 text-rose-700' : 'bg-slate-100 text-slate-600'"
+                >
                   {{ item.flag }}
                 </span>
               </NuxtLink>
+              <div v-if="item.actions?.length" class="mt-2 flex flex-wrap gap-2">
+                <button
+                  v-for="action in item.actions"
+                  :key="action.key"
+                  type="button"
+                  class="rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50"
+                  :class="ACTION_CLASSES[action.tone]"
+                  :disabled="busyItemId === item.id"
+                  :aria-label="`${action.label}: ${item.title}`"
+                  @click="emit('action', item, action.key)"
+                >
+                  {{ action.label }}
+                </button>
+              </div>
             </li>
           </ul>
         </div>
