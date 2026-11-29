@@ -67,6 +67,22 @@ Reglas de redacción, también anotadas en el archivo:
 - Las guías del manual ahora emiten `BreadcrumbList` y `TechArticle`.
 - El layout del manual enlaza a `/funcionalidades`.
 
+### Imagen al compartir el enlace (Open Graph)
+
+La tarjeta que muestran X, WhatsApp, Facebook o LinkedIn es `public/og-image.jpg` (1200×630).
+Su fuente es `scripts/og-image/og-image.html` y se regenera con `npm run og:image`
+(Playwright; la primera vez, `npx playwright install chromium`). La URL se define una sola vez
+en `ogImageUrl` de `nuxt.config.ts`.
+
+- Genérala en un equipo con fuentes instaladas. La versión anterior se exportó sin fuentes y
+  todas las letras salían como cuadros.
+- Mantén el archivo por debajo de ~300 KB: si pesa más, WhatsApp no muestra la vista previa.
+- Las redes guardan la imagen en caché por URL. Si la cambias, cambia también el nombre del archivo
+  (`og-image-v2.jpg`) y `ogImageUrl`. Para refrescar una publicación ya compartida, usa el
+  [Sharing Debugger de Facebook](https://developers.facebook.com/tools/debug/) (sirve también para WhatsApp)
+  y el [Post Inspector de LinkedIn](https://www.linkedin.com/post-inspector/). X la refresca sola en unos días.
+- La opción «custom thumbnail» de Netlify no interviene: solo cambia la miniatura del panel de Netlify.
+
 ## Variables de entorno nuevas (opcionales)
 
 ```
