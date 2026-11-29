@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia'
 import type { Column } from '~/components/Datatable.vue'
 import type { Database } from '~/types/database.types'
+import type { OrderArchiveCandidate } from '~/utils/orderArchive'
 
 definePageMeta({
   layout: 'admin'
@@ -105,7 +106,12 @@ const columns: Column[] = [
 const authStore = useAuthStore()
 const { selectedCompanyId } = storeToRefs(authStore)
 
-const { getOrdersByCompany, cancelOrderById } = useOrder()
+const { getOrdersByCompany, cancelOrderById, archiveOrderById } = useOrder()
+const isAdmin = computed(() => authStore.isSelectedCompanyAdmin)
+
+/** Resultado de archivar (una o varias órdenes). */
+const archiveNotice = ref<{ tone: 'success' | 'warning'; text: string } | null>(null)
+const isArchiving = ref(false)
 
 const orders = ref<Record<string, unknown>[]>([])
 const isLoadingOrders = ref(false)
@@ -142,6 +148,8 @@ function mapOrderToTableRow(raw: OrderListRow): Record<string, unknown> {
       : 'draft',
     balance_due: raw.order_state === 'posted' ? Number(rowAny['balance_due'] ?? 0) : 0,
     amount_total: raw.amount_total ?? 0,
+    amount_paid: Number(rowAny['amount_paid'] ?? 0),
+    amount_refunded: Number(rowAny['amount_refunded'] ?? 0),
     currency: raw.currency ?? 'MXN',
     order_date: raw.order_date ?? '',
     is_invoiced: raw.is_invoiced ?? false,
@@ -434,6 +442,74 @@ const deleteMany = async (selected: Record<string, unknown>[]) => {
   }
   await loadOrders()
 }
+
+// ── Archivar (TRY-87) ─────────────────────────────────────────────────────────
+// Solo owner/admin. Las reglas viven en la base; `orderArchiveBlocker` solo
+// evita ofrecer lo que va a fallar.
+
+/** El listado guarda filas planas; la regla solo lee estos campos. */
+const toArchiveCandidate = (row: Record<string, unknown>): OrderArchiveCandidate => ({
+  order_state: (row.order_state as string | null) ?? null,
+  delivery_status: (row.delivery_status as string | null) ?? null,
+  payment_status: (row.payment_status as string | null) ?? null,
+  amount_total: Number(row.amount_total ?? 0),
+  amount_paid: Number(row.amount_paid ?? 0),
+  amount_refunded: Number(row.amount_refunded ?? 0)
+})
+
+const archiveBlockerFor = (row: Record<string, unknown>): string | null =>
+  orderArchiveBlocker(toArchiveCandidate(row))
+
+const archiveRows = async (rows: Record<string, unknown>[]) => {
+  if (!isAdmin.value || isArchiving.value || rows.length === 0) return
+
+  const archivable = rows.filter(row => archiveBlockerFor(row) === null)
+  const skippedByRule = rows.length - archivable.length
+
+  if (archivable.length === 0) {
+    archiveNotice.value = {
+      tone: 'warning',
+      text: 'Ninguna de las órdenes seleccionadas se puede archivar. Solo se archivan borradores, canceladas o confirmadas ya entregadas y pagadas.'
+    }
+    return
+  }
+
+  const confirmed = window.confirm(
+    archivable.length === 1
+      ? `¿Archivar ${String(archivable[0]?.name ?? 'la orden')}? Dejará de verse en listados, tablero y reportes. Podrás restaurarla desde «Archivadas».`
+      : `¿Archivar ${archivable.length} órdenes? Dejarán de verse en listados, tablero y reportes. Podrás restaurarlas desde «Archivadas».`
+  )
+  if (!confirmed) return
+
+  isArchiving.value = true
+  archiveNotice.value = null
+  const failures: string[] = []
+  let archived = 0
+  try {
+    for (const row of archivable) {
+      const { success, errorMessage } = await archiveOrderById(row.id as string)
+      if (success) archived += 1
+      else failures.push(errorMessage ?? `No se pudo archivar ${String(row.name ?? '')}.`)
+    }
+  } finally {
+    isArchiving.value = false
+  }
+
+  const parts: string[] = []
+  if (archived > 0) parts.push(archived === 1 ? 'Se archivó 1 orden.' : `Se archivaron ${archived} órdenes.`)
+  if (skippedByRule > 0) {
+    parts.push(skippedByRule === 1
+      ? '1 orden se omitió porque tiene entregas o saldo pendientes.'
+      : `${skippedByRule} órdenes se omitieron porque tienen entregas o saldo pendientes.`)
+  }
+  parts.push(...failures)
+  archiveNotice.value = {
+    tone: failures.length > 0 || skippedByRule > 0 ? 'warning' : 'success',
+    text: parts.join('\n')
+  }
+
+  if (archived > 0) await loadOrders()
+}
 </script>
 
 <template>
@@ -451,6 +527,27 @@ const deleteMany = async (selected: Record<string, unknown>[]) => {
     </div>
 
     <div v-else class="space-y-6">
+      <div
+        v-if="archiveNotice"
+        :class="[
+          'flex items-start justify-between gap-4 rounded-2xl border px-6 py-4 text-sm whitespace-pre-line',
+          archiveNotice.tone === 'success'
+            ? 'border-emerald-100 bg-emerald-50 text-emerald-800'
+            : 'border-amber-200 bg-amber-50 text-amber-900'
+        ]"
+        role="status"
+      >
+        <p>{{ archiveNotice.text }}</p>
+        <div class="flex shrink-0 items-center gap-3">
+          <NuxtLink to="/admin/orders/archived" class="font-medium underline underline-offset-2">
+            Ver archivadas
+          </NuxtLink>
+          <button type="button" class="opacity-60 hover:opacity-100" aria-label="Cerrar aviso" @click="archiveNotice = null">
+            ✕
+          </button>
+        </div>
+      </div>
+
       <!-- Stat cards -->
       <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <template v-if="isLoadingOrders">
@@ -529,7 +626,16 @@ const deleteMany = async (selected: Record<string, unknown>[]) => {
       @create="create"
     >
       <template #headerActions>
-        <div class="flex w-full items-center justify-center sm:w-auto sm:justify-end">
+        <div class="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:items-center sm:justify-end">
+          <NuxtLink
+            to="/admin/orders/archived"
+            class="flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+          >
+            <svg class="h-4 w-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5m6 4.125 2.25 2.25m0 0 2.25 2.25M12 13.875l2.25-2.25M12 13.875l-2.25 2.25M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+            </svg>
+            Archivadas
+          </NuxtLink>
           <details class="relative w-full sm:w-auto">
             <summary
               class="flex cursor-pointer list-none items-center justify-between rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm transition-colors hover:bg-slate-50 sm:min-w-56"
@@ -719,6 +825,21 @@ const deleteMany = async (selected: Record<string, unknown>[]) => {
               </svg>
             </template>
           </BtnApp>
+          <BtnApp
+            v-if="isAdmin"
+            variant="ghost"
+            size="sm"
+            :disabled="isArchiving || archiveBlockerFor(row) !== null"
+            :title="archiveBlockerFor(row) ?? 'Archivar orden'"
+            :aria-label="archiveBlockerFor(row) ?? 'Archivar orden'"
+            @click="archiveRows([row])"
+          >
+            <template #iconLeft>
+              <svg class="w-5 h-5 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+              </svg>
+            </template>
+          </BtnApp>
           <BtnApp variant="ghost" size="sm" @click="remove(row)">
             <template #iconLeft>
               <svg class="w-5 h-5 text-red-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -731,7 +852,18 @@ const deleteMany = async (selected: Record<string, unknown>[]) => {
       </template>
 
       <template #bulkActions="{ selected }">
-        <BtnDelete @click="deleteMany(selected)" />
+        <div class="flex items-center gap-2">
+          <BtnApp
+            v-if="isAdmin"
+            variant="secondary"
+            size="sm"
+            :disabled="isArchiving"
+            @click="archiveRows(selected)"
+          >
+            {{ isArchiving ? 'Archivando…' : 'Archivar' }}
+          </BtnApp>
+          <BtnDelete @click="deleteMany(selected)" />
+        </div>
       </template>
       </Datatable>
     </div>

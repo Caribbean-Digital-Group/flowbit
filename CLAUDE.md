@@ -122,6 +122,7 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Órdenes | `/admin/orders` (`?delivery=pending` = por surtir) | `useOrder`, `useOrderLine`, `useOrderPayment`, `useOrderRefund` |
+| Órdenes archivadas (ocultas de listados y reportes, se restauran) | `/admin/orders/archived` | `useOrder` |
 | Líneas de orden | `/admin/order-lines` | `useOrderLine` |
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
@@ -136,6 +137,9 @@ flowbit/
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+>
+> Archivar órdenes: `order.active` solo cambia por los RPC `archive_order` / `unarchive_order` (owner/admin, solo órdenes cerradas).
+> Una archivada es de solo lectura y la excluyen `v_revenue_ledger`, KPIs, tablero y cartera; los listados filtran `active` (`docs/sales-flow-analysis.md` §12).
 >
 > Gastos de operación y estado de resultados (base de caja: cobrado − compras pagadas − gastos
 > en estado `paid`, por mes; armado puro en `buildProfitLoss` de `app/utils/expenses.ts`):
@@ -612,7 +616,7 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
