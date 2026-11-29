@@ -13,7 +13,7 @@ const siteUrl = config.public.siteUrl as string
 // compite por «Flowbit ERP» + el posicionamiento (ver docs/seo.md).
 const pageTitle = `${BRAND_NAME}: ${BRAND_POSITIONING}`
 const pageDescription = 'ERP gratis y open source para pymes mexicanas: nómina con ISR e IMSS, CRM, punto de venta, inventario, tienda en línea y RR. HH. en una plataforma.'
-const ogImage = `${siteUrl}/og-image.png`
+const ogImage = config.public.ogImageUrl as string
 
 useSeoMeta({
   title: pageTitle,
