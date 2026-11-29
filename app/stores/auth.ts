@@ -137,9 +137,11 @@ export const useAuthStore = defineStore('auth', () => {
         console.error('Error fetching partner companies:', relError)
       }
 
+      // Sin las archivadas (TRY-78): no deben volver al selector por esta vía
       const { data: fallbackData, error: fallbackError } = await supabase
         .from('company')
         .select('*')
+        .neq('status', 'inactive')
 
       if (fallbackError) {
         console.error('Error fetching companies fallback:', fallbackError)

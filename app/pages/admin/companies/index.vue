@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import type { ArchivedCompany } from '~/composables/useCompany'
 
 definePageMeta({ layout: 'admin' })
 
 const router = useRouter()
 const authStore = useAuthStore()
 const { companies, selectedCompanyId } = storeToRefs(authStore)
-const { setDefaultCompany } = useCompany()
+const { setDefaultCompany, leaveCompany, archiveCompany, restoreCompany, getArchivedCompanies } = useCompany()
 
 const busyCompanyId = ref<string | null>(null)
 const errorMessage = ref('')
@@ -15,6 +16,13 @@ const successMessage = ref('')
 const entries = computed(() => sortCompanyEntries(companies.value, selectedCompanyId.value))
 const ownedCount = computed(() => countOwnedCompanies(companies.value))
 const canCreate = computed(() => canCreateCompany(companies.value))
+const canRemoveAny = computed(() => canLeaveOrArchive(companies.value))
+
+const archivedCompanies = ref<ArchivedCompany[]>([])
+const loadArchived = async () => {
+  archivedCompanies.value = await getArchivedCompanies()
+}
+onMounted(loadArchived)
 
 const canConfigure = (role: string): boolean => role === 'owner' || role === 'admin'
 
@@ -48,6 +56,51 @@ const handleTeam = (companyId: string) => {
   authStore.selectCompany(companyId)
   router.push('/admin/team')
 }
+
+/**
+ * Salir, archivar y restaurar refrescan la lista del store: si la empresa en uso
+ * desaparece, el store cambia solo a la predeterminada.
+ */
+const runAction = async (
+  companyId: string,
+  action: () => Promise<string | null>,
+  successText: string
+) => {
+  errorMessage.value = ''
+  busyCompanyId.value = companyId
+  try {
+    const error = await action()
+    if (error) {
+      errorMessage.value = error
+      return
+    }
+    await Promise.all([authStore.fetchCompanies(), loadArchived()])
+    flash(successText)
+  } finally {
+    busyCompanyId.value = null
+  }
+}
+
+const confirmAction = (text: string): boolean =>
+  typeof window === 'undefined' || window.confirm(text)
+
+const handleLeave = (companyId: string, name: string) => {
+  if (!confirmAction(`¿Salir de «${name}»?\n\nDejarás de ver sus datos. Para volver, alguien del equipo tendrá que invitarte de nuevo.`)) return
+  return runAction(companyId, () => leaveCompany(companyId), `Saliste de «${name}».`)
+}
+
+const handleArchive = (companyId: string, name: string) => {
+  if (!confirmAction(`¿Archivar «${name}»?\n\nDesaparecerá del selector para todo el equipo y dejará de contar para tu límite de empresas. No se borra ningún dato y puedes restaurarla cuando quieras.`)) return
+  return runAction(companyId, () => archiveCompany(companyId), `«${name}» quedó archivada.`)
+}
+
+const handleRestore = (companyId: string, name: string) =>
+  runAction(companyId, () => restoreCompany(companyId), `«${name}» está activa de nuevo.`)
+
+const formatArchivedAt = (value: string | null): string =>
+  value
+    ? new Date(value).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric' })
+    : ''
 
 const handleSetDefault = async (companyId: string, name: string) => {
   errorMessage.value = ''
@@ -181,9 +234,59 @@ const handleSetDefault = async (companyId: string, name: string) => {
             size="sm"
             @click="handleTeam(entry.company.id)"
           />
+          <div v-if="canRemoveAny" class="flex flex-wrap gap-2 sm:ml-auto">
+            <BtnApp
+              v-if="canArchiveCompany(entry.role)"
+              label="Archivar"
+              variant="ghost"
+              size="sm"
+              :disabled="busyCompanyId !== null"
+              @click="handleArchive(entry.company.id, entry.company.name)"
+            />
+            <BtnApp
+              label="Salir"
+              variant="danger"
+              size="sm"
+              :disabled="busyCompanyId !== null"
+              @click="handleLeave(entry.company.id, entry.company.name)"
+            />
+          </div>
         </div>
       </li>
     </ul>
+
+    <section
+      v-if="archivedCompanies.length > 0"
+      class="bg-white rounded-2xl border border-slate-200 shadow-lg shadow-slate-200/50 p-5"
+      aria-labelledby="archived-companies-title"
+    >
+      <h2 id="archived-companies-title" class="text-base font-semibold text-slate-800">Archivadas</h2>
+      <p class="mt-1 text-sm text-slate-500">
+        No aparecen en el selector ni cuentan para tu límite. Sus datos siguen guardados.
+      </p>
+      <ul class="mt-4 divide-y divide-slate-100">
+        <li
+          v-for="archived in archivedCompanies"
+          :key="archived.id"
+          class="flex items-center justify-between gap-3 py-3"
+        >
+          <div class="min-w-0">
+            <p class="text-sm font-medium text-slate-800 truncate">{{ archived.name }}</p>
+            <p v-if="archived.archivedAt" class="text-xs text-slate-500">
+              Archivada el {{ formatArchivedAt(archived.archivedAt) }}
+            </p>
+          </div>
+          <BtnApp
+            label="Restaurar"
+            variant="secondary"
+            size="sm"
+            :loading="busyCompanyId === archived.id"
+            :disabled="busyCompanyId !== null"
+            @click="handleRestore(archived.id, archived.name)"
+          />
+        </li>
+      </ul>
+    </section>
 
     <p class="text-xs text-slate-500">
       Empresas propias: {{ ownedCount }} de {{ MAX_OWNED_COMPANIES }}.

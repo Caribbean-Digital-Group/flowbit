@@ -263,7 +263,7 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Equipo | `/admin/team` | `useMembership` |
-| Mis empresas (multiempresa: crear, cambiar, predeterminada) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
+| Mis empresas (multiempresa: crear, cambiar, predeterminada, salir, archivar y restaurar) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
 | Proyecto público | `/public/projects/[id]` | `usePublicProject` |
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
@@ -591,7 +591,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - `partner` — registro de persona vinculado al `user.id` de Supabase
 - `selectedCompanyId` persiste en `localStorage` con la clave `flowbit:selected-company-id`
 - Empresas accesibles obtenidas via RPC `get_partner_companies`
-- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`
+- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`. Salir: `leave_company` (no aplica a la última owner ni a la única empresa activa). Archivar/restaurar: `archive_company` / `restore_company`, solo owners; `company.status = 'inactive'`, nada se borra, la empresa sale de `get_partner_companies` y no cuenta para el límite. `company.status` solo cambia por esos RPC
 - Las pantallas operan sobre `selectedCompanyId` (empresa en uso), nunca sobre la predeterminada
 - Todos los datos de negocio están scoped por `company_id`
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)

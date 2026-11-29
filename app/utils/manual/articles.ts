@@ -2264,7 +2264,7 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Con una sola cuenta puedes llevar varias empresas, cada una con sus propios datos, y cambiar entre ellas desde el encabezado.',
-    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión y entras a su configuración o a su equipo. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
+    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión, entras a su configuración o a su equipo, sales de las que ya no usas y archivas las propias que no necesitas. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
     importance: 'Si tienes más de un negocio, o llevas la administración de varios clientes, no necesitas una cuenta por cada uno. Entras una vez y cambias de empresa en un clic, sin riesgo de mezclar información.',
     tips: [
       'El selector de empresa del encabezado también tiene los accesos «Mis empresas» y «Nueva empresa».',
@@ -2273,7 +2273,9 @@ export const ARTICLES: DocArticle[] = [
       'Una empresa nueva empieza vacía. Al entrar verás «Primeros pasos» en el dashboard para configurarla.',
       'Al crear una empresa quedas como propietario. Invita a tu equipo desde Equipo: cada empresa tiene sus propios miembros y roles.',
       'Puedes tener hasta 10 empresas propias. Las empresas a las que te invitan no cuentan para ese límite.',
-      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.'
+      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.',
+      '¿Creaste una empresa de prueba? Archívala: desaparece del selector y libera un lugar de tu límite, sin borrar nada. La restauras desde la sección «Archivadas».',
+      'Si te invitaron a una empresa y ya no colaboras con ella, pulsa «Salir». Para volver, alguien del equipo tiene que invitarte de nuevo.'
     ],
     fields: [
       { label: 'Nombre', required: true, type: 'text', description: 'Nombre con el que identificas la empresa (2 a 120 caracteres). Aparece en el selector del encabezado.' },
@@ -2301,7 +2303,15 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Puedo eliminar una empresa?',
-        answer: 'Todavía no desde el panel. Si creaste una empresa por error, simplemente no la uses; no afecta a las demás.'
+        answer: 'Puedes archivarla, si eres propietario. Una empresa archivada desaparece del selector para todo su equipo y deja de contar para tu límite de 10, pero sus datos se conservan: la restauras en un clic desde «Archivadas». No se borra definitivamente para que nadie pierda información por error.'
+      },
+      {
+        question: '¿Cómo salgo de una empresa a la que me invitaron?',
+        answer: 'En Mis empresas pulsa «Salir» en la tarjeta de esa empresa. Si eres el único propietario no podrás salir: primero da el rol de propietario a otra persona en Equipo, o archiva la empresa.'
+      },
+      {
+        question: '¿Por qué no veo los botones «Salir» y «Archivar»?',
+        answer: 'Aparecen cuando tienes más de una empresa activa. Flowbit no te deja sin ninguna empresa: crea o restaura otra antes.'
       },
       {
         question: '¿Qué diferencia hay entre «En uso» y «Predeterminada»?',
@@ -2314,7 +2324,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Equipo', route: '/admin/team' }
     ],
     relatedArticles: ['settings'],
-    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector']
+    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector', 'archivar empresa', 'salir de empresa', 'restaurar']
   },
 
   // ─── MANUAL ───────────────────────────────────────────────────────────────────
