@@ -567,6 +567,33 @@ CREATE INDEX idx_entity_active  ON public.entity(active);
 - Full-text search con config `spanish`
 - Nunca editar migraciones pasadas — siempre crear una nueva
 
+### Funciones SECURITY DEFINER
+
+Una función `SECURITY DEFINER` se ejecuta con los permisos de su dueño y se salta el RLS. Por eso cada una sigue este patrón:
+
+```sql
+CREATE OR REPLACE FUNCTION public.do_something(p_company_id UUID, ...)
+RETURNS ... LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.user_belongs_to_company(p_company_id) THEN
+    RAISE EXCEPTION 'Not allowed' USING ERRCODE = '42501';
+  END IF;
+  -- Toma el company_id de la fila, no del parámetro, cuando recibas un id de otra tabla
+  ...
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.do_something(UUID, ...) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.do_something(UUID, ...) TO authenticated;
+```
+
+- Desde TRY-65, las funciones nuevas nacen sin `EXECUTE` para `PUBLIC` ni `anon`. El `REVOKE` se escribe igual, para que quede explícito.
+- Una RPC pública (por token, slug o `is_public`) lleva `GRANT EXECUTE ... TO anon` y una línea en `scripts/ci/anon-functions-allowlist.txt`. Si no, la CI falla (`scripts/ci/check-anon-functions.sh`).
+- Las funciones internas, que solo llaman otras funciones, no se conceden a `authenticated`.
+- Detalles y lista de funciones públicas: `docs/security-definer.md`.
+
 ### Después de migrar
 
 ```bash

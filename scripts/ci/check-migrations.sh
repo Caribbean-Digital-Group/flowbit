@@ -49,3 +49,6 @@ for file in "${files[@]}"; do
 done
 
 echo "✓ $applied migraciones aplicadas sin errores"
+
+# Ninguna función SECURITY DEFINER nueva queda al alcance de `anon` sin estar en la lista blanca (TRY-65).
+"$ROOT/scripts/ci/check-anon-functions.sh"
