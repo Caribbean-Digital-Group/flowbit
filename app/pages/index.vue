@@ -18,7 +18,6 @@ const ogImage = config.public.ogImageUrl as string
 useSeoMeta({
   title: pageTitle,
   description: pageDescription,
-  keywords: 'ERP open source, ERP en español, ERP para México, ERP gratis, software para pymes México, software de nómina México, punto de venta gratis, CRM gratis, Flowbit ERP',
   ogTitle: pageTitle,
   ogDescription: pageDescription,
   ogImage,
@@ -28,7 +27,9 @@ useSeoMeta({
   twitterImage: ogImage,
 })
 
+// unhead 2 quitó `keywords` de useSeoMeta: va como meta normal
 useHead({
+  meta: [{ name: 'keywords', content: 'ERP open source, ERP en español, ERP para México, ERP gratis, software para pymes México, software de nómina México, punto de venta gratis, CRM gratis, Flowbit ERP' }],
   link: [{ rel: 'canonical', href: siteUrl }],
   script: [
     {

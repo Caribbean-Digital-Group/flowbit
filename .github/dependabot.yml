@@ -1,0 +1,68 @@
+# Dependabot (TRY-80): actualizaciones semanales agrupadas hacia develop.
+# Los grupos evitan decenas de PRs sueltos; las actualizaciones de seguridad
+# siguen llegando aparte en cuanto se publica el aviso (si están activadas en
+# Settings → Code security). Cómo revisarlos: CONTRIBUTING.md § «Dependencias».
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Mexico_City
+    open-pull-requests-limit: 6
+    commit-message:
+      prefix: chore(deps)
+      prefix-development: chore(deps-dev)
+    labels:
+      - dependencies
+    groups:
+      nuxt-vue:
+        patterns:
+          - "nuxt"
+          - "@nuxt/*"
+          - "vue"
+          - "vue-router"
+          - "@vue/*"
+          - "pinia"
+          - "@pinia/*"
+          - "vue-tsc"
+      supabase:
+        patterns:
+          - "@supabase/*"
+      tiptap:
+        patterns:
+          - "@tiptap/*"
+          - "happy-dom"
+      tailwind:
+        patterns:
+          - "tailwindcss"
+          - "@tailwindcss/*"
+      dev:
+        dependency-type: development
+        update-types:
+          - minor
+          - patch
+    ignore:
+      # Saltos de versión mayor se revisan a mano (pueden requerir migrar código).
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: develop
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/Mexico_City
+    commit-message:
+      prefix: chore(ci)
+    labels:
+      - dependencies
+    groups:
+      actions:
+        patterns:
+          - "*"
