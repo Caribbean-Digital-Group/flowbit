@@ -78,6 +78,27 @@ Si tu migración usa otra pieza de Supabase, agrégala ahí con su firma real.
 La validación detecta errores de SQL, referencias rotas y dependencias en mal orden.
 No prueba los permisos de RLS con usuarios reales: eso sigue requiriendo un proyecto de Supabase.
 
+## Dependencias
+
+Dependabot (`.github/dependabot.yml`) abre cada lunes PRs hacia `develop`, agrupados para que
+no lleguen decenas sueltos: `nuxt-vue`, `supabase`, `tiptap`, `tailwind`, `dev` y `actions`.
+Los saltos de versión mayor no se proponen solos: se evalúan a mano en una tarea propia.
+
+Para revisar un PR de Dependabot:
+
+1. Espera a que la CI termine en verde (pruebas, build, typecheck, E2E y auditoría).
+2. Lee las notas de la versión de los paquetes del grupo, sobre todo si es Nuxt, Supabase o Tiptap.
+3. Si la CI falla por un cambio de API, corrige el código en la misma rama del PR
+   (`@dependabot` no la reescribe mientras tenga commits ajenos) o ciérralo y abre una tarea.
+4. Fusiona con «Squash and merge».
+
+El job `audit` de la CI corre `npm audit --omit=dev --audit-level=high`: falla si una
+dependencia **de producción** tiene una vulnerabilidad alta o crítica conocida. Si falla:
+
+- Prueba `npm audit fix`, que respeta los rangos de `package.json`, y confirma que pasen `npm test`, `npm run typecheck` y `npm run build`.
+- Si el arreglo exige subir de versión mayor, abre una tarea y, mientras tanto, documenta en el PR por qué el riesgo no aplica.
+- Las vulnerabilidades de desarrollo (`vitest`, `playwright`…) no bloquean el PR: no viajan al servidor.
+
 ## Checklist de PR
 
 - [ ] Descripción clara y enlace a la tarea relacionada.
