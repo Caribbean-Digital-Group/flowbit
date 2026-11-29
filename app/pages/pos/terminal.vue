@@ -934,6 +934,7 @@ const searchRefundOrder = async (): Promise<void> => {
     .eq('company_id', companyId.value)
     .eq('order_type', 'sale')
     .eq('order_state', 'posted')
+    .eq('active', true)
     .ilike('name', `%${folio}%`)
     .order('order_date', { ascending: false })
     .limit(1)

@@ -629,6 +629,57 @@ export const ARTICLES: DocArticle[] = [
   },
 
   {
+    id: 'orders-archived',
+    routePatterns: ['/admin/orders/archived'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Archivar órdenes',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Saca de tus listados y reportes las órdenes que ya no quieres ver, sin borrarlas.',
+    description: 'Archivar oculta una orden de venta o compra del listado de órdenes, del tablero y de los reportes. La orden no se borra: la consultas en «Órdenes archivadas» y la puedes restaurar cuando quieras.',
+    importance: 'Sirve para limpiar pruebas, borradores viejos o ventas que no quieres que cuenten en tus números, sin perder el historial. Flowbit solo deja archivar órdenes cerradas, así que nunca escondes un cobro pendiente ni mercancía apartada.',
+    tips: [
+      'Archiva desde el detalle de la orden (menú de opciones → «Archivar») o selecciona varias en el listado y usa «Archivar».',
+      'Solo se archivan borradores, órdenes canceladas y órdenes confirmadas que ya se entregaron y se pagaron (o se condonaron). Si una orden no se puede, el botón te dice por qué.',
+      'Una orden con movimientos de almacén abiertos tampoco se archiva: confirma o cancela el picking primero.',
+      'Una orden archivada no cuenta en el reporte de ventas, el estado de resultados, cuentas por cobrar ni el estado de cuenta del contacto.',
+      'El inventario no cambia: lo que salió o entró del almacén sigue registrado en los movimientos.',
+      'Una orden archivada es de solo lectura. Para editarla, cobrarla o registrar una devolución, restáurala primero.',
+      'Solo el owner o un admin pueden archivar y restaurar, porque cambia lo que ven todos en los reportes.'
+    ],
+    process: [
+      { step: 1, title: 'Cierra la orden', description: 'Cancélala, o entrégala y cóbrala por completo.' },
+      { step: 2, title: 'Archívala', description: 'Desde su detalle o en bloque desde el listado de órdenes.' },
+      { step: 3, title: 'Consúltala', description: 'Entra a «Órdenes archivadas» para verla con quién y cuándo la archivó.' },
+      { step: 4, title: 'Restáurala (si hace falta)', description: 'Vuelve al listado y a los reportes con todo su historial.' }
+    ],
+    faqs: [
+      {
+        question: '¿Archivar es lo mismo que cancelar?',
+        answer: 'No. Cancelar anula una orden que no se entregó ni se cobró, y la orden sigue en el listado. Archivar solo la oculta de las vistas y los reportes; una venta entregada y cobrada se puede archivar, pero no cancelar.'
+      },
+      {
+        question: '¿Por qué bajaron mis ventas en el reporte después de archivar?',
+        answer: 'Porque los cobros de una orden archivada dejan de contar como ingreso. Si la archivaste por error, restáurala y el reporte vuelve a sumarla.'
+      },
+      {
+        question: '¿Puedo borrar una orden para siempre?',
+        answer: 'No. Flowbit nunca borra órdenes para conservar la trazabilidad con el inventario y los pagos. Archivar es la forma de quitarla de en medio.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Órdenes', route: '/admin/orders' },
+      { label: 'Órdenes archivadas', route: '/admin/orders/archived' },
+      { label: 'Reporte de ventas', route: '/admin/reports/sales' }
+    ],
+    relatedArticles: ['orders-list', 'orders-detail', 'sales-report'],
+    tags: ['archivar', 'archivadas', 'ocultar', 'restaurar', 'limpiar', 'eliminar', 'borrar', 'órdenes', 'reportes']
+  },
+
+  {
     id: 'sales-report',
     routePatterns: ['/admin/reports/sales'],
     module: 'orders',
