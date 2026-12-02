@@ -176,7 +176,8 @@ export const ARTICLES: DocArticle[] = [
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
       'Los socios archivados no aparecen en listados activos pero conservan su historial completo.',
-      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.'
+      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
+      'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
     ],
     relatedModules: [
       { label: 'Crear Socio', route: '/admin/partners/create' },
@@ -879,7 +880,9 @@ export const ARTICLES: DocArticle[] = [
       'Cambia a «Por pagar (proveedores)» para ver tus compras pendientes de pago con la misma antigüedad.',
       'Imprime el estado de cuenta (o guárdalo como PDF) y envíalo al cliente antes de llamarle.',
       'Las cifras salen del libro de cobros: al registrar un abono en la orden, el reporte se actualiza solo.',
-      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.'
+      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.',
+      'El badge «Vencido» también aparece en el listado de Contactos y en el selector de clientes del punto de venta: antes de venderle a crédito, revisa si ya te debe.',
+      'Si quieres que el límite de crédito sea una regla y no solo un aviso, activa «Bloquear órdenes que excedan el límite de crédito» en Configuración (solo owner o admin). Un owner o admin puede autorizar una venta puntual con «Confirmar de todos modos».'
     ],
     process: [
       { step: 1, title: 'Revisa el total vencido', description: 'Las tarjetas superiores muestran cuánto está al corriente, cuánto vencido y cuánto tiene más de 90 días.' },
@@ -906,7 +909,11 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿El límite de crédito impide venderle a un cliente?',
-        answer: 'No. Es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+        answer: 'Por defecto no: es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el owner o un admin activa «Bloquear órdenes que excedan el límite de crédito» en Configuración, esa venta ya no se puede confirmar: el sistema explica cuánto se pasa y solo un owner o admin puede autorizarla con «Confirmar de todos modos». Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+      },
+      {
+        question: '¿El bloqueo por límite de crédito afecta al punto de venta o a las compras?',
+        answer: 'No. Solo aplica al confirmar órdenes de venta desde el panel. Los tickets del punto de venta se cobran al momento y no dejan saldo; las compras no generan cuentas por cobrar. Tampoco frena a un cliente que acepta en línea una cotización que ya le compartiste.'
       }
     ],
     relatedModules: [
@@ -916,7 +923,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' }
     ],
     relatedArticles: ['sales-report', 'orders-detail', 'partners-list'],
-    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes']
+    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes', 'límite de crédito', 'bloqueo']
   },
 
   // ─── PICKINGS ─────────────────────────────────────────────────────────────────

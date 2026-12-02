@@ -601,8 +601,8 @@ Sin migración: reutiliza `get_partner_statement` (§10).
 
 ### Pendiente (fase 2)
 
-- Bloqueo opcional por empresa al confirmar (requiere validarlo en `confirm_order` / RPC).
-- Badge en el listado de contactos y en el selector del POS.
+- ~~Bloqueo opcional por empresa al confirmar~~ — hecho en TRY-45 (§13), en `post_order`.
+- ~~Badge en el listado de contactos y en el selector del POS~~ — hecho en TRY-45 (§13).
 
 ## 12. Archivar órdenes (TRY-87)
 
@@ -648,3 +648,76 @@ cliente ve en su cuenta de la tienda y el contador de «Primeros pasos» del tab
 - `/admin/orders/archived`: listado con fecha y quién archivó, ver y restaurar (por fila o en bloque).
 - Detalle: opciones «Archivar» / «Restaurar» en el menú, badge «Archivada» y banner. El panel de
   entregas y cobros pasa a solo lectura (`readonly`) y se oculta el panel de cotización.
+
+---
+
+## 13. Bloqueo opcional por límite de crédito y badge «Vencido» en listas (TRY-45, fase 3)
+
+Migración `20261206120000_credit_limit_block`. La fase 1 (§11) solo avisaba; ahora cada empresa
+puede convertir el límite de crédito en una regla.
+
+### Ajuste por empresa: `sales_settings`
+
+- Tabla nueva (ninguna existente encajaba: `inventory_settings`, `hr_settings`, etc. son de otros
+  dominios). Una fila por empresa (`UNIQUE (company_id)`), estructura estándar (auditoría,
+  `active`, trigger `updated_at`). **Sin fila = valores por defecto.**
+- `block_over_credit_limit BOOLEAN NOT NULL DEFAULT false` — apagado por defecto.
+- RLS: la lee cualquier miembro (`user_belongs_to_company`); solo **owner/admin** la crean o
+  cambian (`is_company_admin`). Sin DELETE: para volver al comportamiento original se apaga.
+- UI: tarjeta «Ventas: bloquear órdenes que excedan el límite de crédito» en `/admin/settings`
+  (`components/Sales/CreditLimitSetting.vue`, visible para owner/admin). Composable
+  `useSalesSettings`; tipos temporales en `types/salesSettings.types.ts` hasta correr `db:types`.
+
+### Dónde se aplica: `post_order`
+
+- `post_order(p_order_id, p_override_credit_limit DEFAULT false)`. Se eliminó la firma anterior
+  `post_order(UUID)` para no dejar dos sobrecargas ambiguas en PostgREST; llamarla solo con
+  `p_order_id` funciona igual que antes.
+- Solo en **ventas**, tras las validaciones de siempre y antes de pasar a `posted`, llama a la
+  función interna `_enforce_order_credit_limit` (sin `EXECUTE` para `authenticated` ni `anon`):
+  1. Sin el ajuste activo, sin cliente o con `credit_limit <= 0` → no hace nada.
+  2. Bloquea la fila del cliente (`FOR UPDATE`) para que dos confirmaciones simultáneas no
+     rebasen el límite entre ambas.
+  3. Saldo abierto = mismas reglas que `get_aging_report`: ventas confirmadas, activas, no pagadas
+     ni condonadas, `amount_total − amount_refunded − amount_paid > 0.005`, en moneda de la
+     empresa con el `exchange_rate` de cada orden.
+  4. Esta orden = `max(amount_total − amount_refunded − amount_paid, 0)` convertida igual: un
+     anticipo ya registrado reduce lo que queda por cobrar.
+  5. Si `saldo + esta orden − límite > 0.005`, lanza
+     «El cliente excede su límite de crédito (límite …, saldo abierto …, esta orden …, excedente …).»
+     con `HINT = 'credit_limit_exceeded'`.
+- **Autorización (override):** owner/admin reintentan con `p_override_credit_limit = true`. La base
+  vuelve a validar el rol con `is_company_admin`; si un miembro envía el flag recibe «Solo el owner
+  o un admin pueden confirmar una venta que excede el límite de crédito del cliente.» Se eligió un
+  override explícito en lugar de eximir a owner/admin siempre: en empresas pequeñas casi todos son
+  owner y el bloqueo no serviría; así cada excepción es una decisión consciente.
+- Espejo puro: `wouldExceedCreditLimit` en `app/utils/receivables.ts` (probado en
+  `tests/utils/receivables.test.ts`); `isCreditLimitError` reconoce el HINT.
+
+### Qué no se bloquea
+
+| Flujo | Por qué |
+|---|---|
+| Compras | No generan cuentas por cobrar |
+| POS (`register_pos_sale`) | El ticket nace pagado y no pasa por `post_order` |
+| Tienda en línea | El checkout es del cliente final y no usa `post_order` |
+| Cotización aceptada (`respond_public_quote`) | La decide el cliente en una página pública: no se le muestra información de crédito. El vendedor ya decidió al compartirla |
+| Ajuste apagado | `post_order` se comporta igual que antes |
+
+### Interfaz
+
+- Detalle de la orden: el error de la base se muestra tal cual en el aviso rojo. Si es el bloqueo
+  de crédito y quien confirma es owner/admin, aparece «Confirmar de todos modos», que reintenta
+  con el override (`useOrder().postOrderById(id, { overrideCreditLimit: true })` devuelve
+  `creditLimitExceeded`).
+- `Partner/CreditStatus.vue`: con el bloqueo activo, el aviso ámbar de una venta en borrador
+  avisa que no se podrá confirmar sin autorización.
+- **Badge «Vencido» en listas:** `useReceivables().getOverduePartnerIds(companyId)` hace **una**
+  llamada a `get_aging_report` (la base agrega y solo devuelve contactos con saldo) y
+  `overduePartnerIds` se queda con los que tienen saldo en cubetas de atraso. Se usa en:
+  - `/admin/partners`: columna «Cobranza» con el badge, que abre el estado de cuenta. Se carga en
+    paralelo y no retrasa el listado; también entra en la búsqueda y en la exportación CSV.
+  - Terminal POS: badge en el selector de clientes (F3) y junto al cliente del ticket. Solo
+    informa; no frena la venta.
+  - Si el RPC falla, simplemente no se muestra el badge.
+
