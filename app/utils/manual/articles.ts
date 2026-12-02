@@ -742,9 +742,10 @@ export const ARTICLES: DocArticle[] = [
     relatedModules: [
       { label: 'Nuevo gasto', route: '/admin/expenses/create' },
       { label: 'Categorías de gasto', route: '/admin/expense-categories' },
+      { label: 'Presupuestos de gasto', route: '/admin/expense-budgets' },
       { label: 'Estado de resultados', route: '/admin/reports/profit-loss' }
     ],
-    relatedArticles: ['expenses-create', 'expense-categories-list', 'profit-loss-report'],
+    relatedArticles: ['expenses-create', 'expense-categories-list', 'expense-budgets', 'profit-loss-report'],
     tags: ['gastos', 'egresos', 'renta', 'servicios', 'proveedores', 'comprobante', 'csv']
   },
   {
@@ -857,8 +858,48 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' },
       { label: 'Órdenes', route: '/admin/orders' }
     ],
-    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list'],
+    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list', 'expense-budgets'],
     tags: ['estado de resultados', 'utilidad', 'pérdidas y ganancias', 'gastos', 'ingresos', 'reporte']
+  },
+  {
+    id: 'expense-budgets',
+    routePatterns: ['/admin/expense-budgets'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Presupuestos de gasto',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Define cuánto puedes gastar por categoría cada mes y entérate antes de pasarte.',
+    description: 'Cuadrícula de categorías de gasto por los doce meses del año. En cada celda capturas el presupuesto del mes y debajo ves lo ejercido (gastos pagados con IVA) con el porcentaje usado. El botón «Copiar del mes anterior» repite los montos del mes previo en el mes que elijas.',
+    importance: 'El estado de resultados te dice cuánto gastaste; el presupuesto te dice si eso estuvo bien. Con un tope por categoría sabes a mitad de mes cuánto te queda para publicidad, papelería o mantenimiento, y no te enteras de que te pasaste hasta el cierre.',
+    tips: [
+      'Lo ejercido es la misma cifra del estado de resultados: gastos en estado «Pagado», con IVA, en el mes de su fecha de pago. Captura el presupuesto también con IVA.',
+      'Verde es menos del 80 %, ámbar desde el 80 % y rojo al llegar al 100 % del presupuesto del mes.',
+      'La campana avisa al owner y a los administradores cuando una categoría llega al 80 % y otra vez al 100 % del mes en curso.',
+      'Empieza por las categorías que más se te van de las manos (publicidad, viáticos, mantenimiento); no hace falta presupuestar todas.',
+      'Captura enero, revisa los montos y usa «Copiar del mes anterior» mes por mes: en pocos clics tienes el año completo.',
+      'Para quitar un presupuesto deja la celda vacía y guarda.'
+    ],
+    process: [
+      { step: 1, title: 'Crea tus categorías', description: 'Si todavía no las tienes, da de alta renta, servicios, publicidad… en Categorías de gasto.' },
+      { step: 2, title: 'Captura los montos', description: 'Escribe el presupuesto de cada categoría en el mes que corresponde. Las celdas con cambios se marcan en azul.' },
+      { step: 3, title: 'Guarda', description: 'Pulsa «Guardar cambios». Desde ese momento el estado de resultados muestra la columna de presupuesto.' },
+      { step: 4, title: 'Da seguimiento', description: 'Revisa el porcentaje usado debajo de cada monto o en el estado de resultados, y atiende los avisos de la campana.' }
+    ],
+    faqs: [
+      { question: '¿Quién puede editar el presupuesto?', answer: 'Solo el owner y los administradores de la empresa. El resto del equipo puede consultarlo.' },
+      { question: '¿Cuentan los gastos aprobados que aún no pago?', answer: 'No. Igual que en el estado de resultados, solo cuentan los gastos pagados. Un gasto aprobado es un compromiso, todavía no sale dinero.' },
+      { question: '¿El presupuesto bloquea nuevos gastos?', answer: 'No. Es una herramienta de control: avisa, pero nunca impide registrar un gasto.' }
+    ],
+    relatedModules: [
+      { label: 'Estado de resultados', route: '/admin/reports/profit-loss' },
+      { label: 'Gastos', route: '/admin/expenses' },
+      { label: 'Categorías de gasto', route: '/admin/expense-categories' }
+    ],
+    relatedArticles: ['profit-loss-report', 'expenses-list', 'expense-categories-list'],
+    tags: ['presupuesto', 'gastos', 'control', 'tope', 'categorías', 'aviso', 'ejercido']
   },
   {
     id: 'receivables-aging',
