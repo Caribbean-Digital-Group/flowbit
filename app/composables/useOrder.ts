@@ -1,5 +1,8 @@
 import type { Database, Tables, TablesUpdate } from '~/types/database.types'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DeliveryShortage, PrepareDeliveryResult } from '~/types/sales.types'
+import type { SalesSettingsDatabase } from '~/types/salesSettings.types'
+import { isCreditLimitError } from '~/utils/receivables'
 
 type Order = Tables<'order'>
 type OrderRowView = Database['public']['Views']['v_orders']['Row']
@@ -170,20 +173,33 @@ export const useOrder = () => {
     }))
   }
 
+  /**
+   * Confirma una orden en borrador. Si la empresa activó el bloqueo por
+   * límite de crédito (TRY-45) y la venta lo excede, la base la rechaza con
+   * un mensaje en español y `creditLimitExceeded = true`. Owner/admin pueden
+   * reintentar con `overrideCreditLimit` (la base valida el rol).
+   */
   const postOrderById = async (
-    orderId: string
-  ): Promise<{ success: boolean; errorMessage: string | null }> => {
-    const { data, error } = await supabase.rpc('post_order', { p_order_id: orderId })
+    orderId: string,
+    options: { overrideCreditLimit?: boolean } = {}
+  ): Promise<{ success: boolean; errorMessage: string | null; creditLimitExceeded: boolean }> => {
+    // Cast temporal: el parámetro nuevo aún no está en database.types.ts.
+    const client = supabase as unknown as SupabaseClient<SalesSettingsDatabase>
+    const { data, error } = await client.rpc('post_order', {
+      p_order_id: orderId,
+      ...(options.overrideCreditLimit ? { p_override_credit_limit: true } : {})
+    })
 
     if (error) {
       console.error('Error posting order:', error)
       return {
         success: false,
-        errorMessage: error.message?.trim() || 'No se pudo confirmar la orden.'
+        errorMessage: error.message?.trim() || 'No se pudo confirmar la orden.',
+        creditLimitExceeded: isCreditLimitError(error)
       }
     }
 
-    return { success: Boolean(data), errorMessage: null }
+    return { success: Boolean(data), errorMessage: null, creditLimitExceeded: false }
   }
 
   const cancelOrderById = async (orderId: string): Promise<boolean> => {

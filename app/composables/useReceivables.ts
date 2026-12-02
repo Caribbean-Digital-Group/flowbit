@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { summarizeOpenOrders } from '~/utils/receivables'
+import { overduePartnerIds, summarizeOpenOrders } from '~/utils/receivables'
 import type { AgingReport, PartnerCreditSummary, PartnerStatement } from '~/utils/receivables'
 
 export type BalanceKind = 'sale' | 'purchase'
@@ -93,5 +93,16 @@ export const useReceivables = () => {
     }
   }
 
-  return { getAgingReport, getPartnerStatement, getPartnerCreditSummary, lastError }
+  /**
+   * IDs de los contactos con saldo vencido en la empresa (badge «Vencido» en
+   * el listado de contactos y en el selector de clientes del POS, TRY-45).
+   * Una sola llamada a `get_aging_report`: la agregación ocurre en la base y
+   * solo regresan los contactos con saldo abierto. Conjunto vacío si falla.
+   */
+  const getOverduePartnerIds = async (companyId: string, kind: BalanceKind = 'sale'): Promise<Set<string>> => {
+    const report = await getAgingReport(companyId, kind)
+    return overduePartnerIds(report?.partners ?? [])
+  }
+
+  return { getAgingReport, getPartnerStatement, getPartnerCreditSummary, getOverduePartnerIds, lastError }
 }
