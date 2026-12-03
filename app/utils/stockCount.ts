@@ -2,7 +2,7 @@
  * Conteo físico de inventario (TRY-42): cálculo puro de diferencias.
  *
  * La regla vive también en `apply_stock_count` (migración
- * `20261118120000_create_stock_count`). Aquí se replica para mostrar al usuario,
+ * `20261207120000_create_stock_count`). Aquí se replica para mostrar al usuario,
  * antes de aplicar, exactamente lo que hará la base:
  *
  *   diferencia = contado − esperado (congelado al iniciar el conteo)

@@ -5,7 +5,7 @@ import type { StockCountStatus } from '../app/utils/stockCount'
  * Tipos temporales del conteo físico de inventario (TRY-42).
  *
  * `types/database.types.ts` aún no incluye las tablas ni los RPC de la
- * migración `20261118120000_create_stock_count`. Este shim replica el shape
+ * migración `20261207120000_create_stock_count`. Este shim replica el shape
  * que generará Supabase para mantener TypeScript estricto sin `any`.
  *
  * Tras correr `npm run db:push && npm run db:types` pueden sustituirse por

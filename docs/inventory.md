@@ -207,7 +207,7 @@ las recepciones de compra al precio neto de la orden de compra.
 
 ## Conteo físico
 
-Migración `20261118120000_create_stock_count` (TRY-42). Sustituye el «cuenta en
+Migración `20261207120000_create_stock_count` (TRY-42). Sustituye el «cuenta en
 papel y ajusta producto por producto» por una sesión de conteo por almacén.
 
 ### Regla de cálculo

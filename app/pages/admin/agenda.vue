@@ -3,13 +3,15 @@ import { storeToRefs } from 'pinia'
 import type { Database } from '~/types/database.types'
 import type { ApprovalActivityRow } from '~/types/approval.types'
 import { APPROVAL_ACTIVITY_LABELS } from '~/utils/approvals'
+import type { ValleMissionRow } from '~/types/valle.types'
+import { isMissionOverdue, missionDifficultyLabel } from '~/utils/valle/missions'
 
 definePageMeta({ layout: 'admin' })
 
 type TaskViewRow = Database['public']['Views']['v_project_tasks']['Row']
 type CrmActivityViewRow = Database['public']['Views']['v_crm_activities']['Row']
 
-type AgendaItemType = 'task' | 'approval' | 'activity'
+type AgendaItemType = 'task' | 'approval' | 'activity' | 'mission'
 type AgendaFilter = 'all' | AgendaItemType
 type AgendaView = 'list' | 'calendar'
 
@@ -31,6 +33,8 @@ const { selectedCompanyId, partner } = storeToRefs(authStore)
 const { getAssignedTasksForPartner } = useProjectTask()
 const { getOpenActivities: getOpenApprovalActivities } = useApprovalActivity()
 const { getActivitiesByCompany } = useCrmActivity()
+// Misiones de Valle Bit asignadas a la persona (TRY-81)
+const { getAssignedOpen: getAssignedMissions } = useValleMission()
 
 const isLoading = ref(false)
 const activeFilter = ref<AgendaFilter>('all')
@@ -40,6 +44,7 @@ const activeView = ref<AgendaView>('calendar')
 const tasks = ref<TaskViewRow[]>([])
 const approvals = ref<ApprovalActivityRow[]>([])
 const activities = ref<CrmActivityViewRow[]>([])
+const missions = ref<ValleMissionRow[]>([])
 
 // Calendar state
 const today = new Date()
@@ -50,7 +55,8 @@ const filterOptions: Array<{ value: AgendaFilter; label: string }> = [
   { value: 'all', label: 'Todo' },
   { value: 'task', label: 'Tareas' },
   { value: 'approval', label: 'Aprobaciones' },
-  { value: 'activity', label: 'Seguimientos' }
+  { value: 'activity', label: 'Seguimientos' },
+  { value: 'mission', label: 'Misiones' }
 ]
 
 const taskStatusLabel = (status: string | null): string => {
@@ -144,6 +150,24 @@ const allAgendaItems = computed<AgendaItem[]>(() => {
     })
   }
 
+  // Misiones de Valle Bit: se cumplen en el Tablón del valle
+  const todayDateKey = localDateKey()
+  for (const mission of missions.value) {
+    const dateIso = normalizeDate(mission.due_date ? `${mission.due_date}T00:00:00` : mission.created_at)
+    if (!dateIso) continue
+    items.push({
+      id: mission.id,
+      type: 'mission',
+      title: mission.title,
+      subtitle: `Valle Bit · ${missionDifficultyLabel(mission.difficulty)}`,
+      dateIso,
+      dateLabel: formatDateLabel(dateIso),
+      statusLabel: 'Pendiente',
+      href: '/valle-bit?lugar=tablon',
+      isOverdue: isMissionOverdue(mission, todayDateKey)
+    })
+  }
+
   return items.sort((a, b) => new Date(a.dateIso).getTime() - new Date(b.dateIso).getTime())
 })
 
@@ -217,10 +241,12 @@ const planningStats = computed(() => {
   let taskN = 0
   let approvalN = 0
   let activityN = 0
+  let missionN = 0
 
   for (const item of items) {
     if (item.type === 'task') taskN += 1
     else if (item.type === 'approval') approvalN += 1
+    else if (item.type === 'mission') missionN += 1
     else activityN += 1
 
     if (item.isOverdue) overdue += 1
@@ -230,7 +256,7 @@ const planningStats = computed(() => {
     if (!item.isOverdue && ms >= todayStartMs && ms <= weekEndMs) next7 += 1
   }
 
-  return { total: items.length, overdue, todayN, next7, taskN, approvalN, activityN }
+  return { total: items.length, overdue, todayN, next7, taskN, approvalN, activityN, missionN }
 })
 
 const agendaStats = computed<AgendaStat[]>(() => {
@@ -240,7 +266,7 @@ const agendaStats = computed<AgendaStat[]>(() => {
       key: 'total',
       label: 'Pendientes',
       value: s.total,
-      sublabel: `${s.taskN} tareas · ${s.approvalN} aprob. · ${s.activityN} segu.`,
+      sublabel: `${s.taskN} tareas · ${s.approvalN} aprob. · ${s.activityN} segu.${s.missionN ? ` · ${s.missionN} mis.` : ''}`,
       iconPath: ICONS.clipboard,
       accent: 'indigo',
       valueClass: 'text-slate-900'
@@ -318,7 +344,7 @@ const itemsByDay = computed(() => {
   return map
 })
 
-const todayKey = new Date().toISOString().slice(0, 10)
+const todayKey = localDateKey()
 
 const selectedCalendarDay = ref<string | null>(todayKey)
 
@@ -357,24 +383,28 @@ const goToToday = () => {
 const typeLabel = (type: AgendaItemType): string => {
   if (type === 'task') return 'Tarea'
   if (type === 'approval') return 'Aprobación'
+  if (type === 'mission') return 'Misión'
   return 'Seguimiento'
 }
 
 const typeBadgeClass = (type: AgendaItemType): string => {
   if (type === 'task') return 'bg-indigo-100 text-indigo-700'
   if (type === 'approval') return 'bg-violet-100 text-violet-700'
+  if (type === 'mission') return 'bg-fuchsia-100 text-fuchsia-700'
   return 'bg-sky-100 text-sky-700'
 }
 
 const typeIconColor = (type: AgendaItemType): string => {
   if (type === 'task') return 'bg-indigo-500'
   if (type === 'approval') return 'bg-violet-500'
+  if (type === 'mission') return 'bg-fuchsia-500'
   return 'bg-sky-500'
 }
 
 const calendarDotClass = (type: AgendaItemType): string => {
   if (type === 'task') return 'bg-indigo-500'
   if (type === 'approval') return 'bg-violet-500'
+  if (type === 'mission') return 'bg-fuchsia-500'
   return 'bg-sky-500'
 }
 
@@ -385,15 +415,18 @@ const refreshAgenda = async () => {
     tasks.value = []
     approvals.value = []
     activities.value = []
+    missions.value = []
     return
   }
   isLoading.value = true
   try {
-    const [taskRows, approvalRows, activityRows] = await Promise.all([
+    const [taskRows, approvalRows, activityRows, missionRows] = await Promise.all([
       getAssignedTasksForPartner(partnerId, companyId),
       getOpenApprovalActivities(companyId, partnerId, 200),
-      getActivitiesByCompany(companyId)
+      getActivitiesByCompany(companyId),
+      getAssignedMissions(companyId, partnerId)
     ])
+    missions.value = missionRows
     tasks.value = taskRows
     approvals.value = approvalRows
     activities.value = activityRows.filter((a) => a.responsible_partner_id === partnerId)

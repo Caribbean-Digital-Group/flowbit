@@ -23,6 +23,7 @@ export type FeatureIcon =
   | 'approvals'
   | 'contacts'
   | 'expenses'
+  | 'game'
 
 export type FeatureCategory = 'Ventas' | 'Operación' | 'Canales digitales' | 'Personas' | 'Colaboración'
 
@@ -540,6 +541,50 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
     manualArticles: ['partners-create', 'partners-detail', 'team-list', 'invitations'],
     related: ['crm', 'ventas', 'recursos-humanos']
+  },
+  {
+    slug: 'valle-bit',
+    name: 'Valle Bit',
+    category: 'Colaboración',
+    icon: 'game',
+    gradient: 'from-emerald-500 to-teal-600',
+    tagline: 'Tu empresa como un pueblo que recorres: misiones, niveles y cifras reales.',
+    mexico: 'Todo en español y con tus cifras en pesos: lo cobrado, los gastos y la utilidad del mes se ven como marcadores, y el día y la noche del valle siguen tu hora local.',
+    seoTitle: 'ERP gamificado: tu empresa como un juego | Flowbit',
+    seoDescription: 'Valle Bit convierte tu ERP en un mundo de juego: recorre tu empresa, cumple misiones, sube de nivel y ve tus ventas y gastos reales. Gratis.',
+    keywords: ['ERP gamificado', 'gamificación empresarial', 'gamificación para equipos de trabajo', 'motivar al equipo de trabajo', 'tablero de indicadores', 'gestión de tareas'],
+    headline: 'ERP gamificado: recorre tu empresa como si fuera un videojuego',
+    intro: 'Valle Bit es otra forma de ver Flowbit. Tu empresa es un pueblo en 2D que recorres con tu avatar: el Mercado son tus ventas, el Banco tus finanzas y el Almacén tu inventario. No es una simulación: todo lo que ves y haces son los datos reales de tu empresa.',
+    benefits: [
+      { title: 'El estado del negocio de un vistazo', description: 'Los marcadores muestran lo cobrado, los gastos, la utilidad, los ingresos previstos y los pendientes del mes. Los globos sobre cada lugar indican dónde hay trabajo atrasado.' },
+      { title: 'Pendientes que dan gusto cerrar', description: 'Completar una tarea, decidir una aprobación o cumplir una misión suma experiencia. El equipo sube de nivel y gana logros por su trabajo real.' },
+      { title: 'Más fácil de aprender', description: 'Bit, el asistente, te acompaña por el mapa y explica cada módulo cuando llegas a él, con los consejos de su guía del manual.' }
+    ],
+    features: [
+      { title: 'Mapa recorrible', description: 'Doce lugares, uno por módulo. Camina con el teclado, con un toque o con el joystick en el celular, y entra a cada uno para ver su resumen.' },
+      { title: 'Marcadores siempre visibles', description: 'Cobrado, gastos, utilidad, ingresos previstos, por cobrar, stock bajo y pendientes del mes, comparados contra el mes anterior.' },
+      { title: 'Misiones y acciones rápidas', description: 'Crea misiones y asígnalas a tu equipo. Completa tareas, aprueba solicitudes y cierra seguimientos sin salir del valle.' },
+      { title: 'Experiencia, niveles y logros', description: 'El sistema registra la experiencia al ocurrir cada acción, una sola vez por elemento y con un tope diario. Nadie puede editarla.' },
+      { title: 'Ranking del equipo', description: 'Tabla de posiciones por semana, mes e histórico. El dueño de la empresa puede ocultarla cuando quiera.' },
+      { title: 'Un valle que refleja tu empresa', description: 'El Almacén, el Banco y el Mercado cambian de aspecto según tus datos, y el cielo se nubla si el mes va en pérdida.' },
+      { title: 'Avatar personalizable', description: 'Elige tono de piel, peinado, ropa y accesorio. Tus compañeros lo ven en el ranking.' },
+      { title: 'Habitantes que te orientan', description: 'Siete personajes en el mapa: un hada que recuerda lo urgente, un mago que sugiere mejoras a tus procesos, un comerciante que informa de tus leads y un héroe con una rutina de activación de 5 minutos.' },
+      { title: 'Modo lista accesible', description: 'Las mismas ubicaciones como tarjetas, sin mapa, para lector de pantalla o para quien prefiere menos movimiento.' }
+    ],
+    useCases: [
+      'Dueños que quieren revisar cómo va el negocio sin abrir cinco reportes.',
+      'Equipos que necesitan un empujón para cerrar tareas y seguimientos atrasados.',
+      'Personas nuevas en la empresa que están aprendiendo a usar el sistema.'
+    ],
+    faqs: [
+      { question: '¿Valle Bit usa datos reales o es una simulación?', answer: 'Usa los datos reales de tu empresa en Flowbit. Las cifras son las mismas del dashboard y de los reportes, y las acciones que haces ahí quedan registradas igual que en el panel.' },
+      { question: '¿Tengo que usar Valle Bit para trabajar en Flowbit?', answer: 'No. Es una vista opcional. El panel de siempre sigue disponible y puedes ir y venir con un clic.' },
+      { question: '¿La experiencia se puede manipular para subir en el ranking?', answer: 'No. La registra el sistema cuando se completa cada tarea, misión, aprobación o seguimiento. Cada elemento cuenta una sola vez, hay un tope diario y nadie puede editarla.' },
+      { question: '¿Cada persona ve la información de toda la empresa?', answer: 'Cada persona ve en Valle Bit lo mismo que su rol le permite ver en el panel. Los lugares sin acceso aparecen con candado.' },
+      { question: '¿Funciona en el celular?', answer: 'Sí. Funciona en el navegador del celular, con joystick en pantalla y toques para moverte.' }
+    ],
+    manualArticles: ['valle-bit', 'bit-assistant', 'dashboard'],
+    related: ['proyectos', 'aprobaciones', 'crm']
   }
 ]
 
@@ -556,6 +601,7 @@ export const FEATURE_ICON_PATHS: Record<FeatureIcon, string> = {
   projects: 'M13 10V3L4 14h7v7l9-11h-7z',
   approvals: 'M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z',
   expenses: 'M9 14l6-6m-5.5.5h.01m4.99 5h.01M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16l3.5-2 3.5 2 3.5-2 3.5 2z',
+  game: 'M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7',
   contacts: 'M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z'
 }
 

@@ -69,6 +69,10 @@ export const useAuthStore = defineStore('auth', () => {
     return entry?.role === 'owner' || entry?.role === 'admin'
   })
 
+  /** Owner de la empresa seleccionada. La autorización real la aplica la base. */
+  const isSelectedCompanyOwner = computed(() =>
+    companies.value.find(c => c.company.id === selectedCompanyId.value)?.role === 'owner')
+
   const partnerDisplayName = computed(() => {
     if (partner.value?.display_name) return partner.value.display_name
     if (partner.value?.name) return partner.value.name
@@ -259,6 +263,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     selectedCompany,
     isSelectedCompanyAdmin,
+    isSelectedCompanyOwner,
     partnerDisplayName,
     partnerEmail,
     loadSession,

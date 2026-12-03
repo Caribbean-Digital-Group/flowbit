@@ -574,5 +574,77 @@ todas las órdenes.
 
 ### Pendiente (fase 2)
 
-- Indicador «Vencido» en `Partner/MetricsPanel`.
+- ~~Indicador «Vencido» en `Partner/MetricsPanel`~~ — hecho en TRY-44 (§11), como componente aparte.
 - Recordatorios de cobranza (requiere TRY-35, avisos por correo).
+
+---
+
+## 11. Saldo vencido y límite de crédito (TRY-44, fase 1)
+
+Sin migración: reutiliza `get_partner_statement` (§10).
+
+- `useReceivables().getPartnerCreditSummary(companyId, partnerId)` llama el RPC con `from` = hoy
+  (para no traer el historial) y solo suma `open_orders[].balance` y `days_overdue` que ya
+  calculó la base, en moneda de la empresa (`summarizeOpenOrders`). No recalcula pagos.
+- Lógica pura en `app/utils/receivables.ts`: `summarizeOpenOrders`, `toCompanyCurrency` y
+  `evaluateCreditStatus({ openBalance, overdue, orderTotal, creditLimit })`, probadas en
+  `tests/utils/receivables.test.ts`. `credit_limit = 0` significa sin límite.
+- `components/Partner/CreditStatus.vue` muestra el badge «Vencido» (monto, órdenes y días máximos
+  de atraso, enlaza al estado de cuenta) y el aviso ámbar cuando
+  `saldo abierto + esta orden > credit_limit`. Se usa en:
+  - la ficha del contacto (`/admin/partners/[id]`), sin orden: avisa si el saldo ya rebasa el límite;
+  - `Order/Form.vue` bajo los totales, solo en ventas con cliente y no canceladas. Un borrador
+    suma su total convertido con su tipo de cambio; una orden confirmada ya está en el saldo
+    abierto y no se suma otra vez.
+- **Solo avisa, nunca bloquea** guardar ni confirmar. Si el RPC falla o falta la migración, el
+  componente no muestra nada.
+
+### Pendiente (fase 2)
+
+- Bloqueo opcional por empresa al confirmar (requiere validarlo en `confirm_order` / RPC).
+- Badge en el listado de contactos y en el selector del POS.
+
+## 12. Archivar órdenes (TRY-87)
+
+Migración `20261202120000_archive_orders`. Archivar es un «eliminar sin eliminar»: la orden deja de
+verse en listados, tablero y reportes, pero sigue en la base y se puede restaurar.
+
+### Modelo
+
+- `order.active` (`true` por defecto), `archived_at` y `archived_by`. Solo cambian con los RPC
+  `archive_order(p_order_id)` y `unarchive_order(p_order_id)`; el trigger
+  `trigger_order_02_protect_archive_fields` ignora cualquier escritura directa (como
+  `protect_order_system_fields` con entrega y pago).
+- Solo **owner/admin** (`is_company_admin`): archivar cambia los reportes de toda la empresa.
+- Reglas (`order_archive_blocker`, espejo en `app/utils/orderArchive.ts`): se archivan borradores,
+  canceladas y confirmadas con `delivery_status` en `delivered`/`no_delivery` y pagadas o
+  condonadas (o con saldo ≤ 0.005), sin pickings `borrador`/`publicado`. Así una orden archivada
+  nunca deja saldo por cobrar ni stock reservado.
+- **Solo lectura:** una orden archivada rechaza cualquier UPDATE directo (formulario, `post_order`,
+  `cancel_order`, cotización compartida) y los cambios en `order_line`, `order_payment` (incluida la
+  anulación), `order_refund` y pickings nuevos (`guard_archived_order_children`). Se permiten los
+  recálculos derivados (`flowbit.order_sync`) y las acciones en cascada (`pg_trigger_depth() > 1`).
+- Los `stock_move` no se tocan: las existencias reflejan lo que pasó físicamente.
+
+### Qué excluye las archivadas
+
+| Objeto | Cómo |
+|---|---|
+| `v_orders` | Conserva todas (la vista de archivadas y el detalle la leen) y agrega `archived_by_name`. `getOrdersByCompany` filtra `active`; `{ archived: true }` trae solo las archivadas. `getOrdersByPartner` y `getOrdersByProject` solo activas |
+| `v_order_lines` | Nueva columna `order_active`; el listado de líneas solo muestra activas |
+| `v_revenue_ledger` | `AND o.active` en cobros y costo de lo vendido → reporte de ventas y estado de resultados |
+| `get_sales_kpis` | Libro filtrado, más cartera, entregas pendientes, devoluciones y órdenes confirmadas |
+| `get_dashboard_snapshot` | Borradores, confirmadas por día, monedas y actividad reciente |
+| `get_aging_report`, `get_partner_statement` | `AND o.active` (una pagada archivada tiene saldo 0; una condonada deja de sumar lo no cobrado) |
+| POS | La búsqueda de tickets para devolución omite archivadas. El detalle de una sesión de caja sigue mostrando todos sus tickets, porque el arqueo es dinero físico |
+
+No cambian: el historial del lead en el CRM (`won_amount`, `collected_amount`), los pedidos que el
+cliente ve en su cuenta de la tienda y el contador de «Primeros pasos» del tablero.
+
+### UI
+
+- Listado `/admin/orders`: botón por fila y acción en bloque «Archivar» (owner/admin). Las que no
+  cumplen las reglas se omiten con aviso. Enlace a «Archivadas».
+- `/admin/orders/archived`: listado con fecha y quién archivó, ver y restaurar (por fila o en bloque).
+- Detalle: opciones «Archivar» / «Restaurar» en el menú, badge «Archivada» y banner. El panel de
+  entregas y cobros pasa a solo lectura (`readonly`) y se oculta el panel de cotización.
