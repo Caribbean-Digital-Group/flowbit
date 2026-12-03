@@ -108,7 +108,9 @@ export const ARTICLES: DocArticle[] = [
       'Las métricas se actualizan en tiempo real conforme se realizan operaciones en la plataforma.',
       'Desde el header puedes acceder rápidamente a tus tareas asignadas, solicitudes por aprobar y actividades de seguimiento CRM.',
       'El ícono de campana en el header muestra notificaciones de tareas y aprobaciones pendientes.',
-      'Si eres owner o admin de una empresa nueva, la tarjeta «Primeros pasos» te indica qué configurar primero y enlaza a cada pantalla y a su guía. Se completa sola con los datos reales de la empresa.'
+      'Si eres owner o admin de una empresa nueva, la tarjeta «Primeros pasos» te indica qué configurar primero y enlaza a cada pantalla y a su guía. Se completa sola con los datos reales de la empresa.',
+      '«Actividad reciente» muestra lo último que se registró en la empresa (contactos, órdenes, proyectos), ordenado por la fecha en que se creó cada registro. Una orden capturada hoy con fecha de la semana pasada aparece arriba.',
+      'El tablero carga igual de rápido sin importar cuántas órdenes o contactos tengas: las cifras se calculan en el servidor y llegan ya resumidas.'
     ],
     relatedModules: [
       { label: 'Agenda', route: '/admin/agenda' },
@@ -533,7 +535,8 @@ export const ARTICLES: DocArticle[] = [
       '«Registrar cobro» admite abonos: captura monto, fecha, método y referencia. El estado pasa a «Pago parcial» o «Pagado» según el saldo.',
       'Una devolución acredita al cliente y, si eliges cuántas unidades regresan, las reingresa al almacén al mismo costo con que salieron.',
       'Solo puedes cancelar una orden si nada salió del almacén ni se cobró; si no, registra una devolución.',
-      'Elige el almacén de salida en la orden si no es el predeterminado.'
+      'Elige el almacén de salida en la orden si no es el predeterminado.',
+      '«Duplicar» (menú de opciones) abre una orden nueva en borrador con el mismo contacto, almacén, condiciones y líneas. Eliges si usar los precios de la orden original o los actuales del catálogo; las líneas de productos archivados se omiten con un aviso.'
     ],
     process: [
       { step: 1, title: 'Confirmar', description: 'La orden queda en firme (una compra queda lista para recibir).' },
@@ -552,6 +555,10 @@ export const ARTICLES: DocArticle[] = [
         answer: 'Cuando se cobra. El reporte de ventas trabaja en base de caja: suma los cobros en la fecha en que entraron, no la fecha en que se confirmó la orden.'
       },
       {
+        question: '¿Cómo repito un pedido o armo una cotización parecida a otra?',
+        answer: 'Abre la orden original y elige «Duplicar» en el menú de opciones. Se abre el formulario de nueva orden con todo precargado para que lo revises antes de guardar. La copia nace en borrador, con folio nuevo y fecha de hoy, sin cobros, entregas ni enlace de cotización.'
+      },
+      {
         question: 'Registré un cobro por error, ¿cómo lo corrijo?',
         answer: 'Un administrador puede anularlo desde la tabla de cobros indicando el motivo; queda en el historial marcado como anulado. Los cobros del punto de venta y de Stripe se corrigen con una devolución.'
       }
@@ -563,7 +570,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' }
     ],
     relatedArticles: ['sales-report', 'pickings-detail', 'storefront-fulfillment'],
-    tags: ['orden', 'detalle', 'estado', 'picking', 'entrega', 'cobro', 'abono', 'devolución', 'backorder', 'reserva']
+    tags: ['orden', 'detalle', 'estado', 'picking', 'entrega', 'cobro', 'abono', 'devolución', 'backorder', 'reserva', 'duplicar', 'recompra']
   },
 
   {
@@ -619,6 +626,57 @@ export const ARTICLES: DocArticle[] = [
     ],
     relatedArticles: ['orders-detail', 'orders-create', 'crm-leads-detail'],
     tags: ['cotización', 'presupuesto', 'enlace', 'compartir', 'aceptar', 'whatsapp', 'cliente', 'vigencia', 'propuesta']
+  },
+
+  {
+    id: 'orders-archived',
+    routePatterns: ['/admin/orders/archived'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Archivar órdenes',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Saca de tus listados y reportes las órdenes que ya no quieres ver, sin borrarlas.',
+    description: 'Archivar oculta una orden de venta o compra del listado de órdenes, del tablero y de los reportes. La orden no se borra: la consultas en «Órdenes archivadas» y la puedes restaurar cuando quieras.',
+    importance: 'Sirve para limpiar pruebas, borradores viejos o ventas que no quieres que cuenten en tus números, sin perder el historial. Flowbit solo deja archivar órdenes cerradas, así que nunca escondes un cobro pendiente ni mercancía apartada.',
+    tips: [
+      'Archiva desde el detalle de la orden (menú de opciones → «Archivar») o selecciona varias en el listado y usa «Archivar».',
+      'Solo se archivan borradores, órdenes canceladas y órdenes confirmadas que ya se entregaron y se pagaron (o se condonaron). Si una orden no se puede, el botón te dice por qué.',
+      'Una orden con movimientos de almacén abiertos tampoco se archiva: confirma o cancela el picking primero.',
+      'Una orden archivada no cuenta en el reporte de ventas, el estado de resultados, cuentas por cobrar ni el estado de cuenta del contacto.',
+      'El inventario no cambia: lo que salió o entró del almacén sigue registrado en los movimientos.',
+      'Una orden archivada es de solo lectura. Para editarla, cobrarla o registrar una devolución, restáurala primero.',
+      'Solo el owner o un admin pueden archivar y restaurar, porque cambia lo que ven todos en los reportes.'
+    ],
+    process: [
+      { step: 1, title: 'Cierra la orden', description: 'Cancélala, o entrégala y cóbrala por completo.' },
+      { step: 2, title: 'Archívala', description: 'Desde su detalle o en bloque desde el listado de órdenes.' },
+      { step: 3, title: 'Consúltala', description: 'Entra a «Órdenes archivadas» para verla con quién y cuándo la archivó.' },
+      { step: 4, title: 'Restáurala (si hace falta)', description: 'Vuelve al listado y a los reportes con todo su historial.' }
+    ],
+    faqs: [
+      {
+        question: '¿Archivar es lo mismo que cancelar?',
+        answer: 'No. Cancelar anula una orden que no se entregó ni se cobró, y la orden sigue en el listado. Archivar solo la oculta de las vistas y los reportes; una venta entregada y cobrada se puede archivar, pero no cancelar.'
+      },
+      {
+        question: '¿Por qué bajaron mis ventas en el reporte después de archivar?',
+        answer: 'Porque los cobros de una orden archivada dejan de contar como ingreso. Si la archivaste por error, restáurala y el reporte vuelve a sumarla.'
+      },
+      {
+        question: '¿Puedo borrar una orden para siempre?',
+        answer: 'No. Flowbit nunca borra órdenes para conservar la trazabilidad con el inventario y los pagos. Archivar es la forma de quitarla de en medio.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Órdenes', route: '/admin/orders' },
+      { label: 'Órdenes archivadas', route: '/admin/orders/archived' },
+      { label: 'Reporte de ventas', route: '/admin/reports/sales' }
+    ],
+    relatedArticles: ['orders-list', 'orders-detail', 'sales-report'],
+    tags: ['archivar', 'archivadas', 'ocultar', 'restaurar', 'limpiar', 'eliminar', 'borrar', 'órdenes', 'reportes']
   },
 
   {
@@ -820,7 +878,8 @@ export const ARTICLES: DocArticle[] = [
       'Usa «Solo con saldo vencido» para armar tu lista de cobranza del día.',
       'Cambia a «Por pagar (proveedores)» para ver tus compras pendientes de pago con la misma antigüedad.',
       'Imprime el estado de cuenta (o guárdalo como PDF) y envíalo al cliente antes de llamarle.',
-      'Las cifras salen del libro de cobros: al registrar un abono en la orden, el reporte se actualiza solo.'
+      'Las cifras salen del libro de cobros: al registrar un abono en la orden, el reporte se actualiza solo.',
+      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.'
     ],
     process: [
       { step: 1, title: 'Revisa el total vencido', description: 'Las tarjetas superiores muestran cuánto está al corriente, cuánto vencido y cuánto tiene más de 90 días.' },
@@ -844,6 +903,10 @@ export const ARTICLES: DocArticle[] = [
       {
         question: '¿Por qué una devolución aparece como abono y luego un reembolso como cargo?',
         answer: 'La devolución reduce lo que el cliente debe. Si además le regresaste el dinero, ese reembolso se registra como cargo, así que el saldo queda igual que antes de la devolución.'
+      },
+      {
+        question: '¿El límite de crédito impide venderle a un cliente?',
+        answer: 'No. Es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
       }
     ],
     relatedModules: [
@@ -2177,12 +2240,14 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Una configuración correcta garantiza que los documentos, reportes y comunicaciones reflejen correctamente la identidad de tu empresa. Los datos fiscales son críticos para la facturación.',
     tips: [
       'El nombre y logo de la empresa aparecen en documentos y en el selector de empresa del header.',
+      'Si tienes varias empresas, aquí se edita la empresa en uso (la que muestra el selector del encabezado). Cambia de empresa para configurar otra.',
       'Configura la moneda predeterminada para que se use en nuevas órdenes y solicitudes.',
       'La zona horaria afecta las fechas y horarios en notificaciones y reportes.',
       'Los datos fiscales (RFC, dirección fiscal) son necesarios para emitir documentos oficiales.'
     ],
     relatedModules: [
       { label: 'Equipo', route: '/admin/team' },
+      { label: 'Mis empresas', route: '/admin/companies' },
       { label: 'Exportar datos', route: '/admin/data-export' }
     ],
     tags: ['configuración', 'empresa', 'ajustes', 'preferencias', 'fiscal', 'RFC']
@@ -2223,6 +2288,71 @@ export const ARTICLES: DocArticle[] = [
     ],
     relatedArticles: ['settings'],
     tags: ['exportar', 'respaldo', 'backup', 'zip', 'csv', 'portabilidad', 'migrar', 'datos', 'descargar']
+  },
+
+  // ─── MULTIEMPRESA ─────────────────────────────────────────────────────────────
+  {
+    id: 'companies',
+    routePatterns: ['/admin/companies', '/admin/companies/create'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Mis empresas: crear y administrar varias empresas',
+    viewType: 'config',
+    level: 'basico',
+    isNew: true,
+    summary: 'Con una sola cuenta puedes llevar varias empresas, cada una con sus propios datos, y cambiar entre ellas desde el encabezado.',
+    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión y entras a su configuración o a su equipo. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
+    importance: 'Si tienes más de un negocio, o llevas la administración de varios clientes, no necesitas una cuenta por cada uno. Entras una vez y cambias de empresa en un clic, sin riesgo de mezclar información.',
+    tips: [
+      'El selector de empresa del encabezado también tiene los accesos «Mis empresas» y «Nueva empresa».',
+      'La empresa «En uso» es en la que estás trabajando ahora. Todo lo que captures se guarda en ella.',
+      'La «Predeterminada» es la que se abre al iniciar sesión en un dispositivo nuevo. En el mismo navegador, Flowbit recuerda la última que usaste.',
+      'Una empresa nueva empieza vacía. Al entrar verás «Primeros pasos» en el dashboard para configurarla.',
+      'Al crear una empresa quedas como propietario. Invita a tu equipo desde Equipo: cada empresa tiene sus propios miembros y roles.',
+      'Puedes tener hasta 10 empresas propias. Las empresas a las que te invitan no cuentan para ese límite.',
+      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.'
+    ],
+    fields: [
+      { label: 'Nombre', required: true, type: 'text', description: 'Nombre con el que identificas la empresa (2 a 120 caracteres). Aparece en el selector del encabezado.' },
+      { label: 'Moneda', required: false, type: 'select', description: 'Moneda predeterminada de las órdenes de esta empresa.', tip: 'Cada empresa puede usar una moneda distinta.' },
+      { label: 'Datos fiscales y de contacto', required: false, type: 'text', description: 'Razón social, RFC, dirección, correo y teléfono. Puedes completarlos después en Configuración.' }
+    ],
+    process: [
+      { step: 1, title: 'Crea', description: 'En Mis empresas pulsa «Nueva empresa» y escribe el nombre.' },
+      { step: 2, title: 'Configura', description: 'Completa los datos fiscales y sigue «Primeros pasos».' },
+      { step: 3, title: 'Invita', description: 'Agrega a tu equipo desde Equipo.' },
+      { step: 4, title: 'Cambia', description: 'Usa el selector del encabezado para pasar de una empresa a otra.' }
+    ],
+    faqs: [
+      {
+        question: '¿Los datos de una empresa se ven en otra?',
+        answer: 'No. Cada empresa tiene sus propios contactos, productos, órdenes, inventario, empleados y reportes. Al cambiar de empresa, el panel muestra solo lo de la empresa en uso.'
+      },
+      {
+        question: '¿Mi equipo ve todas mis empresas?',
+        answer: 'No. Cada persona solo ve las empresas a las que fue invitada. Si quieres que alguien trabaje en dos empresas, invítalo en cada una.'
+      },
+      {
+        question: '¿Puedo copiar productos o contactos de una empresa a otra?',
+        answer: 'No hay una copia directa. Exporta el listado a CSV en la empresa de origen e impórtalo en la de destino.'
+      },
+      {
+        question: '¿Puedo eliminar una empresa?',
+        answer: 'Todavía no desde el panel. Si creaste una empresa por error, simplemente no la uses; no afecta a las demás.'
+      },
+      {
+        question: '¿Qué diferencia hay entre «En uso» y «Predeterminada»?',
+        answer: '«En uso» es la empresa en la que trabajas en este momento. «Predeterminada» es la que se abre cuando inicias sesión en un navegador donde no habías entrado antes.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Mis empresas', route: '/admin/companies' },
+      { label: 'Configuración', route: '/admin/settings' },
+      { label: 'Equipo', route: '/admin/team' }
+    ],
+    relatedArticles: ['settings'],
+    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector']
   },
 
   // ─── MANUAL ───────────────────────────────────────────────────────────────────
@@ -2343,6 +2473,10 @@ export const ARTICLES: DocArticle[] = [
       ]
     },
     faqs: [
+      {
+        question: '¿Puedo mostrar mi tienda dentro de otra página web con un iframe?',
+        answer: 'No. Por seguridad, las páginas de Flowbit (panel, tienda y sitio web) no se pueden incrustar en un iframe de otro dominio: el navegador las bloquea para evitar que un tercero las suplante. Enlaza a la dirección de tu tienda con un botón o un enlace.'
+      },
       {
         question: '¿Las ventas de la tienda descuentan inventario automáticamente?',
         answer: 'Se apartan en el momento de la compra y se descuentan al surtir. La orden llega confirmada con su entrega ya preparada: el stock queda reservado en el almacén de la tienda (nadie más puede venderlo) y se descuenta cuando el almacén confirma el picking de salida.'
@@ -3022,6 +3156,7 @@ export const ARTICLES: DocArticle[] = [
     faqs: [
       { question: '¿Necesito tener tienda en línea para usar el sitio web?', answer: 'No. Son módulos independientes que comparten el slug y el motor de temas. Si la tienda está activa, el sitio puede enlazarla y mostrar productos destacados.' },
       { question: '¿Quién puede ver el sitio mientras está inactivo?', answer: 'Solo los miembros de la empresa con sesión iniciada, usando el enlace «Vista previa» (añade ?preview=1 a la URL).' },
+      { question: '¿Puedo incrustar mi sitio en otra página con un iframe?', answer: 'No. Por seguridad, las páginas de Flowbit no se muestran dentro de un iframe de otro dominio. Si rediriges tu propio dominio hacia el sitio, usa una redirección normal (301 o 302): el «reenvío con enmascaramiento» que ofrecen algunos proveedores usa un iframe y mostrará la página en blanco.' },
       { question: '¿Puedo usar mi propio dominio?', answer: 'Todavía no desde el panel. Por ahora el sitio vive en /sites/tu-slug y puedes redirigir tu dominio a esa dirección desde tu proveedor de DNS.' }
     ],
     relatedModules: [
@@ -3906,6 +4041,86 @@ export const ARTICLES: DocArticle[] = [
     relatedArticles: ['crm-stages-list', 'crm-leads-create'],
     tags: ['etapa', 'pipeline', 'embudo', 'crm', 'proceso', 'venta']
   },
+  // ─── VALLE BIT ───────────────────────────────────────────────────────────────
+  {
+    id: 'valle-bit',
+    routePatterns: ['/valle-bit'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Valle Bit: tu empresa como un mundo de juego',
+    viewType: 'dashboard',
+    level: 'basico',
+    isNew: true,
+    summary: 'Valle Bit convierte tu empresa en un pueblo que recorres con tu avatar: cada edificio es un módulo de Flowbit y los marcadores muestran tus cifras reales del mes.',
+    description: 'Valle Bit es otra forma de ver el mismo ERP. Es un mapa en 2D que recorres con un avatar: el Mercado son tus ventas, el Banco tus finanzas, el Almacén tu inventario, el Ayuntamiento tus aprobaciones y así con cada módulo. Arriba siempre ves los marcadores del mes (cobrado, gastos, utilidad, ingresos previstos, por cobrar, stock bajo y pendientes). Todo lo que muestra son los datos reales de la empresa seleccionada.',
+    importance: 'Da una vista general de la empresa que se entiende de un vistazo y hace más ameno revisar pendientes. No reemplaza al panel: desde cada lugar puedes abrir su módulo para trabajar como siempre.',
+    tips: [
+      'Entra desde el botón «Entrar a Valle Bit» del dashboard o desde el menú lateral. Para regresar, usa «Volver al panel».',
+      'Camina con las flechas o WASD, o toca el punto del mapa al que quieras ir. En el celular tienes además un joystick.',
+      'Acércate a la puerta de un lugar y pulsa «Entrar» o la tecla E para ver su resumen. También puedes tocar el edificio y tu avatar camina hasta él.',
+      'Toca un marcador y tu avatar va al lugar donde se explica esa cifra.',
+      'Bit te acompaña: al llegar a un lugar te dice qué es y qué pasa hoy ahí. Tócalo o pulsa B para ver consejos, preguntas frecuentes y la guía del módulo.',
+      'En «Tu casa» personalizas tu avatar: tono de piel, peinado, color de cabello, ropa y accesorio. Es el mismo en todas tus empresas.',
+      'Si prefieres no usar el mapa, el botón «Lista» muestra los mismos lugares como tarjetas.',
+      'En el Tablón de misiones están tus pendientes: misiones, tareas, aprobaciones y seguimientos. Puedes cumplirlos, completarlos o decidirlos ahí mismo.',
+      'Owner y admin crean misiones con «Nueva misión» y las asignan a una persona del equipo, o las dejan abiertas para que cualquiera las cumpla.',
+      'Las misiones que te asignan aparecen también en tu Agenda y en la campana del panel.',
+      'Desde el Taller puedes crear una tarea de proyecto con «Nueva tarea» y asignarle responsable.',
+      'Ganas experiencia al completar tareas, cumplir misiones, decidir aprobaciones y cerrar seguimientos, aunque lo hagas desde el panel. En «Tu casa» ves tu nivel, tus logros y cómo se gana.',
+      'En la Plaza está el ranking del equipo por semana, mes e histórico.',
+      'Los globos rojos sobre un lugar indican cuántos pendientes hay ahí. El Almacén, el Banco y el Mercado cambian de aspecto según cómo va la empresa, y el valle se nubla si el mes va en pérdida.',
+      'Cada lugar tiene lecciones: son las guías de este manual. Léelas ahí mismo, responde el reto de Bit y gana 10 XP por cada una.',
+      'Con las lecciones ganas las insignias de bronce, plata y oro de cada lugar. La medalla aparece en su letrero del mapa y en tu vitrina de «Tu casa».',
+      'En la Plaza está el ranking de aprendizaje del equipo, por lecciones e insignias.',
+      'En el mapa viven siete personajes. Acércate y pulsa «Hablar» (o E), o tócalos: el Hada madrina te dice lo urgente de hoy, el Mago sugiere mejoras a tus procesos, Sir Foco da consejos de productividad, Don Trueque te cuenta cómo van tus leads y Sofía la Sabia te recomienda qué aprender.',
+      'El Capitán Pausa te guía en una rutina de activación física de 5 minutos junto a tu escritorio. Puedes pausarla o saltar pasos.',
+      'Un lugar con candado es uno cuyos datos tu rol no puede ver. Aun así puedes entrar: te explica el motivo y conserva sus accesos.',
+      'El sonido viene apagado. El botón de la bocina, arriba a la derecha, activa los efectos y, con otro toque, la música.',
+      'Ves y puedes hacer exactamente lo mismo que tu rol te permite en el panel: Valle Bit no da permisos adicionales.'
+    ],
+    process: [
+      { step: 1, title: 'Entra al valle', description: 'En el dashboard, pulsa «Entrar a Valle Bit».' },
+      { step: 2, title: 'Revisa los marcadores', description: 'Arriba están las cifras del mes en curso, con una flecha que las compara contra el mismo tramo del mes anterior.' },
+      { step: 3, title: 'Visita un lugar', description: 'Camina hasta un edificio y entra para ver su resumen y sus registros recientes.' },
+      { step: 4, title: 'Trabaja en el panel', description: 'Usa «Abrir en el panel» para ir al módulo y hacer cambios.' }
+    ],
+    faqs: [
+      { question: '¿Las cifras de Valle Bit son reales?', answer: 'Sí. Son las mismas que ves en el dashboard, el estado de resultados y los reportes, para la empresa que tienes seleccionada y el mes en curso.' },
+      { question: '¿Cómo se calculan «Gastos» y «Utilidad»?', answer: 'Gastos suma las compras pagadas y los gastos de operación pagados en el mes. Utilidad es lo cobrado menos esos gastos, igual que en el estado de resultados (base de caja).' },
+      { question: '¿Qué son los «Ingresos previstos»?', answer: 'Lo que falta por cobrar de tus ventas confirmadas más el embudo de CRM ponderado por la probabilidad de cada etapa.' },
+      { question: '¿Qué puedo hacer sin salir del valle?', answer: 'Cumplir misiones, completar tus tareas de proyecto, aprobar o rechazar las solicitudes que te tocan, marcar como hechos tus seguimientos de CRM y crear tareas y misiones. Para todo lo demás, cada lugar te lleva a su módulo del panel.' },
+      { question: '¿Qué diferencia hay entre una misión y una tarea?', answer: 'Una tarea pertenece a un proyecto y se administra en Proyectos. Una misión es un encargo suelto, sin proyecto, que se crea y se cumple en el Tablón del valle.' },
+      { question: '¿Quién puede crear y cumplir misiones?', answer: 'Las crean, editan y cancelan los owner y admin. La cumple su responsable; si no tiene responsable, cualquiera del equipo.' },
+      { question: '¿Aprobar desde el valle vale igual que en el panel?', answer: 'Sí. Usa el mismo motor de aprobaciones: queda en la bitácora de la solicitud y aplica las mismas reglas. Al rechazar se pide el motivo.' },
+      { question: '¿Los personajes usan inteligencia artificial?', answer: 'No. Lo que dicen sale de los datos de tu empresa y de consejos escritos de antemano. No se envía tu información a ningún servicio externo y ninguna cifra es inventada: si un personaje no pudo leer un dato, te lo dice.' },
+      { question: '¿Qué considera «urgente» el Hada madrina?', answer: 'Las aprobaciones que te toca decidir, cualquier pendiente atrasado y las tareas de prioridad alta o urgente. El número sobre su cabeza es cuántas tienes.' },
+      { question: '¿La rutina del Capitán Pausa da experiencia?', answer: 'No. Es para tu bienestar: el sistema no puede saber si la hiciste, así que no cuenta para niveles ni rankings.' },
+      { question: '¿Cómo gano las insignias de un lugar?', answer: 'Aprendiendo sus lecciones. Entra al lugar, abre una lección en «Aprende en este lugar», lee la guía y responde la pregunta de Bit. Con la cuarta parte de las lecciones ganas bronce, con el 60 % plata y con todas, oro.' },
+      { question: '¿Qué pasa si fallo el reto de Bit?', answer: 'Nada. Bit te muestra la respuesta y te hace otra pregunta distinta; puedes volver a leer la guía e intentarlo las veces que quieras.' },
+      { question: '¿Cuántas lecciones puedo aprender al día?', answer: 'Las que quieras: todas cuentan para tus insignias. La experiencia por lecciones tiene un tope de 100 XP al día, es decir, diez lecciones.' },
+      { question: '¿Las guías que ya leí en el manual cuentan como lecciones?', answer: 'No. Una lección se completa dentro de Valle Bit, respondiendo el reto. En cambio, lo que aprendes en el valle sí queda marcado como leído en el manual.' },
+      { question: '¿Cómo se gana experiencia?', answer: 'Una tarea de proyecto completada da de 20 a 50 XP según su prioridad, y 50 % más si la terminas en su fecha límite o antes. Una misión da 20, 40 u 80 según su dificultad. Decidir una aprobación da 15 y cerrar un seguimiento de CRM da 10. Cada elemento cuenta una sola vez y hay un tope de 400 XP al día.' },
+      { question: '¿Puedo editar mi experiencia o la de alguien más?', answer: 'No. La registra el sistema cuando ocurre la acción y nadie puede modificarla, ni siquiera el owner.' },
+      { question: '¿Se puede ocultar el ranking?', answer: 'Sí. El owner lo oculta o lo muestra en Configuración, en la tarjeta «Valle Bit: ranking del equipo». Oculto, cada persona ve solo su propia experiencia.' },
+      { question: '¿Por qué perdí un logro?', answer: 'Los logros personales no se pierden. Los de empresa (mes en positivo, almacén en orden, cartera sana, todo al día) reflejan la situación de hoy y se apagan si cambia.' },
+      { question: '¿Mis compañeros ven mi avatar?', answer: 'Sí, quienes comparten equipo contigo en alguna empresa lo ven en el ranking y en el Gremio.' }
+    ],
+    shortcuts: [
+      { keys: 'Flechas / WASD', action: 'Caminar' },
+      { keys: 'E', action: 'Entrar al lugar cercano' },
+      { keys: 'B', action: 'Abrir la ayuda de Bit' },
+      { keys: 'Esc', action: 'Salir de un lugar' }
+    ],
+    relatedModules: [
+      { label: 'Valle Bit', route: '/valle-bit' },
+      { label: 'Dashboard', route: '/admin' },
+      { label: 'Agenda', route: '/admin/agenda' }
+    ],
+    relatedArticles: ['dashboard', 'bit-assistant'],
+    tags: ['valle bit', 'juego', 'mapa', 'avatar', 'gamificación', 'marcadores', 'bit']
+  },
+
   // ─── AYUDA Y ASISTENTE ───────────────────────────────────────────────────────
   {
     id: 'bit-assistant',

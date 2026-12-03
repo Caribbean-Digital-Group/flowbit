@@ -19,9 +19,9 @@ toda su información cuando quiera. La página **Configuración → Exportar dat
 |---|---|
 | `general/` | empresa, contactos (solo contactos de negocio, no miembros del equipo), relaciones contacto–empresa |
 | `crm/` | leads, etapas, actividades, motivos de pérdida |
-| `ventas/` | órdenes, líneas de orden, pagos, devoluciones, métodos de pago, gastos y categorías |
+| `ventas/` | órdenes (incluidas las archivadas, con `active = false`), líneas de orden, pagos, devoluciones, métodos de pago, gastos y categorías, bitácora de cotizaciones en línea |
 | `inventario/` | productos, categorías, unidades, listas de precio, almacenes, pickings, kardex, existencias |
-| `proyectos/` | proyectos, tareas, tipos |
+| `proyectos/` | proyectos, tareas, tipos, misiones de Valle Bit |
 | `pos/` | cajas, sesiones, pagos y movimientos de efectivo |
 | `aprobaciones/` | solicitudes, líneas, niveles, bitácora, categorías, flujos y aprobadores |
 | `web/` | ajustes de tienda, cupones, envíos; páginas, menús, posts, categorías, etiquetas, autores, comentarios, medios (registros), mensajes, redirecciones |

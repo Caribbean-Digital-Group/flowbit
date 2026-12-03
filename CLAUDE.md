@@ -54,7 +54,7 @@ flowbit/
 │   │   ├── marketing.vue              # Landing y /funcionalidades (header + footer con enlaces a módulos)
 │   │   ├── default.vue
 │   │   └── public.vue
-│   ├── middleware/                    # admin-guard.global.ts: exige sesión en /admin (conserva ?redirect=)
+│   ├── middleware/                    # admin-guard.global.ts: exige sesión en /admin y /valle-bit (conserva ?redirect=)
 │   ├── pages/
 │   │   ├── sites/[company_slug]/      # Sitio web público por empresa (CMS + blog)
 │   │   ├── index.vue                  # Landing / login
@@ -83,12 +83,28 @@ flowbit/
 
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
-| Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`) | `/admin` | `useOnboarding` |
+| Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
+| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
 | Perfil | `/admin/profile` | — |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
+
+> Valle Bit es otra vista del mismo ERP, no un módulo con datos propios: reutiliza los composables del panel
+> (mismo RLS) y no calcula cifras por su cuenta. Motor propio en Canvas 2D y pixel art por código en
+> `app/utils/valle/` (puro, probado en `tests/utils/valle.test.ts`); el catálogo de lugares es
+> `app/utils/valle/locations.ts`. `valle_avatar` va por usuario, sin `company_id`. Las misiones (`valle_mission`)
+> solo se leen: alta, edición y estado van por los RPC `valle_*_mission`; aparecen también en la agenda y la campana.
+> Las acciones rápidas llaman a los RPC del panel, sin reglas propias. La experiencia la otorgan triggers en
+> `project_task`, `crm_activity`, `approval_request_approver` y `valle_mission` (`valle_xp_event`, una vez por
+> elemento, tope diario); nunca se escribe desde el cliente y un fallo ahí no debe romper la operación del ERP.
+> Niveles y logros se derivan, no se guardan. El owner oculta el ranking en `/admin/settings`. Las guías del manual son las
+> lecciones del valle: `app/utils/valle/learning.ts` las asigna a un lugar por su módulo (al crear un módulo en el
+> manual, agrega su lugar en `MODULE_LOCATIONS`) y de ahí salen insignias por lugar y el ranking de aprendizaje. Los personajes del mapa
+> (`app/utils/valle/npcs.ts`) hablan con reglas sobre esos mismos datos y listas curadas, sin IA generativa. El sonido es
+> opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Tipos temporales
+> en `types/valle.types.ts`. Reglas y decisiones: `docs/valle-bit.md`.
 
 ### CRM
 
@@ -106,6 +122,7 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Órdenes | `/admin/orders` (`?delivery=pending` = por surtir) | `useOrder`, `useOrderLine`, `useOrderPayment`, `useOrderRefund` |
+| Órdenes archivadas (ocultas de listados y reportes, se restauran) | `/admin/orders/archived` | `useOrder` |
 | Líneas de orden | `/admin/order-lines` | `useOrderLine` |
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
@@ -113,13 +130,16 @@ flowbit/
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
 | Estado de resultados | `/admin/reports/profit-loss` | `useSalesReport`, `useExpense`, `useExpenseCategory` |
-| Cuentas por cobrar / por pagar (antigüedad y estado de cuenta) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables` |
+| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» y aviso de límite de crédito en contacto y venta) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables` |
 
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+>
+> Archivar órdenes: `order.active` solo cambia por los RPC `archive_order` / `unarchive_order` (owner/admin, solo órdenes cerradas).
+> Una archivada es de solo lectura y la excluyen `v_revenue_ledger`, KPIs, tablero y cartera; los listados filtran `active` (`docs/sales-flow-analysis.md` §12).
 >
 > Gastos de operación y estado de resultados (base de caja: cobrado − compras pagadas − gastos
 > en estado `paid`, por mes; armado puro en `buildProfitLoss` de `app/utils/expenses.ts`):
@@ -243,10 +263,11 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Equipo | `/admin/team` | `useMembership` |
-| Empresa | — | `useCompany` |
+| Mis empresas (multiempresa: crear, cambiar, predeterminada) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
 | Proyecto público | `/public/projects/[id]` | `usePublicProject` |
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Exportar datos de la empresa (ZIP de CSV, solo owner/admin) | `/admin/data-export` | `useCompanyDataExport` |
+| Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
 
 > Exportación completa: catálogo de tablas en `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`), ZIP sin dependencias
 > en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo. Ver `docs/data-export.md`.
@@ -256,6 +277,9 @@ flowbit/
 > el proyecto por inactividad. Lo disparan la función programada de Netlify
 > (`netlify/functions/keepalive.mts`) y, como respaldo,
 > `.github/workflows/keepalive.yml`. Documentado en `docs/health.md`.
+>
+> Encabezados de seguridad (nosniff, anti-clickjacking, Permissions-Policy, HSTS) en una sola
+> fuente: `securityHeaders` de `nuxt.config.ts`. No los dupliques en `netlify.toml`. Ver `docs/security-headers.md`.
 
 ### Funcionalidades y SEO (sección pública)
 
@@ -286,6 +310,7 @@ flowbit/
 > Sistema Manual → Documentación → Bit → Compartir documentado en `docs/manual-bit.md`.
 > El contenido vive en `app/utils/manual/` y es la fuente única de las cuatro superficies:
 > al documentar un módulo nuevo, agrega su artículo ahí y no toques las vistas.
+> Cada artículo es además una lección de Valle Bit con su reto: procura que tenga consejos concretos y propios del módulo.
 
 ---
 
@@ -324,6 +349,7 @@ pages/admin/{module}/
 - Emits siempre tipados: `defineEmits<{ 'event-name': [payload: Type] }>()`
 - `const` sobre `let`, nunca `var`
 - Sin `console.log` en código productivo; solo `console.error` en manejo de errores
+- Fechas de calendario («hoy», fecha de una orden o de un cobro): `localDateKey()` de `app/utils/dates.ts`. Nunca `new Date().toISOString().slice(0, 10)`: da la fecha UTC y en México cambia a las 18:00
 
 ### Componentes Vue
 
@@ -482,6 +508,7 @@ export const useEntity = () => {
 - Filtrar siempre por `company_id` (multi-tenant)
 - Para búsqueda de texto usar `.ilike('field', '%term%')` o full-text search con config `spanish`
 - Listados completos (todas las filas de una empresa): envolver la consulta en `fetchAllRows` (`app/utils/pagination.ts`). Supabase corta cada respuesta en 1000 filas sin avisar; el helper lee por bloques con `.range()`. Construir la consulta dentro del callback y terminar el `.order()` en una columna única (`id`)
+- Filtros `.in('id', ids)` con listas que pueden crecer (contactos, productos…): usar `fetchByIdChunks` (`app/utils/pagination.ts`), que pide por lotes de 150 IDs. Un `.in()` con cientos de UUID excede el largo de URL de PostgREST y la consulta falla
 
 ### Helpers de autenticación (`useSupabase.ts`)
 
@@ -554,6 +581,11 @@ npm run db:types   # Regenerar types/database.types.ts (usa la Management API)
 En producción este paso es automático: al llegar migraciones a `main`, `.github/workflows/db-migrations.yml`
 ejecuta `db push` y sube los tipos regenerados a `develop`. Los PR hacia `main` muestran un `--dry-run`.
 
+Antes de eso, el job `migrations` de `ci.yml` aplica toda la cadena en un PostgreSQL 16 limpio en cada PR
+(`npm run db:check` en local, con `DATABASE_URL` de una base vacía). También rechaza los PR que editan
+migraciones pasadas o agregan una con timestamp anterior a la última de la base. Stubs de Supabase en
+`scripts/ci/supabase-stubs.sql`; detalles en `CONTRIBUTING.md`.
+
 ---
 
 ## Autenticación y multi-tenancy
@@ -563,6 +595,8 @@ ejecuta `db push` y sube los tipos regenerados a `develop`. Los PR hacia `main` 
 - `partner` — registro de persona vinculado al `user.id` de Supabase
 - `selectedCompanyId` persiste en `localStorage` con la clave `flowbit:selected-company-id`
 - Empresas accesibles obtenidas via RPC `get_partner_companies`
+- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`
+- Las pantallas operan sobre `selectedCompanyId` (empresa en uso), nunca sobre la predeterminada
 - Todos los datos de negocio están scoped por `company_id`
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
 - Invitaciones: flujo asincrónico via `useMembership`
@@ -584,16 +618,16 @@ El layout incluye:
 
 - **Sidebar colapsable** — 20 rem expandido / 5 rem colapsado en desktop, full-width en mobile
 - **Grupos de navegación colapsables** organizados por dominio:
-  1. General (Dashboard, Agenda, Contactos)
+  1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
   7. Sitio web (Ajustes, Páginas, Menús, Blog, Categorías, Etiquetas, Autores, Comentarios, Medios, Galerías, Mensajes, Redirecciones)
   8. Recursos Humanos (Empleados, Departamentos, Asistencias, Reporte de asistencias, Inasistencias, Vacaciones y permisos, Saldos de vacaciones, Tipos de ausencia, Horarios, Días festivos, Kioscos)
   9. Nómina (Periodos de nómina, Salarios, Mis recibos, Configuración fiscal)
-  10. Sistema (Equipo, Manual, Configuración, Exportar datos)
+  10. Sistema (Equipo, Mis empresas, Manual, Configuración, Exportar datos)
   - Además, entre Ventas/Compras e Inventario: **Tienda en línea** (Ajustes de tienda, Cupones, Métodos de envío, Analítica) y **Punto de Venta** (Terminal POS, Cajas, Sesiones de caja)
 - **Header sticky** con:
   - Botón hamburguesa (mobile)
@@ -601,7 +635,7 @@ El layout incluye:
   - Acceso al Manual de usuario
   - Notificaciones (Tareas + avisos de Aprobaciones + CRM) con badge y dropdown
   - Invitaciones recibidas con badge y dropdown
-  - Selector de empresa multi-empresa
+  - Selector de empresa multi-empresa (con accesos a «Mis empresas» y «Nueva empresa»)
   - Avatar dropdown (perfil, logout)
 - Badges numéricas con límite "99+"
 - Transiciones y animaciones suaves
@@ -626,6 +660,7 @@ npm run db:migration:list      # Listar migraciones
 npm run db:push                # Push de migraciones a Supabase Cloud
 npm run db:pull                # Pull de schema desde Supabase Cloud
 npm run db:diff                # Ver diferencias de schema
+npm run db:check               # Aplicar toda la cadena de migraciones en un PostgreSQL vacío (DATABASE_URL)
 npm run db:types               # Regenerar types/database.types.ts
 ```
 

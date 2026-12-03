@@ -69,6 +69,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'payment_method', file: 'ventas/metodos_pago.csv', label: 'Métodos de pago', group: 'sales' },
   { source: 'expense', file: 'ventas/gastos.csv', label: 'Gastos', group: 'sales' },
   { source: 'expense_category', file: 'ventas/categorias_gasto.csv', label: 'Categorías de gasto', group: 'sales' },
+  { source: 'order_quote_event', file: 'ventas/bitacora_cotizaciones.csv', label: 'Bitácora de cotizaciones en línea', group: 'sales' },
 
   { source: 'product', file: 'inventario/productos.csv', label: 'Productos', group: 'inventory' },
   { source: 'product_category', file: 'inventario/categorias_producto.csv', label: 'Categorías de producto', group: 'inventory' },
@@ -83,6 +84,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'project', file: 'proyectos/proyectos.csv', label: 'Proyectos', group: 'projects' },
   { source: 'project_task', file: 'proyectos/tareas.csv', label: 'Tareas', group: 'projects' },
   { source: 'project_type', file: 'proyectos/tipos_proyecto.csv', label: 'Tipos de proyecto', group: 'projects' },
+  { source: 'valle_mission', file: 'proyectos/misiones_valle_bit.csv', label: 'Misiones de Valle Bit', group: 'projects' },
 
   { source: 'pos_register', file: 'pos/cajas.csv', label: 'Cajas', group: 'pos' },
   { source: 'pos_session', file: 'pos/sesiones.csv', label: 'Sesiones de caja', group: 'pos' },

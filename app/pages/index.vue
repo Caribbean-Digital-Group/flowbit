@@ -13,7 +13,7 @@ const siteUrl = config.public.siteUrl as string
 // compite por «Flowbit ERP» + el posicionamiento (ver docs/seo.md).
 const pageTitle = `${BRAND_NAME}: ${BRAND_POSITIONING}`
 const pageDescription = 'ERP gratis y open source para pymes mexicanas: nómina con ISR e IMSS, CRM, punto de venta, inventario, tienda en línea y RR. HH. en una plataforma.'
-const ogImage = `${siteUrl}/og-image.png`
+const ogImage = config.public.ogImageUrl as string
 
 useSeoMeta({
   title: pageTitle,
@@ -105,6 +105,19 @@ watch(() => route.query.registro, handleRegisterQuery)
 
 const modules = FEATURE_MODULES.map(module => ({ name: module.slug, label: module.name }))
 
+/** Valle Bit tiene su propia sección y tarjeta destacada: no se repite en la grilla de módulos. */
+const gridModules = FEATURE_MODULES.filter(module => module.slug !== 'valle-bit')
+const valleBit = FEATURE_MODULES.find(module => module.slug === 'valle-bit')
+
+const valleHighlights = [
+  { emoji: '🗺️', title: 'Un lugar por módulo', description: 'El Mercado son tus ventas, el Banco tus finanzas y el Almacén tu inventario. Entra a cada uno y ve su resumen.' },
+  { emoji: '📜', title: 'Misiones y pendientes', description: 'Asigna misiones a tu equipo y resuelve tareas, aprobaciones y seguimientos sin salir del valle.' },
+  { emoji: '⭐', title: 'Niveles, logros y ranking', description: 'El trabajo real suma experiencia. El sistema la registra solo y nadie puede editarla.' },
+  { emoji: '📘', title: 'Aprende jugando', description: 'Cada lugar tiene lecciones del manual. Supera el reto de Bit y gana insignias de bronce, plata y oro.' },
+  { emoji: '🧙', title: 'Habitantes que te orientan', description: 'Un hada recuerda lo urgente, un mago sugiere mejoras a tus procesos y un héroe te pone a estirar 5 minutos.' },
+  { emoji: '🌦️', title: 'Un valle que refleja tu empresa', description: 'Los edificios cambian con tus datos y el cielo se nubla si el mes va en pérdida.' }
+]
+
 /**
  * Flujo de punta a punta. Cada paso enlaza la página del módulo que lo resuelve:
  * le explica al visitante cómo se conectan y suma enlazado interno.
@@ -144,13 +157,21 @@ const workflow = [
           <!-- Left - Content -->
           <div class="text-center lg:text-left">
             <!-- Badge -->
-            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 backdrop-blur-sm border border-white/10 mb-8">
+            <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/5 backdrop-blur-sm border border-white/10 mb-3">
               <span class="relative flex h-2 w-2">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-fuchsia-400 opacity-75"></span>
                 <span class="relative inline-flex rounded-full h-2 w-2 bg-fuchsia-500"></span>
               </span>
               <span class="text-sm font-medium text-slate-300">Open source · Licencia MIT · Hecho en México</span>
             </div>
+            <a
+              href="#valle-bit"
+              class="group mb-6 ml-0 inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 py-2 text-sm font-medium text-emerald-200 transition-colors hover:bg-emerald-400/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300 sm:ml-2"
+            >
+              <span class="rounded-full bg-emerald-400 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wide text-emerald-950">Nuevo</span>
+              Valle Bit: tu empresa como videojuego
+              <span class="transition-transform group-hover:translate-x-0.5" aria-hidden="true">→</span>
+            </a>
 
             <!-- Title -->
             <h1 class="text-5xl sm:text-6xl lg:text-7xl font-bold text-white leading-[1.05] mb-6 tracking-tight">
@@ -282,6 +303,84 @@ const workflow = [
             <span class="text-slate-700 mx-4">/</span>
           </div>
         </template>
+      </div>
+    </section>
+
+    <!-- ============================================ -->
+    <!-- VALLE BIT - DEMO INTERACTIVA -->
+    <!-- ============================================ -->
+    <section id="valle-bit" class="relative overflow-hidden bg-slate-950 px-4 py-24 scroll-mt-20 sm:px-6 lg:px-8">
+      <!-- Resplandor esmeralda: el acento propio de Valle Bit -->
+      <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+        <div class="absolute -left-40 top-10 h-[32rem] w-[32rem] rounded-full bg-emerald-500/15 blur-3xl"></div>
+        <div class="absolute -right-32 bottom-0 h-[28rem] w-[28rem] rounded-full bg-teal-400/10 blur-3xl"></div>
+        <div class="absolute inset-0 opacity-[0.07] [background-image:linear-gradient(to_right,#34d399_1px,transparent_1px),linear-gradient(to_bottom,#34d399_1px,transparent_1px)] [background-size:32px_32px]"></div>
+      </div>
+
+      <div class="relative mx-auto max-w-7xl">
+        <div class="grid items-center gap-12 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+          <div>
+            <div class="mb-6 inline-flex items-center gap-2 rounded-full border border-emerald-300/30 bg-emerald-400/10 px-4 py-1.5 text-sm font-semibold text-emerald-200">
+              <span aria-hidden="true">🎮</span> Nuevo · Valle Bit
+            </div>
+            <h2 class="text-4xl font-bold leading-[1.08] tracking-tight text-white sm:text-5xl">
+              Tu empresa, convertida en
+              <span class="bg-gradient-to-r from-emerald-300 via-teal-200 to-sky-300 bg-clip-text text-transparent">un mundo que se recorre.</span>
+            </h2>
+            <p class="mt-6 text-lg leading-relaxed text-slate-300">
+              Valle Bit es otra forma de usar Flowbit: un pueblo en 2D donde cada edificio es un módulo de tu ERP.
+              Caminas con tu avatar, ves tus cifras reales y resuelves pendientes como si fueran misiones.
+            </p>
+            <p class="mt-3 hidden text-base leading-relaxed text-slate-400 sm:block">
+              No es una simulación ni un juego aparte: son los mismos datos y las mismas acciones del panel, con otra cara.
+            </p>
+
+            <div class="mt-8 flex flex-wrap gap-3">
+              <button
+                type="button"
+                class="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3.5 font-semibold text-emerald-950 shadow-lg shadow-emerald-500/25 transition-colors hover:bg-emerald-300 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                @click="openRegisterForm"
+              >
+                Crear cuenta y entrar al valle
+              </button>
+              <NuxtLink
+                to="/funcionalidades/valle-bit"
+                class="inline-flex items-center gap-2 rounded-xl border border-white/15 bg-white/5 px-6 py-3.5 font-semibold text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-300"
+              >
+                Conocer Valle Bit
+                <span aria-hidden="true">→</span>
+              </NuxtLink>
+            </div>
+            <p class="mt-4 text-sm text-slate-500">Incluido gratis, como todo Flowbit. Funciona en computadora y celular.</p>
+          </div>
+
+          <div>
+            <ClientOnly>
+              <LandingValleDemo />
+              <template #fallback>
+                <div class="flex aspect-[4/3.6] w-full items-center justify-center rounded-3xl border border-emerald-300/20 bg-emerald-900/60 text-sm text-emerald-100/70 sm:aspect-[16/11]">
+                  Cargando la demostración de Valle Bit…
+                </div>
+              </template>
+            </ClientOnly>
+          </div>
+        </div>
+
+        <ul class="mt-16 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <li
+            v-for="item in valleHighlights"
+            :key="item.title"
+            class="rounded-2xl border border-white/10 bg-white/[0.04] p-5 transition-colors hover:border-emerald-300/30 hover:bg-white/[0.07]"
+          >
+            <div class="flex items-start gap-3">
+              <span class="flex h-10 w-10 flex-shrink-0 items-center justify-center rounded-xl bg-emerald-400/15 text-xl" aria-hidden="true">{{ item.emoji }}</span>
+              <div>
+                <h3 class="font-bold text-white">{{ item.title }}</h3>
+                <p class="mt-1 text-sm leading-relaxed text-slate-400">{{ item.description }}</p>
+              </div>
+            </div>
+          </li>
+        </ul>
       </div>
     </section>
 
@@ -485,8 +584,8 @@ const workflow = [
       <div class="max-w-7xl mx-auto">
         <div class="flex flex-col lg:flex-row lg:items-end lg:justify-between gap-6 mb-12">
           <div class="max-w-3xl">
-            <h2 class="text-4xl sm:text-5xl font-bold text-white tracking-tight mb-4">
-              {{ FEATURE_MODULES.length }} módulos incluidos, gratis
+            <h2 class="text-4xl sm:text-5xl font-bold text-slate-900 tracking-tight mb-4">
+              {{ FEATURE_MODULES.length }} módulos incluidos, <span class="bg-gradient-to-r from-indigo-600 via-violet-600 to-fuchsia-600 bg-clip-text text-transparent">gratis</span>
             </h2>
             <p class="text-xl text-slate-600 leading-relaxed">
               Del primer contacto con un cliente hasta la nómina de tu equipo. Conoce qué hace cada módulo y cómo te ayuda.
@@ -505,7 +604,7 @@ const workflow = [
 
         <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           <NuxtLink
-            v-for="module in FEATURE_MODULES"
+            v-for="module in gridModules"
             :key="module.slug"
             :to="`/funcionalidades/${module.slug}`"
             class="group flex items-start gap-4 bg-white rounded-2xl p-5 border border-slate-200 shadow-lg shadow-slate-200/50 hover:border-indigo-300 hover:-translate-y-0.5 transition-all"
@@ -518,6 +617,35 @@ const workflow = [
               <p class="text-sm text-slate-500 leading-relaxed mt-0.5">{{ module.tagline }}</p>
             </div>
           </NuxtLink>
+        </div>
+
+        <!-- Valle Bit: tarjeta destacada, enlaza a su página y a la demo de arriba -->
+        <div
+          v-if="valleBit"
+          class="mt-4 flex flex-col gap-5 overflow-hidden rounded-2xl bg-gradient-to-r from-emerald-600 via-teal-600 to-sky-700 p-6 text-white shadow-lg shadow-emerald-900/20 sm:flex-row sm:items-center sm:p-7"
+        >
+          <div class="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <FeatureIcon :icon="valleBit.icon" icon-class="w-6 h-6" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-xs font-bold uppercase tracking-wide text-emerald-100">Nuevo</p>
+            <h3 class="text-xl font-bold">{{ valleBit.name }}</h3>
+            <p class="mt-0.5 text-sm text-emerald-50/90">{{ valleBit.tagline }}</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a
+              href="#valle-bit"
+              class="inline-flex items-center rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-800 transition-colors hover:bg-emerald-50 focus:outline-none focus-visible:ring-2 focus-visible:ring-white focus-visible:ring-offset-2 focus-visible:ring-offset-teal-600"
+            >
+              Probar la demo
+            </a>
+            <NuxtLink
+              :to="`/funcionalidades/${valleBit.slug}`"
+              class="inline-flex items-center rounded-xl border border-white/30 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+            >
+              Saber más
+            </NuxtLink>
+          </div>
         </div>
       </div>
     </section>
