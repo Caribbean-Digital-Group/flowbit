@@ -1,14 +1,11 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  CrmDatabase,
   CrmLeadStageRow as CrmLeadStage,
   CrmLeadStageInsert,
   CrmLeadStageUpdate
 } from '~/types/crm.types'
 
 export const useCrmStage = () => {
-  // Cast temporal hasta regenerar database.types.ts (ver types/crm.types.ts)
-  const supabase = useSupabase() as unknown as SupabaseClient<CrmDatabase>
+  const supabase = useSupabase()
 
   const getStagesByCompany = async (companyId: string): Promise<CrmLeadStage[]> => {
     if (!companyId) return []
