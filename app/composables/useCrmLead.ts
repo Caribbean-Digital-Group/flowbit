@@ -1,7 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Tables } from '~/types/database.types'
 import type {
-  CrmDatabase,
   CrmLeadInsert,
   CrmLeadRow as CrmLead,
   CrmLeadUpdate,
@@ -27,8 +25,7 @@ export interface CrmLeadMetrics {
 }
 
 export const useCrmLead = () => {
-  // Cast temporal hasta regenerar database.types.ts (ver types/crm.types.ts)
-  const supabase = useSupabase() as unknown as SupabaseClient<CrmDatabase>
+  const supabase = useSupabase()
 
   const getLeadsByCompany = async (
     companyId: string,
@@ -291,17 +288,14 @@ export const useCrmLead = () => {
   const createQuotationFromLead = async (
     leadId: string
   ): Promise<{ orderId: string | null; errorMessage: string | null }> => {
-    const { data, error } = await supabase.rpc(
-      'create_quotation_from_lead' as never,
-      { p_lead_id: leadId } as never
-    )
+    const { data, error } = await supabase.rpc('create_quotation_from_lead', { p_lead_id: leadId })
 
     if (error) {
       console.error('Error creating quotation from lead:', error)
       return { orderId: null, errorMessage: error.message?.trim() || 'No se pudo crear la cotización.' }
     }
 
-    const result = data as unknown as { order_id?: string } | null
+    const result = data as { order_id?: string } | null
     return { orderId: result?.order_id ?? null, errorMessage: null }
   }
 
