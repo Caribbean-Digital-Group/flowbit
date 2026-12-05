@@ -1,17 +1,16 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  StorefrontDatabase,
   StorefrontCouponRow,
   StorefrontCouponInsert,
   StorefrontCouponUpdate
 } from '~/types/storefront.types'
+import { toStorefrontCouponRow } from '~/utils/storefront'
 
 /**
  * CRUD de cupones del storefront (storefront_coupon).
- * El cast del cliente es temporal hasta regenerar database.types.ts.
+ * El tipo de descuento (`text`) se normaliza al leerlo con `toStorefrontCouponRow`.
  */
 export const useStorefrontCoupon = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<StorefrontDatabase>
+  const supabase = useSupabase()
 
   const getAllByCompany = async (companyId: string): Promise<StorefrontCouponRow[]> => {
     if (!companyId) return []
@@ -28,7 +27,7 @@ export const useStorefrontCoupon = () => {
       return []
     }
 
-    return data ?? []
+    return (data ?? []).map(toStorefrontCouponRow)
   }
 
   const getById = async (id: string, companyId: string): Promise<StorefrontCouponRow | null> => {
@@ -46,7 +45,7 @@ export const useStorefrontCoupon = () => {
       return null
     }
 
-    return data
+    return data ? toStorefrontCouponRow(data) : null
   }
 
   const create = async (coupon: StorefrontCouponInsert): Promise<StorefrontCouponRow | null> => {
@@ -63,7 +62,7 @@ export const useStorefrontCoupon = () => {
       return null
     }
 
-    return data
+    return data ? toStorefrontCouponRow(data) : null
   }
 
   const update = async (
@@ -87,7 +86,7 @@ export const useStorefrontCoupon = () => {
       return null
     }
 
-    return data
+    return data ? toStorefrontCouponRow(data) : null
   }
 
   const archive = async (id: string, companyId: string): Promise<boolean> => {
