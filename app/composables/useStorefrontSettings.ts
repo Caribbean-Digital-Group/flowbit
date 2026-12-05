@@ -1,17 +1,16 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  StorefrontDatabase,
   StorefrontSettingsRow,
   StorefrontSettingsUpdate
 } from '~/types/storefront.types'
+import { toStorefrontSettingsRow } from '~/utils/storefront'
 
 /**
  * CRUD de la configuración de la tienda en línea (storefront_settings).
  * Una fila por empresa; se crea bajo demanda con upsert.
- * El cast del cliente es temporal hasta regenerar database.types.ts.
+ * Los beneficios (`jsonb`) se normalizan al leerlos con `toStorefrontSettingsRow`.
  */
 export const useStorefrontSettings = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<StorefrontDatabase>
+  const supabase = useSupabase()
 
   /** Último error de escritura, para poder explicarlo en la interfaz. */
   const lastError = ref<string | null>(null)
@@ -30,7 +29,7 @@ export const useStorefrontSettings = () => {
       return null
     }
 
-    return data
+    return data ? toStorefrontSettingsRow(data) : null
   }
 
   const upsertForCompany = async (
@@ -59,7 +58,7 @@ export const useStorefrontSettings = () => {
     }
 
     lastError.value = null
-    return data
+    return data ? toStorefrontSettingsRow(data) : null
   }
 
   return { getByCompany, upsertForCompany, lastError }
