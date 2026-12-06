@@ -274,6 +274,7 @@ entera para que el pixel art se vea nítido.
 | `app/utils/valle/learning.ts` | Lecciones por lugar, insignias, reto de Bit y ranking de aprendizaje |
 | `app/utils/valle/npcs.ts`, `npcSprites.ts` | Personajes del mapa: catálogo, lo que dicen y su pixel art |
 | `app/utils/valle/render.ts` | Dibujo en canvas (solo navegador) |
+| `types/valle.types.ts` | Alias sobre los tipos generados: solo estrecha dificultad y estado de misión |
 | `app/composables/useValleWorld.ts` | Carga de datos con los composables del panel |
 | `app/composables/useValleAvatar.ts` | Lectura y guardado del avatar |
 | `app/composables/useValleMission.ts` | Lectura de misiones y llamadas a sus RPC |
@@ -284,6 +285,20 @@ entera para que el pixel art se vea nítido.
 | `app/components/Valle/` | Canvas, marcadores, panel, editor, Bit, joystick, modo lista, formularios de misión y tarea, diálogo, tarjeta de progreso, ranking, equipo y ajuste del ranking |
 | `app/layouts/valle.vue`, `app/pages/valle-bit/index.vue` | Layout a pantalla completa y página |
 | `tests/utils/valle.test.ts`, `valleMissions.test.ts`, `valleProgress.test.ts`, `valleSound.test.ts`, `valleLearning.test.ts`, `valleNpcs.test.ts` | Pruebas del motor, el avatar, los marcadores, las misiones y la progresión |
+
+### Tipos
+
+Los composables usan el cliente tipado de `useSupabase()` sin casts: tablas y RPC `valle_*` salen de
+`types/database.types.ts`. Si una migración cambia un RPC o una columna, corre `npm run db:types` y
+TypeScript marca lo que hay que ajustar.
+
+- `valle_mission.difficulty` y `status` son `text` con CHECK en la base. Cada fila (de la tabla o de un RPC)
+  pasa por `toValleMission()` (`app/utils/valle/missions.ts`), que estrecha los valores y usa el default de la
+  columna ante uno desconocido.
+- Las respuestas `jsonb` se normalizan con funciones puras y probadas, nunca con `as`:
+  `normalizeProgress()` para `valle_get_progress` y `normalizeGuideCompletion()` para `valle_complete_guide`.
+- Los argumentos opcionales de un RPC se omiten (`undefined`) en lugar de mandar `null`: su DEFAULT en la base
+  es NULL, así que el resultado es el mismo.
 
 ## Aprendizaje: lecciones e insignias por lugar (TRY-84)
 

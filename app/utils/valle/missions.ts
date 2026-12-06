@@ -2,7 +2,8 @@
 // Las reglas de permiso reales viven en la base (RPC `valle_*_mission`); aquí
 // solo se decide qué botones mostrar. Funciones puras, probadas en
 // `tests/utils/valleMissions.test.ts`.
-import type { ValleMissionDifficulty, ValleMissionRow } from '~/types/valle.types'
+import type { Tables } from '~/types/database.types'
+import type { ValleMissionDifficulty, ValleMissionRow, ValleMissionStatus } from '~/types/valle.types'
 import type { ItemAction } from './summary'
 
 export interface MissionDifficultyOption {
@@ -19,6 +20,24 @@ export const MISSION_DIFFICULTIES: MissionDifficultyOption[] = [
 
 export const missionDifficultyLabel = (difficulty: ValleMissionDifficulty): string =>
   MISSION_DIFFICULTIES.find(option => option.value === difficulty)?.label ?? 'Normal'
+
+const DIFFICULTIES: readonly ValleMissionDifficulty[] = ['easy', 'normal', 'hard']
+const STATUSES: readonly ValleMissionStatus[] = ['open', 'done', 'cancelled']
+
+/** Dificultad leída de la base (`text`). Un valor desconocido cuenta como `normal`, el default de la columna. */
+export const toMissionDifficulty = (value: string | null | undefined): ValleMissionDifficulty =>
+  DIFFICULTIES.find(option => option === value) ?? 'normal'
+
+/** Estado leído de la base (`text`). Un valor desconocido cuenta como `open`, el default de la columna. */
+export const toMissionStatus = (value: string | null | undefined): ValleMissionStatus =>
+  STATUSES.find(option => option === value) ?? 'open'
+
+/** Fila de `valle_mission` (tabla o RPC) con dificultad y estado estrechados. */
+export const toValleMission = (row: Tables<'valle_mission'>): ValleMissionRow => ({
+  ...row,
+  difficulty: toMissionDifficulty(row.difficulty),
+  status: toMissionStatus(row.status)
+})
 
 export const MISSION_TITLE_MAX = 120
 export const MISSION_DESCRIPTION_MAX = 1000
