@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest'
+import type { Tables } from '../../types/database.types'
 import {
   employeeErrorMessage,
+  toEmployeePrivate,
+  toEmployeeRow,
+  toEmployeeStatus,
+  toEmployeeView,
+  toEmployeeViews,
+  toInfonavitDiscountType,
   toNumberOrNull,
   validateEmployeePrivate,
   validateEmployeeWork
@@ -63,5 +70,96 @@ describe('employeeErrorMessage', () => {
 
   it('no expone el mensaje técnico de un error desconocido', () => {
     expect(employeeErrorMessage({ message: 'relation does not exist' })).not.toContain('relation')
+  })
+})
+
+const viewRow = (overrides: Partial<Tables<'v_employees'>> = {}): Tables<'v_employees'> => ({
+  id: 'emp-1',
+  company_id: 'co-1',
+  partner_id: 'pa-1',
+  employee_number: 'E-001',
+  job_title: 'Cajera',
+  department_id: 'dep-1',
+  manager_id: null,
+  work_email: 'ana@empresa.mx',
+  work_phone: null,
+  work_location: null,
+  work_schedule_id: 'ws-1',
+  hire_date: '2026-01-15',
+  termination_date: null,
+  status: 'active',
+  active: true,
+  created_at: '2026-01-15T10:00:00Z',
+  updated_at: '2026-01-15T10:00:00Z',
+  created_by: null,
+  updated_by: null,
+  partner_name: 'Ana Gómez',
+  partner_email: 'ana@correo.mx',
+  partner_phone: null,
+  partner_mobile: '5512345678',
+  partner_avatar_url: null,
+  department_name: 'Ventas',
+  manager_name: null,
+  work_schedule_name: 'Matutino',
+  ...overrides
+})
+
+describe('toEmployeeStatus', () => {
+  it('reconoce la baja y trata cualquier otro valor como activo', () => {
+    expect(toEmployeeStatus('terminated')).toBe('terminated')
+    expect(toEmployeeStatus('active')).toBe('active')
+    expect(toEmployeeStatus('desconocido')).toBe('active')
+    expect(toEmployeeStatus(null)).toBe('active')
+  })
+})
+
+describe('toInfonavitDiscountType', () => {
+  it('acepta los tipos válidos y usa «none» para el resto', () => {
+    for (const type of ['none', 'percentage', 'fixed', 'factor'] as const) {
+      expect(toInfonavitDiscountType(type)).toBe(type)
+    }
+    expect(toInfonavitDiscountType('vsm')).toBe('none')
+    expect(toInfonavitDiscountType(undefined)).toBe('none')
+  })
+})
+
+describe('toEmployeeView', () => {
+  it('conserva las columnas de la vista y estrecha el estado', () => {
+    const employee = toEmployeeView(viewRow({ status: 'terminated', termination_date: '2026-06-30' }))
+    expect(employee).not.toBeNull()
+    expect(employee?.id).toBe('emp-1')
+    expect(employee?.status).toBe('terminated')
+    expect(employee?.partner_name).toBe('Ana Gómez')
+    expect(employee?.work_schedule_name).toBe('Matutino')
+    expect(employee?.termination_date).toBe('2026-06-30')
+  })
+
+  it('devuelve null si faltan las llaves de la tabla base', () => {
+    expect(toEmployeeView(viewRow({ id: null }))).toBeNull()
+    expect(toEmployeeView(viewRow({ company_id: null }))).toBeNull()
+    expect(toEmployeeView(viewRow({ partner_id: null }))).toBeNull()
+  })
+
+  it('el listado descarta las filas incompletas sin perder el orden', () => {
+    const rows = [viewRow({ id: 'a' }), viewRow({ id: null }), viewRow({ id: 'b' })]
+    expect(toEmployeeViews(rows).map(e => e.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('toEmployeeRow', () => {
+  it('estrecha el estado de la fila de employee', () => {
+    const { partner_name: _n, partner_email: _e, partner_phone: _p, partner_mobile: _m, partner_avatar_url: _a,
+      department_name: _d, manager_name: _mn, work_schedule_name: _w, ...base } = viewRow({ status: 'raro' })
+    const row: Tables<'employee'> = { ...base, id: 'emp-1', company_id: 'co-1', partner_id: 'pa-1', status: 'raro' }
+    expect(toEmployeeRow(row).status).toBe('active')
+  })
+})
+
+describe('toEmployeePrivate', () => {
+  it('estrecha el tipo de descuento INFONAVIT', () => {
+    const row = { infonavit_discount_type: 'factor', curp: null } as unknown as Tables<'employee_private'>
+    expect(toEmployeePrivate(row).infonavit_discount_type).toBe('factor')
+    const unknownType = { infonavit_discount_type: 'otro' } as unknown as Tables<'employee_private'>
+    expect(toEmployeePrivate(unknownType).infonavit_discount_type).toBe('none')
   })
 })

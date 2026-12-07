@@ -6,6 +6,15 @@
  * validarlas contra el catálogo vigente.
  */
 
+import type { Tables } from '~/types/database.types'
+import type {
+  EmployeePrivateRow,
+  EmployeeRow,
+  EmployeeStatus,
+  EmployeeViewRow,
+  InfonavitDiscountType
+} from '~/types/employee.types'
+
 export type EmployeeOption = {
   value: string
   label: string
@@ -210,3 +219,74 @@ export const employeeErrorMessage = (error: { message: string; code?: string }):
   if (error.message.includes('Only people')) return 'Solo una persona puede ser empleado; este contacto es una empresa.'
   return 'No se pudo completar la operación. Revisa los datos e inténtalo de nuevo.'
 }
+
+// ─── Normalización de filas ─────────────────────────────────────────────────
+// La base guarda estado y tipo de descuento como `text` con un CHECK, y las
+// columnas de una vista llegan siempre anulables en los tipos generados. Estas
+// funciones convierten las filas al tipo de dominio sin afirmarlas con `as`.
+
+const INFONAVIT_DISCOUNT_TYPES: readonly InfonavitDiscountType[] = ['none', 'percentage', 'fixed', 'factor']
+
+/** Estado laboral; cualquier valor distinto de `terminated` se trata como activo. */
+export const toEmployeeStatus = (value: string | null | undefined): EmployeeStatus =>
+  value === 'terminated' ? 'terminated' : 'active'
+
+/** Tipo de descuento INFONAVIT; un valor desconocido equivale a «sin crédito». */
+export const toInfonavitDiscountType = (value: string | null | undefined): InfonavitDiscountType =>
+  INFONAVIT_DISCOUNT_TYPES.find(type => type === value) ?? 'none'
+
+export const toEmployeeRow = (row: Tables<'employee'>): EmployeeRow => ({
+  ...row,
+  status: toEmployeeStatus(row.status)
+})
+
+export const toEmployeePrivate = (row: Tables<'employee_private'>): EmployeePrivateRow => ({
+  ...row,
+  infonavit_discount_type: toInfonavitDiscountType(row.infonavit_discount_type)
+})
+
+/**
+ * Fila de `v_employees` al tipo de dominio. Devuelve `null` si faltan las
+ * llaves de la tabla base (no ocurre con datos reales: la vista sale de
+ * `employee`, donde son NOT NULL).
+ */
+export const toEmployeeView = (row: Tables<'v_employees'>): EmployeeViewRow | null => {
+  const { id, company_id: companyId, partner_id: partnerId } = row
+  if (!id || !companyId || !partnerId) return null
+  return {
+    id,
+    company_id: companyId,
+    partner_id: partnerId,
+    employee_number: row.employee_number,
+    job_title: row.job_title,
+    department_id: row.department_id,
+    manager_id: row.manager_id,
+    work_email: row.work_email,
+    work_phone: row.work_phone,
+    work_location: row.work_location,
+    work_schedule_id: row.work_schedule_id,
+    hire_date: row.hire_date,
+    termination_date: row.termination_date,
+    status: toEmployeeStatus(row.status),
+    active: row.active,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    created_by: row.created_by,
+    updated_by: row.updated_by,
+    partner_name: row.partner_name,
+    partner_email: row.partner_email,
+    partner_phone: row.partner_phone,
+    partner_mobile: row.partner_mobile,
+    partner_avatar_url: row.partner_avatar_url,
+    department_name: row.department_name,
+    manager_name: row.manager_name,
+    work_schedule_name: row.work_schedule_name
+  }
+}
+
+/** Normaliza un listado de `v_employees` y descarta las filas incompletas. */
+export const toEmployeeViews = (rows: Tables<'v_employees'>[]): EmployeeViewRow[] =>
+  rows.flatMap(row => {
+    const employee = toEmployeeView(row)
+    return employee ? [employee] : []
+  })
