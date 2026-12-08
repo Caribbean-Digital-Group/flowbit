@@ -143,7 +143,7 @@ flowbit/
 >
 > Gastos de operación y estado de resultados (base de caja: cobrado − compras pagadas − gastos
 > en estado `paid`, por mes; armado puro en `buildProfitLoss` de `app/utils/expenses.ts`):
-> `docs/expenses.md`. Tipos temporales en `types/expense.types.ts` hasta correr `db:types`.
+> `docs/expenses.md`. Tipos: alias sobre los generados en `types/expense.types.ts` (`status` se valida con `toExpenseRow`).
 
 ### Tienda en línea (Storefront)
 
