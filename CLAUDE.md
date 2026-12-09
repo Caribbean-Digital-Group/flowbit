@@ -206,7 +206,7 @@ flowbit/
 
 > Conteo físico: la existencia esperada se congela al iniciar y el ajuste es `contado − esperado` sobre la existencia de hoy
 > (RPC `start_stock_count` / `set_stock_count_line` / `apply_stock_count`; cálculo puro en `app/utils/stockCount.ts`).
-> Tipos temporales en `types/stockCount.types.ts` hasta correr `db:types`. Documentación en `docs/inventory.md` («Conteo físico»).
+> Usa los tipos generados; `types/stockCount.types.ts` solo estrecha el estado (las filas se normalizan con `toStockCountRow`, `app/utils/stockCountRows.ts`). Documentación en `docs/inventory.md` («Conteo físico»).
 
 ### Proyectos
 

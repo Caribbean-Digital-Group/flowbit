@@ -3,13 +3,13 @@ import type { Database, Json } from './database.types'
 /**
  * Tipos temporales del módulo Website.
  *
- * `types/database.types.ts` aún no incluye las tablas creadas en la migración
- * `20260916180000_create_website_module` (el CLI no regenera tipos desde la
- * sesión de desarrollo asistido). Este shim replica el shape que generará
- * Supabase para mantener TypeScript estricto sin `any`.
+ * `types/database.types.ts` ya incluye las tablas del sitio web, pero este shim
+ * sigue en uso en unos 30 archivos. Retirarlo (cambiar a `Tables<'website_…'>`
+ * y quitar los casts del cliente) está pendiente en TRY-96.
  *
- * Cuando se regenere `npm run db:types`, estos alias pueden sustituirse por
- * `Tables<'website_settings'>`, etc., y este archivo puede eliminarse.
+ * Mientras tanto, cada columna debe coincidir con los tipos generados: el
+ * cliente intersecta ambas definiciones y cualquier diferencia rompe el
+ * typecheck (TRY-105 alineó `content` y `body`, que en la base son NOT NULL).
  */
 
 type Audit = {
@@ -87,7 +87,7 @@ export type WebsitePageRow = Audit & {
   is_home: boolean
   layout: WebsitePageLayout
   show_title: boolean
-  content: Json
+  content: NonNullable<Json>
   content_version: number
   excerpt: string | null
   seo_title: string | null
@@ -108,7 +108,7 @@ export type WebsitePageRevisionRow = {
   page_id: string
   revision_no: number
   title: string
-  content: Json
+  content: NonNullable<Json>
   created_at: string | null
   created_by: string | null
 }
@@ -245,7 +245,7 @@ export type WebsitePostRow = Audit & {
   cover_url: string | null
   cover_alt: string | null
   excerpt: string | null
-  body: Json
+  body: NonNullable<Json>
   body_html: string
   body_text: string
   reading_minutes: number
@@ -279,7 +279,7 @@ export type WebsitePostRevisionRow = {
   post_id: string
   revision_no: number
   title: string
-  body: Json
+  body: NonNullable<Json>
   created_at: string | null
   created_by: string | null
 }
