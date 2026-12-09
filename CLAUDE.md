@@ -191,6 +191,8 @@ flowbit/
 > Documentación completa en `docs/website.md`. El catálogo de secciones vive en
 > `app/utils/website/sections.ts`; el HTML de posts y secciones se sanea siempre en
 > servidor (`/api/website/render`). Primer módulo que usa Supabase Storage (bucket `website-media`).
+> Usa los tipos generados sin casts; `types/website.types.ts` solo estrecha estados, layouts y `social_links`
+> (las filas se normalizan con los `to…Row` de `app/utils/websiteRows.ts`).
 
 ### Inventario
 

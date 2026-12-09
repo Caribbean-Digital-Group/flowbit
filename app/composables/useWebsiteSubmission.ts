@@ -1,9 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteContactSubmissionRow, WebsiteSubmissionStatus } from '~/types/website.types'
+import type { WebsiteContactSubmissionRow, WebsiteSubmissionStatus } from '~/types/website.types'
 
 /** Mensajes del formulario de contacto (website_contact_submission). */
 export const useWebsiteSubmission = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string, status?: WebsiteSubmissionStatus | 'all'): Promise<WebsiteContactSubmissionRow[]> => {
@@ -21,7 +20,7 @@ export const useWebsiteSubmission = () => {
       console.error('Error fetching submissions:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsiteContactSubmissionRow)
   }
 
   const setStatus = async (id: string, companyId: string, status: WebsiteSubmissionStatus): Promise<boolean> => {
@@ -41,7 +40,7 @@ export const useWebsiteSubmission = () => {
 
   const convertToLead = async (id: string): Promise<{ status: string; lead_id?: string; code?: string } | null> => {
     if (!id) return null
-    const { data, error } = await supabase.rpc('convert_website_submission_to_lead' as never, { p_submission_id: id } as never)
+    const { data, error } = await supabase.rpc('convert_website_submission_to_lead', { p_submission_id: id })
     if (error) {
       console.error('Error converting submission to lead:', error)
       lastError.value = websiteErrorMessage(error, 'No se pudo crear el lead.')
