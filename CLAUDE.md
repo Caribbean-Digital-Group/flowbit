@@ -233,7 +233,7 @@ flowbit/
 > Aprueban los aprobadores registrados y los owners; si un nivel no resuelve a nadie, pasa a los owners.
 > Los avisos son `approval_activity` (campana y agenda); además, la empresa puede activar avisos por correo (`docs/notifications.md`). Bitácora inmutable con hash encadenado.
 > Los permisos de RR. HH. se aprueban con el motor (categoría `source_kind = 'hr_leave'`).
-> Tipos temporales en `types/approval.types.ts` hasta correr `db:types`. Documentación en `docs/approvals.md`.
+> Usa los tipos generados sin casts; `types/approval.types.ts` solo estrecha estados y JSON (las filas se normalizan con `app/utils/approvalRows.ts`). Documentación en `docs/approvals.md`.
 
 ### Recursos Humanos
 

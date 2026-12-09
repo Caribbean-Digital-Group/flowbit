@@ -124,9 +124,11 @@ Los plazos cuentan días hábiles con `approval_add_business_days`: sin sábados
 - `tests/utils/approvals.test.ts`: etiquetas, formulario dinámico, condiciones, validación de flujos y CSV.
 - El motor se probó contra PostgreSQL real con PGlite: 39 escenarios de modo simple, seguridad, multinivel, reglas, delegación, plazos y RR. HH. La batería vive fuera del repo, en el scratchpad de la sesión, igual que en TRY-15.
 
-## Después de migrar
+## Tipos en el cliente
 
-```bash
-npm run db:push
-npm run db:types   # luego puede eliminarse types/approval.types.ts y usar Tables<'approval_flow'>, etc.
-```
+El panel usa los tipos generados (`types/database.types.ts`), sin casts en el cliente (TRY-96).
+
+- `types/approval.types.ts` solo define alias sobre `Tables<'approval_…'>`. Estrecha las columnas de texto con CHECK (modos, estados, tipos de aprobador, escalación) y los JSON con forma conocida: esquema de campos, condiciones, valores capturados y plantillas. También tipa las respuestas JSON de los RPC (tablero, simulador, insights).
+- Las filas se normalizan al leerlas con los `to…Row` de `app/utils/approvalRows.ts`. Ante un valor desconocido usan el más conservador: un nivel exige a todos sus aprobadores, una aprobación desconocida queda cancelada y la escalación solo recuerda. Si una migración agrega un valor, agrégalo también a su catálogo en `app/utils/approvals.ts`.
+- `useApprovalClient().rpc` acepta solo RPC `approval_*` y valida sus argumentos contra los tipos generados.
+- `approval_request.request_number` es NOT NULL sin default. Al insertar se manda `0`, y el trigger `assign_approval_request_number` lo reemplaza siempre por el consecutivo.

@@ -1,3 +1,4 @@
+import type { Json } from '~/types/database.types'
 import type {
   ApprovalDashboard,
   ApprovalDelegationRow,
@@ -40,7 +41,7 @@ export const useApprovalSettings = () => {
       .eq('company_id', companyId)
       .maybeSingle()
     if (error) fail('fetching approval settings', error)
-    return data ?? defaultApprovalSettings(companyId)
+    return data ? toApprovalSettingsRow(data) : defaultApprovalSettings(companyId)
   }
 
   const saveSettings = async (companyId: string, updates: Partial<ApprovalSettingsRow>): Promise<ApprovalSettingsRow | null> => {
@@ -52,7 +53,7 @@ export const useApprovalSettings = () => {
       .select()
       .maybeSingle()
     if (error) return fail('saving approval settings', error)
-    return data
+    return data ? toApprovalSettingsRow(data) : null
   }
 
   // ─── Motivos de rechazo ───────────────────────────────────────────────────
@@ -136,19 +137,19 @@ export const useApprovalSettings = () => {
   // ─── Tablero y administración ─────────────────────────────────────────────
 
   const getDashboard = async (companyId: string, from: string, to: string): Promise<ApprovalDashboard | null> =>
-    rpc<ApprovalDashboard>('approval_dashboard', { p_company_id: companyId, p_from: from, p_to: to }, 'fetching approval dashboard')
+    await rpc('approval_dashboard', { p_company_id: companyId, p_from: from, p_to: to }, 'fetching approval dashboard') as ApprovalDashboard | null
 
   const exportConfig = async (companyId: string): Promise<Record<string, unknown> | null> =>
-    rpc<Record<string, unknown>>('approval_export_config', { p_company_id: companyId }, 'exporting approval config')
+    await rpc('approval_export_config', { p_company_id: companyId }, 'exporting approval config') as Record<string, unknown> | null
 
-  const importConfig = async (companyId: string, config: unknown): Promise<ApprovalImportReport | null> =>
-    rpc<ApprovalImportReport>('approval_import_config', { p_company_id: companyId, p_config: config }, 'importing approval config')
+  const importConfig = async (companyId: string, config: Json): Promise<ApprovalImportReport | null> =>
+    await rpc('approval_import_config', { p_company_id: companyId, p_config: config }, 'importing approval config') as ApprovalImportReport | null
 
   const loadDemo = async (companyId: string): Promise<ApprovalImportReport | null> =>
-    rpc<ApprovalImportReport>('approval_load_demo', { p_company_id: companyId }, 'loading approval demo')
+    await rpc('approval_load_demo', { p_company_id: companyId }, 'loading approval demo') as ApprovalImportReport | null
 
   const runSlaNow = async (companyId: string): Promise<Record<string, number> | null> =>
-    rpc<Record<string, number>>('approval_run_sla_now', { p_company_id: companyId }, 'running approval SLA')
+    await rpc('approval_run_sla_now', { p_company_id: companyId }, 'running approval SLA') as Record<string, number> | null
 
   return {
     lastError,
