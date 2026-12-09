@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
+import { escapeHtml } from '../../app/utils/html'
 import {
+  BIT_EMAIL_INTROS,
   buildNotificationEmail,
   buildRecordUrl,
   createEmptyNotificationSettingsForm,
@@ -123,8 +125,14 @@ describe('parseNotificationPayload', () => {
       amount: 200.5,
       currency: 'MXN',
       details: [{ label: 'Orden', value: 'SO-1' }],
-      path: '/admin/orders/1'
+      path: '/admin/orders/1',
+      resent: false
     })
+  })
+
+  it('lee la marca de reenvío solo si es true', () => {
+    expect(parseNotificationPayload({ resent: true }).resent).toBe(true)
+    expect(parseNotificationPayload({ resent: 'true' }).resent).toBe(false)
   })
 
   it('descarta rutas externas y valores raros', () => {
@@ -186,6 +194,38 @@ describe('buildNotificationEmail', () => {
     const email = buildNotificationEmail({ ...input, primaryColor: 'red;background:url(x)' })
     expect(email.html).not.toContain('url(x)')
     expect(email.html).toContain('#6366f1')
+  })
+
+  it('Bit firma el aviso: avatar, saludo por evento y firma', () => {
+    const email = buildNotificationEmail(input)
+    expect(email.html).toContain('src="https://app.flowbit.mx/email/bit.png"')
+    expect(email.html).toContain('alt="Bit"')
+    expect(email.html).toContain(escapeHtml(BIT_EMAIL_INTROS.payment_received('Acme & Co')))
+    expect(email.html).toContain('— Bit')
+    expect(email.text).toContain(BIT_EMAIL_INTROS.payment_received('Acme & Co'))
+    expect(email.text).toContain('— Bit, tu asistente en Flowbit')
+  })
+
+  it('tiene un saludo distinto para cada evento y para la prueba', () => {
+    const intros = Object.values(BIT_EMAIL_INTROS).map(intro => intro('Acme'))
+    expect(new Set(intros).size).toBe(intros.length)
+    for (const key of [...NOTIFICATION_EVENT_KEYS, 'test' as const]) {
+      expect(BIT_EMAIL_INTROS[key]('Acme')).toContain('Acme')
+    }
+  })
+
+  it('sin URL pública usa la inicial de Bit en lugar de la imagen', () => {
+    const email = buildNotificationEmail({ ...input, baseUrl: '' })
+    expect(email.html).not.toContain('<img')
+    expect(email.html).not.toContain('Ver en Flowbit</a>')
+  })
+
+  it('marca los reenvíos en el asunto, el cuerpo y el texto', () => {
+    const email = buildNotificationEmail({ ...input, payload: { ...input.payload, resent: true } })
+    expect(email.subject.startsWith('[Reenvío] [Acme & Co]')).toBe(true)
+    expect(email.html).toContain('Reenvío</span>')
+    expect(email.text).toContain('(reenvío)')
+    expect(buildNotificationEmail(input).html).not.toContain('Reenvío</span>')
   })
 
   it('sin monto ni ruta no muestra monto ni botón', () => {

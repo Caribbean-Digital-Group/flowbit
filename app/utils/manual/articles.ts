@@ -2358,7 +2358,9 @@ export const ARTICLES: DocArticle[] = [
       'Usa «Enviar correo de prueba» después de configurar: si algo falla, el mensaje dice qué revisar (usuario, contraseña, puerto o cifrado).',
       'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
       'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
-      'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».'
+      'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».',
+      'Los avisos los firma Bit, el mismo asistente del manual: cada correo trae un saludo según lo que pasó, el resumen del registro y el botón para abrirlo.',
+      '¿Alguien no recibió un aviso o lo borró? Abre la orden, la solicitud o el gasto y elige «Reenviar notificación» en el menú de opciones. Sale al momento a los destinatarios actuales.'
     ],
     process: [
       { step: 1, title: 'Abre Notificaciones', description: 'Ve a Sistema → Notificaciones, o búscalo con Ctrl+K. Solo el propietario o un administrador lo ven.' },
@@ -2371,14 +2373,16 @@ export const ARTICLES: DocArticle[] = [
       { question: '¿Cuánto tarda en llegar un aviso?', answer: 'Los avisos se envían en tandas cada pocos minutos. El correo de prueba sale al momento.' },
       { question: '¿Dónde queda mi contraseña SMTP?', answer: 'Se guarda cifrada en el servidor y nunca vuelve a mostrarse, ni a ti ni a tu equipo. Para cambiarla, escribe una nueva.' },
       { question: '¿Por qué el aviso dice «Omitido»?', answer: 'No había destinatarios (la empresa no tiene correo y la lista está vacía) o se alcanzó el tope diario del servidor de Flowbit. Corrige el motivo y presiona «Reintentar».' },
-      { question: 'El enlace abre otra empresa', answer: 'El botón «Ver en Flowbit» cambia solo a la empresa correcta si tienes varias. Si no tienes acceso a esa empresa, verás tu empresa en uso.' }
+      { question: 'El enlace abre otra empresa', answer: 'El botón «Ver en Flowbit» cambia solo a la empresa correcta si tienes varias. Si no tienes acceso a esa empresa, verás tu empresa en uso.' },
+      { question: '¿Cómo reenvío un aviso?', answer: 'En el detalle de la orden, la solicitud o el gasto, abre el menú de opciones y elige «Reenviar notificación». Solo lo ven el propietario y los administradores. Se reenvía el último aviso del registro, marcado como «Reenvío», hasta 3 veces por hora.' },
+      { question: '¿Por qué no veo «Reenviar notificación»?', answer: 'Solo aparece para el propietario o un administrador, y cuando el registro ya pudo generar avisos: una orden confirmada o una solicitud ya enviada. Si el registro nunca tuvo aviso (por ejemplo, el evento estaba apagado), Flowbit te lo dirá al intentarlo.' }
     ],
     relatedModules: [
       { label: 'Notificaciones', route: '/admin/notifications' },
       { label: 'Configuración', route: '/admin/settings' }
     ],
     relatedArticles: ['settings'],
-    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos']
+    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos', 'reenviar', 'bit']
   },
 
   // ─── MULTIEMPRESA ─────────────────────────────────────────────────────────────

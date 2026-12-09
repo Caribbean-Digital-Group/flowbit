@@ -17,6 +17,8 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `expense_paid` | Un gasto existente cambia a `paid` | trigger en `expense` |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
 
+Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver «Reenviar una notificación»).
+
 Fuera, a propósito:
 
 - **Tickets del POS** (`source = 'pos'`): uno por venta inundaría el buzón.
@@ -69,6 +71,31 @@ _enqueue_notification ──► notification_outbox (pending)
   exponencial (1, 2, 4… min, tope 1 h) hasta 5 intentos. Credenciales malas no se reintentan.
 - Un aviso que se queda en `sending` más de 10 minutos se vuelve a tomar.
 - El panel puede reintentar `failed`/`skipped` con `retry_notification`.
+
+## Plantilla: Bit firma los avisos (TRY-106)
+
+Los correos los «envía» Bit, el asistente del manual y de Valle Bit (`buildNotificationEmail`, `app/utils/notifications.ts`):
+
+- **Encabezado** con el degradado de la marca, el avatar de Bit y un saludo propio de cada evento (`BIT_EMAIL_INTROS`). Son frases fijas, sin IA generativa.
+- **Tarjeta del aviso:** etiqueta del evento con el color de la empresa, título, monto destacado, tabla de detalles y botón «Ver en Flowbit».
+- **Firma** de Bit y pie con el enlace a Notificaciones.
+- **Avatar:** `public/email/bit.png` (192 px, se muestra a 56 px), servido desde `NUXT_PUBLIC_SITE_URL`. Va en PNG porque Gmail y Outlook no muestran SVG. La fuente editable es `public/email/bit.svg`; si la cambias, vuelve a exportar el PNG. Sin URL pública se muestra la inicial «B». Si el cliente bloquea imágenes, el correo sigue legible (texto alternativo «Bit»).
+- Tablas y estilos en línea, `color-scheme: light` y texto de vista previa oculto, para que se vea igual en Gmail, Outlook y Apple Mail.
+
+## Reenviar una notificación (TRY-106)
+
+Las órdenes, solicitudes de aprobación y gastos tienen la opción «Reenviar notificación» en su menú de opciones. Solo la ven owner/admin, y solo cuando el registro ya pudo generar avisos: orden confirmada o solicitud enviada.
+
+- **RPC** `resend_record_notification(p_entity_type, p_entity_id)`:
+  - Copia el **último aviso original** del registro (`dedupe_key` no nulo) con los destinatarios actuales. Le pone `payload.resent = true`, que muestra «Reenvío» en el asunto y en el cuerpo, y deja `dedupe_key` en NULL.
+  - Errores claros cuando el registro no tiene avisos, los avisos están desactivados o no hay destinatarios.
+  - Tope de **3 reenvíos por registro por hora**.
+  - El `company_id` sale del aviso, no del cliente.
+- El panel lo despacha al momento con `/api/notifications/dispatch` (`{ id }`), igual que el correo de prueba. Si el servidor no responde, sale en la siguiente tanda.
+- **Código:**
+  - `useNotificationResend` arma la opción del menú y el resultado.
+  - `NotificationResendNotice` muestra el resultado en la página.
+  - `useNotificationSettings().resendForRecord` llama al RPC y despacha el aviso.
 
 ## Servidor de correo
 
@@ -148,4 +175,5 @@ respaldo: rotar una clave no requiere reconstruir.
    con un `dedupe_key` único por elemento y transición. El trigger debe tragar sus errores.
 2. Agrégalo a `NOTIFICATION_EVENTS` en `app/utils/notifications.ts` (y al test que
    compara el catálogo con el CHECK).
-3. Documéntalo en esta tabla y en el artículo `email-notifications` del manual.
+3. Agrega el saludo de Bit en `BIT_EMAIL_INTROS`. Si el registro debe admitir reenvío, amplía `NotificationEntityType` y la lista de `resend_record_notification`.
+4. Documéntalo en esta tabla y en el artículo `email-notifications` del manual.

@@ -14240,6 +14240,10 @@ export type Database = {
         Returns: Json
       }
       remove_company_member: { Args: { p_rel_id: string }; Returns: boolean }
+      resend_record_notification: {
+        Args: { p_entity_id: string; p_entity_type: string }
+        Returns: string
+      }
       resolve_order_warehouse: { Args: { p_order_id: string }; Returns: string }
       resolve_picking_origin: {
         Args: { p_picking_id: string }

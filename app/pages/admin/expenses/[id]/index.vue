@@ -49,6 +49,8 @@ const ICON_CASH = 'M17 9V7a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2m2 4h10a2 
 const ICON_X = 'M6 18L18 6M6 6l12 12'
 const ICON_ARCHIVE = 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4'
 
+const { resendOption, resendResult, dismissResendResult } = useNotificationResend('expense', () => expenseId.value)
+
 const menuOptions = computed<MenuOption[]>(() => {
   const status = formData.value.status
   const options: MenuOption[] = []
@@ -62,7 +64,8 @@ const menuOptions = computed<MenuOption[]>(() => {
   if (status === 'paid' || status === 'cancelled') {
     options.push({ id: 'reopen', label: 'Regresar a borrador', icon: ICON_X, action: () => void changeStatus('draft') })
   }
-  options.push({ id: 'archive', label: 'Archivar', icon: ICON_ARCHIVE, action: () => void handleArchive(), variant: 'danger' })
+  if (resendOption.value) options.push(resendOption.value)
+  options.push({ id: 'archive', label: 'Archivar', icon: ICON_ARCHIVE, action: () => void handleArchive(), variant: 'danger', divider: true })
   return options
 })
 
@@ -164,6 +167,8 @@ const handleArchive = async () => {
     >
       {{ errorMessage }}
     </div>
+
+    <NotificationResendNotice :result="resendResult" @dismiss="dismissResendResult" />
 
     <ExpenseForm
       v-model="formData"
