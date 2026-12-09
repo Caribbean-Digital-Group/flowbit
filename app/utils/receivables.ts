@@ -263,13 +263,13 @@ export interface CreditStatus {
   projectedBalance: number
   /** Crédito disponible antes de esta orden (puede ser negativo). Null sin límite. */
   available: number | null
-  /** El saldo proyectado supera el límite. Solo es un aviso: nunca bloquea. */
+  /** El saldo proyectado supera el límite. Aquí es un aviso; el bloqueo opcional lo aplica la base (TRY-45). */
   exceedsLimit: boolean
   /** Cuánto se pasa del límite (0 si no lo supera). */
   excess: number
 }
 
-/** Decide si mostrar el aviso de límite de crédito. Pura: no bloquea nada. */
+/** Decide si mostrar el aviso de límite de crédito. Pura: no bloquea nada (ver wouldExceedCreditLimit). */
 export const evaluateCreditStatus = ({ openBalance, overdue, orderTotal = 0, creditLimit }: CreditStatusInput): CreditStatus => {
   const limit = Math.max(Number(creditLimit) || 0, 0)
   const open = roundCents(Math.max(Number(openBalance) || 0, 0))
@@ -297,4 +297,74 @@ export const filterAgingPartners = (rows: AgingPartnerRow[], term: string): Agin
     normalize(r.partner_email).includes(q) ||
     normalize(r.partner_phone).includes(q)
   )
+}
+
+// ────────────────────────────────────────────────────────────────────────────
+// Cobranza fase 3: badge «Vencido» en listas y bloqueo opcional (TRY-45)
+// ────────────────────────────────────────────────────────────────────────────
+
+/**
+ * IDs de los contactos con saldo vencido, a partir de las filas de
+ * `get_aging_report`. Una sola llamada por empresa sirve para pintar el badge
+ * «Vencido» en listas largas (contactos, selector de clientes del POS) sin
+ * consultar contacto por contacto.
+ */
+export const overduePartnerIds = (
+  rows: Pick<AgingPartnerRow, 'partner_id' | 'd1_30' | 'd31_60' | 'd61_90' | 'd90_plus'>[]
+): Set<string> => {
+  const ids = new Set<string>()
+  for (const row of rows) {
+    if (!row.partner_id) continue
+    const overdue = overdueAmount({
+      current: 0,
+      d1_30: Number(row.d1_30) || 0,
+      d31_60: Number(row.d31_60) || 0,
+      d61_90: Number(row.d61_90) || 0,
+      d90_plus: Number(row.d90_plus) || 0
+    })
+    if (overdue > 0.005) ids.add(row.partner_id)
+  }
+  return ids
+}
+
+/** HINT con el que `post_order` marca el rechazo por límite de crédito. */
+export const CREDIT_LIMIT_ERROR_HINT = 'credit_limit_exceeded'
+
+/** El error de Supabase/PostgREST viene del bloqueo por límite de crédito. */
+export const isCreditLimitError = (error: { hint?: string | null } | null | undefined): boolean =>
+  (error?.hint ?? '').trim() === CREDIT_LIMIT_ERROR_HINT
+
+export interface CreditLimitBlockInput {
+  /** Ajuste de la empresa `sales_settings.block_over_credit_limit`. */
+  blockEnabled: boolean
+  orderType: 'sale' | 'purchase'
+  /** Saldo abierto del cliente sin esta orden (moneda de la empresa). */
+  openBalance: number
+  /** Total de esta orden (moneda de la empresa). */
+  orderTotal: number
+  /** Lo ya cobrado o devuelto de esta orden (anticipos): reduce lo que queda por cobrar. */
+  orderSettled?: number
+  creditLimit?: number | null
+}
+
+/**
+ * Espejo puro de `_enforce_order_credit_limit` (migración 20261206120000):
+ * ¿confirmar esta orden la bloquearía? Solo ventas, con el ajuste activo y un
+ * límite > 0. Lo que la orden deja por cobrar = total − cobrado (mínimo 0),
+ * así una venta pagada al confirmarse nunca bloquea.
+ */
+export const wouldExceedCreditLimit = ({
+  blockEnabled,
+  orderType,
+  openBalance,
+  orderTotal,
+  orderSettled = 0,
+  creditLimit
+}: CreditLimitBlockInput): boolean => {
+  if (!blockEnabled || orderType !== 'sale') return false
+  const limit = Number(creditLimit) || 0
+  if (limit <= 0) return false
+  const pending = roundCents(Math.max((Number(orderTotal) || 0) - (Number(orderSettled) || 0), 0))
+  const projected = roundCents(Math.max(Number(openBalance) || 0, 0) + pending)
+  return roundCents(projected - limit) > 0.005
 }

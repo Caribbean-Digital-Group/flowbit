@@ -401,7 +401,7 @@ export const usePayroll = () => {
       return null
     }
     const privateByEmployee = new Map<string, EmployeePrivateRow>(
-      (privateRows.data ?? []).map(p => [p.employee_id, p])
+      (privateRows.data ?? []).map(p => [p.employee_id, toEmployeePrivate(p)])
     )
     const scheduleById = new Map(schedules.map(s => [s.id, s]))
 

@@ -78,11 +78,18 @@ Si tu migración usa otra pieza de Supabase, agrégala ahí con su firma real.
 La validación detecta errores de SQL, referencias rotas y dependencias en mal orden.
 No prueba los permisos de RLS con usuarios reales: eso sigue requiriendo un proyecto de Supabase.
 
+Al final, `db:check` corre `scripts/ci/check-anon-functions.sh`: falla si `anon` (la clave
+pública) puede ejecutar una función `SECURITY DEFINER` que no esté en
+`scripts/ci/anon-functions-allowlist.txt`. Las funciones nuevas ya nacen cerradas para `anon`.
+Si tu RPC debe ser pública, concede el permiso en la migración y agrégala a la lista con un
+comentario de por qué. Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
+
 ## Checklist de PR
 
 - [ ] Descripción clara y enlace a la tarea relacionada.
 - [ ] Compila (`npm run build`).
 - [ ] Sin errores de tipos (`npm run typecheck`); no se usa `any` ni `@ts-ignore` para silenciarlos.
 - [ ] Migraciones nuevas (si aplica) con RLS y tipos regenerados; el job `migrations` en verde.
+- [ ] Funciones `SECURITY DEFINER` nuevas con validación de empresa, `SET search_path` y `REVOKE`/`GRANT` explícitos.
 - [ ] Documentación actualizada en `docs/` y, si aplica, artículo en `app/utils/manual/`.
 - [ ] Sin secretos ni `.env` en el commit.

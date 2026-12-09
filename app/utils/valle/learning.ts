@@ -278,6 +278,27 @@ export const buildChallenge = (article: DocArticle, articles: DocArticle[], atte
 
 // ── Ranking de aprendizaje ───────────────────────────────────────────────────
 
+export interface GuideCompletionResult {
+  /** `true` si la lección quedó registrada (o ya lo estaba). */
+  completed: boolean
+  already: boolean
+  /** XP realmente otorgado: 0 si ya se alcanzó el tope del día. */
+  xp: number
+}
+
+/** Respuesta `jsonb` de `valle_complete_guide`. Cualquier forma inesperada cuenta como no registrada. */
+export const normalizeGuideCompletion = (value: unknown): GuideCompletionResult => {
+  const record = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+  const xp = Number(record.xp)
+  return {
+    completed: record.completed === true,
+    already: record.already === true,
+    xp: Number.isFinite(xp) && xp > 0 ? Math.floor(xp) : 0
+  }
+}
+
 export interface LearningRankingRow {
   partner_id: string
   guides: number

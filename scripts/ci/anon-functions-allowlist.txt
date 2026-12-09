@@ -1,0 +1,51 @@
+# Funciones SECURITY DEFINER del esquema public que `anon` (la clave pública) puede ejecutar (TRY-65).
+# scripts/ci/check-anon-functions.sh falla si aparece una que no esté aquí.
+# Una por línea: nombre(argumentos) tal como lo imprime pg_get_function_identity_arguments.
+# Antes de agregar una, confirma que valida un token, un slug o `is_public`, o que solo responde sobre auth.uid().
+
+# Proyecto compartido (valida project.is_public)
+get_public_project_view(p_project_id uuid)
+
+# Cotizaciones en línea (por token)
+get_public_quote(p_token text)
+respond_public_quote(p_token text, p_decision text, p_name text, p_note text)
+
+# Kiosco de asistencia (por token + NIP)
+kiosk_info(p_token text)
+kiosk_punch(p_token text, p_pin text)
+
+# Tienda en línea (por slug)
+get_storefront(p_slug text)
+get_storefront_checkout_info(p_slug text)
+get_storefront_order(p_slug text, p_order_ref text, p_email text)
+get_storefront_product(p_slug text, p_product_slug text)
+get_storefront_products(p_slug text, p_search text, p_category_id uuid, p_min_price numeric, p_max_price numeric, p_only_in_stock boolean, p_sort text, p_page integer, p_page_size integer)
+ingest_storefront_events(p_slug text, p_events jsonb, p_context jsonb)
+place_storefront_order(p_slug text, p_checkout_token uuid, p_customer jsonb, p_items jsonb, p_shipping_method_id uuid, p_payment_method_id uuid, p_coupon_code text, p_notes text, p_payment_provider text)
+validate_storefront_coupon(p_slug text, p_code text, p_subtotal numeric)
+
+# Sitio web público (por slug)
+get_active_websites()
+get_website(p_slug text, p_preview boolean)
+get_website_galleries(p_slug text, p_preview boolean)
+get_website_gallery(p_slug text, p_gallery_slug text, p_preview boolean)
+get_website_page(p_slug text, p_page_slug text, p_preview boolean)
+get_website_post(p_slug text, p_post_slug text, p_preview boolean)
+get_website_posts(p_slug text, p_category text, p_tag text, p_author text, p_search text, p_page integer, p_page_size integer, p_sort text, p_featured_only boolean, p_exclude_id uuid, p_preview boolean)
+get_website_sitemap(p_slug text)
+get_website_taxonomy(p_slug text, p_preview boolean)
+react_website_post(p_slug text, p_post_slug text, p_visitor_id text, p_count integer)
+register_website_post_view(p_slug text, p_post_slug text, p_visitor_id text)
+search_website(p_slug text, p_q text, p_limit integer)
+submit_website_comment(p_slug text, p_post_slug text, p_author_name text, p_author_email text, p_body text, p_parent_id uuid, p_visitor_id text, p_honeypot text)
+submit_website_contact(p_slug text, p_name text, p_email text, p_phone text, p_subject text, p_message text, p_payload jsonb, p_source_url text, p_visitor_id text, p_honeypot text, p_page_id uuid)
+
+# Helpers de RLS: solo responden sobre auth.uid() (para anon devuelven false/null).
+# Se dejan abiertos para que una política evaluada como anon no falle con «permission denied».
+current_user_partner_row_id()
+is_active_approver_for_company(p_company_id uuid)
+is_company_admin(p_company_id uuid)
+is_company_member(p_company_id uuid)
+is_invited_to_company(p_company_id uuid)
+is_own_partner(p_partner_id uuid)
+user_belongs_to_company(p_company_id uuid)

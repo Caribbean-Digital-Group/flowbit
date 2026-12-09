@@ -97,7 +97,7 @@ contadores de aplausos/comentarios y guardia de HTML peligroso.
 
 ### Contenido y sanitización
 - El cuerpo de los posts es un documento **Tiptap (JSON)**. Al guardar, el
-  cliente llama a `POST /api/website/render` (exige sesión, rate limit por IP),
+  cliente llama a `POST /api/website/render` (exige una sesión válida de Supabase —el token se confirma contra Supabase Auth y se guarda en caché unos minutos, `server/utils/supabaseSession.ts`—, rate limit por IP),
   que genera el HTML con las mismas extensiones del editor (`@tiptap/html`),
   lo pasa por **sanitize-html** (lista blanca de etiquetas, `href`/`src`
   solo `http(s)|mailto|tel`, iframes solo de YouTube, Vimeo, Google Maps y
@@ -143,7 +143,7 @@ tenant, `robots.txt` con un `Sitemap:` por sitio activo y `Disallow` de la
 búsqueda, portada de cada sitio en el sitemap raíz, RSS.
 
 ### Tipos
-`types/website.types.ts` es un shim (patrón `StorefrontDatabase`) hasta
+`types/website.types.ts` es un shim (esquema copiado que extiende `Database`) hasta
 regenerar `npm run db:types`; los RPCs se llaman con cast `as never`.
 
 ## Archivos principales

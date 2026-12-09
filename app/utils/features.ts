@@ -173,6 +173,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Estados del gasto', description: 'Borrador, aprobado, pagado o cancelado. Solo los pagados cuentan en el resultado.' },
       { title: 'Categorías de gasto', description: 'Define las tuyas (renta, servicios, publicidad…) con un color para identificarlas.' },
       { title: 'Estado de resultados', description: 'Ingresos cobrados, compras pagadas, gastos y resultado por mes, con desglose por categoría.' },
+      { title: 'Presupuestos por categoría', description: 'Define un tope mensual por categoría, ve el porcentaje usado y recibe un aviso al llegar al 80 % y al 100 %.' },
       { title: 'Filtros y exportación', description: 'Filtra por estado, categoría y fechas, y exporta los gastos o el estado de resultados a CSV.' },
       { title: 'Gastos por proyecto', description: 'Liga un gasto a un proyecto para saber cuánto te costó.' }
     ],
@@ -186,7 +187,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Qué gastos cuentan en el resultado?', answer: 'Solo los que están marcados como pagados, en el mes de su fecha de pago. Los borradores, los aprobados sin pagar y los cancelados no cuentan.' },
       { question: '¿Flowbit lee mis facturas del SAT?', answer: 'No. Los gastos se capturan a mano con el folio del comprobante; Flowbit no descarga ni timbra CFDI.' }
     ],
-    manualArticles: ['expenses-list', 'expenses-create', 'expense-categories-list', 'profit-loss-report'],
+    manualArticles: ['expenses-list', 'expenses-create', 'expense-categories-list', 'expense-budgets', 'profit-loss-report'],
     related: ['ventas', 'proyectos', 'aprobaciones']
   },
   {
@@ -253,7 +254,8 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Reporte de inventario', description: 'Existencias y valor por producto y almacén, con alerta de productos sin costo.' },
       { title: 'Kardex y trazabilidad', description: 'Historial de entradas y salidas de cada producto con costo unitario y saldo.' },
       { title: 'Integrado con ventas', description: 'Órdenes, punto de venta y tienda en línea mueven el mismo inventario.' },
-      { title: 'Órdenes de compra sugeridas', description: 'Lista de productos bajo su mínimo, descontando lo reservado, con la cantidad a pedir y las órdenes de compra en borrador agrupadas por proveedor.' }
+      { title: 'Órdenes de compra sugeridas', description: 'Lista de productos bajo su mínimo, descontando lo reservado, con la cantidad a pedir y las órdenes de compra en borrador agrupadas por proveedor.' },
+      { title: 'Conteo físico guiado', description: 'Cuenta el almacén desde el celular o con lector de códigos, revisa las diferencias en unidades y en pesos, y ajústalas todas en un paso, sin perder las ventas hechas durante el conteo.' }
     ],
     useCases: [
       'Comercios con bodega y piso de venta que necesitan saber qué reponer.',
@@ -265,7 +267,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Qué método de costeo usa Flowbit?', answer: 'Costo promedio ponderado. Se recalcula con cada entrada y cada movimiento guarda el costo, de modo que la valoración de cualquier fecha se puede reconstruir.' },
       { question: '¿Puedo usar el celular en el almacén?', answer: 'Sí. Los movimientos tienen código QR y una vista de escaneo pensada para el celular.' }
     ],
-    manualArticles: ['products-create', 'warehouses-list', 'pickings-scan', 'inventory-report', 'inventory-restock', 'inventory-traceability'],
+    manualArticles: ['products-create', 'warehouses-list', 'pickings-scan', 'inventory-report', 'inventory-restock', 'inventory-count', 'inventory-traceability'],
     related: ['ventas', 'punto-de-venta', 'tienda-en-linea']
   },
   {
