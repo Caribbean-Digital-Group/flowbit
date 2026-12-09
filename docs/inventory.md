@@ -172,9 +172,9 @@ a $20 y Norte a $25, cada uno se valora con su costo.
 | Capa | Archivos |
 |---|---|
 | Migraciones | `20260911120000_create_inventory_traceability_module.sql`, `20260911160000_add_warehouse_stock_report.sql` |
-| Tipos | `types/inventory.types.ts` (shim hasta regenerar `database.types.ts`) |
+| Tipos | `types/inventory.types.ts`: alias sobre los tipos generados (`Tables<'stock_move'>`, `Enums<'stock_move_origin'>`…) y la forma JSON de los RPC. Desde TRY-104 el composable usa el cliente sin cast: si una migración cambia el libro, `npm run db:types` hace que TypeScript marque los usos |
 | Composables | `app/composables/useInventory.ts`, `app/composables/useRestock.ts` |
-| Utilidades | `app/utils/restock.ts` (cálculo puro, probado en `tests/utils/restock.test.ts`) |
+| Utilidades | `app/utils/restock.ts` (cálculo puro, probado en `tests/utils/restock.test.ts`); `app/utils/inventoryRows.ts` normaliza las filas de `v_product_stock` y `v_stock_moves` (columnas anulables en los tipos generados): importes en 0 y semáforo validado o recalculado con la regla de la vista (`tests/utils/inventoryRows.test.ts`) |
 | Páginas | `app/pages/admin/inventory/index.vue`, `app/pages/admin/inventory/[id].vue`, `app/pages/admin/inventory/restock.vue` |
 | Componentes | `app/components/Inventory/SettingsModal.vue` |
 
