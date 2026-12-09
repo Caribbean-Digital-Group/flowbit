@@ -167,12 +167,26 @@ almacenes solo lo conoce `stock_move`, y lo resuelve
 al costo de **sus propias entradas**, no al promedio global: si Central recibió
 a $20 y Norte a $25, cada uno se valora con su costo.
 
+### Tipos en el cliente
+
+Desde TRY-104, `useInventory` usa el cliente de Supabase sin cast y los tipos
+generados (`Tables<'stock_move'>`, `Tables<'inventory_settings'>`,
+`Enums<'stock_move_origin'>`). Si una migración cambia el libro, `npm run db:types`
+hace que TypeScript marque los usos. `types/inventory.types.ts` solo guarda alias y
+la forma JSON que devuelven los RPC.
+
+Las vistas `v_product_stock` y `v_stock_moves` se generan con todas sus columnas
+anulables. `app/utils/inventoryRows.ts` las normaliza al leer: importes y
+cantidades en 0 cuando llegan nulos y semáforo validado; si llega un estado
+desconocido se recalcula con la misma regla de la vista (probado en
+`tests/utils/inventoryRows.test.ts`).
+
 ## Archivos
 
 | Capa | Archivos |
 |---|---|
 | Migraciones | `20260911120000_create_inventory_traceability_module.sql`, `20260911160000_add_warehouse_stock_report.sql` |
-| Tipos | `types/inventory.types.ts` (shim hasta regenerar `database.types.ts`) |
+| Tipos | `types/inventory.types.ts` (alias sobre los tipos generados; ver «Tipos en el cliente») |
 | Composables | `app/composables/useInventory.ts`, `app/composables/useRestock.ts` |
 | Utilidades | `app/utils/restock.ts` (cálculo puro, probado en `tests/utils/restock.test.ts`) |
 | Páginas | `app/pages/admin/inventory/index.vue`, `app/pages/admin/inventory/[id].vue`, `app/pages/admin/inventory/restock.vue`, `app/pages/admin/inventory/counts/` |

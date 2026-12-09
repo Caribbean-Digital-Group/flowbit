@@ -1,7 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  InventoryDatabase,
   InventorySettingsRow,
+  InventorySettingsUpdate,
   InventorySummary,
   ProductStockView,
   RestockTaskResult,
@@ -64,7 +64,7 @@ export const STOCK_STATUS_CLASSES: Record<StockStatus, string> = {
  * dejan asiento en `stock_move`.
  */
 export const useInventory = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<InventoryDatabase>
+  const supabase = useSupabase()
 
   /** Última operación fallida, para poder explicarla en la interfaz. */
   const lastError = ref<string | null>(null)
@@ -76,8 +76,8 @@ export const useInventory = () => {
     if (!companyId) return null
 
     const { data, error } = await supabase.rpc(
-      'get_inventory_summary' as never,
-      { p_company_id: companyId } as never
+      'get_inventory_summary',
+      { p_company_id: companyId }
     )
 
     if (error) {
@@ -106,7 +106,7 @@ export const useInventory = () => {
       return []
     }
 
-    return data ?? []
+    return toProductStockViews(data ?? [])
   }
 
   /** Kardex de un producto: movimientos con saldo corrido. */
@@ -114,8 +114,8 @@ export const useInventory = () => {
     if (!productId) return null
 
     const { data, error } = await supabase.rpc(
-      'get_product_stock_card' as never,
-      { p_product_id: productId, p_limit: limit } as never
+      'get_product_stock_card',
+      { p_product_id: productId, p_limit: limit }
     )
 
     if (error) {
@@ -141,8 +141,7 @@ export const useInventory = () => {
       .order('occurred_at', { ascending: false })
       .limit(options.limit ?? 50)
 
-    // 'transfer' aún no está en el enum generado (llega con db:types)
-    if (options.origin) query = query.eq('origin', options.origin as never)
+    if (options.origin) query = query.eq('origin', options.origin)
     if (options.productId) query = query.eq('product_id', options.productId)
     if (options.warehouseId) query = query.eq('warehouse_id', options.warehouseId)
 
@@ -154,7 +153,7 @@ export const useInventory = () => {
       return []
     }
 
-    return data ?? []
+    return toStockMoveViews(data ?? [])
   }
 
   /** Existencias y valoración de un almacén, calculadas desde el libro. */
@@ -162,8 +161,8 @@ export const useInventory = () => {
     if (!warehouseId) return null
 
     const { data, error } = await supabase.rpc(
-      'get_warehouse_stock' as never,
-      { p_warehouse_id: warehouseId } as never
+      'get_warehouse_stock',
+      { p_warehouse_id: warehouseId }
     )
 
     if (error) {
@@ -187,13 +186,13 @@ export const useInventory = () => {
     lastError.value = null
 
     const { data, error } = await supabase.rpc(
-      'create_stock_adjustment' as never,
+      'create_stock_adjustment',
       {
         p_product_id: productId,
         p_new_quantity: newQuantity,
         p_reason: reason,
-        p_warehouse_id: warehouseId ?? null
-      } as never
+        p_warehouse_id: warehouseId ?? undefined
+      }
     )
 
     if (error) {
@@ -210,8 +209,8 @@ export const useInventory = () => {
     lastError.value = null
 
     const { data, error } = await supabase.rpc(
-      'generate_restock_tasks' as never,
-      { p_company_id: companyId } as never
+      'generate_restock_tasks',
+      { p_company_id: companyId }
     )
 
     if (error) {
@@ -244,7 +243,7 @@ export const useInventory = () => {
 
   const saveSettings = async (
     companyId: string,
-    updates: Partial<InventorySettingsRow>
+    updates: Omit<InventorySettingsUpdate, 'company_id'>
   ): Promise<InventorySettingsRow | null> => {
     lastError.value = null
     const user = await useSupabaseUser()
@@ -310,16 +309,16 @@ export const useInventory = () => {
     lastError.value = null
 
     const { error } = await supabase.rpc(
-      'transfer_stock' as never,
+      'transfer_stock',
       {
         p_product_id: params.productId,
         p_from_warehouse_id: params.fromWarehouseId,
         p_to_warehouse_id: params.toWarehouseId,
         p_quantity: params.quantity,
-        p_lot_name: params.lotName ?? null,
-        p_serial_number: params.serialNumber ?? null,
-        p_notes: params.notes ?? null
-      } as never
+        p_lot_name: params.lotName ?? undefined,
+        p_serial_number: params.serialNumber ?? undefined,
+        p_notes: params.notes ?? undefined
+      }
     )
 
     if (error) {
