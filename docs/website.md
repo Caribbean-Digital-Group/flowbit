@@ -143,8 +143,12 @@ tenant, `robots.txt` con un `Sitemap:` por sitio activo y `Disallow` de la
 búsqueda, portada de cada sitio en el sitemap raíz, RSS.
 
 ### Tipos
-`types/website.types.ts` es un shim (esquema copiado que extiende `Database`) hasta
-regenerar `npm run db:types`; los RPCs se llaman con cast `as never`.
+El panel usa los tipos generados (`types/database.types.ts`) sin casts en el cliente ni en
+los RPC. `types/website.types.ts` solo define alias sobre `Tables<'website_…'>` y estrecha
+las columnas de texto con CHECK (estados, layouts, `link_type`, `status_code`) y
+`social_links`. Las filas se normalizan al leerlas con los `to…Row` de
+`app/utils/websiteRows.ts`. Ante un valor desconocido usan el más conservador (borrador,
+pendiente). Si agregas un estado en una migración, agrégalo también ahí (TRY-96).
 
 ## Archivos principales
 
@@ -152,7 +156,7 @@ regenerar `npm run db:types`; los RPCs se llaman con cast `as never`.
 |---|---|
 | Migraciones | `supabase/migrations/20260916180000_create_website_module.sql`, `20260916190000_fix_website_guard_html.sql` (trigger compartido leído como JSONB) |
 | Tipos | `types/website.types.ts` |
-| Utils | `app/utils/website.ts`, `app/utils/website/sections.ts` |
+| Utils | `app/utils/website.ts`, `app/utils/website/sections.ts`, `app/utils/websiteRows.ts` |
 | Servidor | `server/utils/websiteContent.ts`, `server/utils/websitePublic.ts`, `server/api/website/render.post.ts`, `server/routes/sites/[slug]/sitemap.xml.ts`, `server/routes/sites/[slug]/blog/rss.xml.ts` |
 | Composables | `useWebsite` (público), `useWebsiteContent`, `useWebsiteSettings`, `useWebsitePage`, `useWebsiteMenu`, `useWebsiteMedia`, `useWebsiteGallery`, `useWebsiteAuthor`, `useWebsiteCategory`, `useWebsiteTag`, `useWebsitePost`, `useWebsiteComment`, `useWebsiteSubmission`, `useWebsiteRedirect`, `useWebsiteTheme`, `useWebsiteNav` |
 | Estado | `app/stores/website.ts` |

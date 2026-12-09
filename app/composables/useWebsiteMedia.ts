@@ -1,5 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteMediaRow, WebsiteMediaUpdate } from '~/types/website.types'
+import type { WebsiteMediaRow, WebsiteMediaUpdate } from '~/types/website.types'
 
 export const WEBSITE_MEDIA_BUCKET = 'website-media'
 export const WEBSITE_MEDIA_MAX_BYTES = 10 * 1024 * 1024
@@ -41,7 +40,7 @@ const readImageSize = (file: File): Promise<{ width: number; height: number } | 
  * Storage por prefijo) y registra sus metadatos en website_media.
  */
 export const useWebsiteMedia = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const list = async (
