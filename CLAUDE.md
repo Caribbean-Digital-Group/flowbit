@@ -131,13 +131,16 @@ flowbit/
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
 | Presupuestos de gasto (categoría × mes, avance y aviso al 80 %/100 % en la campana) | `/admin/expense-budgets` | `useExpenseBudget` |
 | Estado de resultados | `/admin/reports/profit-loss` | `useSalesReport`, `useExpense`, `useExpenseCategory` |
-| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» y aviso de límite de crédito en contacto y venta) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables` |
+| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» en contacto, listado de contactos, POS y venta; aviso de límite de crédito y bloqueo opcional por empresa al confirmar, en `/admin/settings`) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables`, `useSalesSettings` |
 
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+>
+> Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
+> owner/admin autorizan con `p_override_credit_limit`. No aplica a compras, POS, tienda ni cotización aceptada (`docs/sales-flow-analysis.md` §13).
 >
 > Archivar órdenes: `order.active` solo cambia por los RPC `archive_order` / `unarchive_order` (owner/admin, solo órdenes cerradas).
 > Una archivada es de solo lectura y la excluyen `v_revenue_ledger`, KPIs, tablero y cartera; los listados filtran `active` (`docs/sales-flow-analysis.md` §12).
