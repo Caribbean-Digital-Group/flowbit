@@ -3684,6 +3684,198 @@ export type Database = {
           },
         ]
       }
+      notification_outbox: {
+        Row: {
+          active: boolean | null
+          attempts: number
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          dedupe_key: string | null
+          delivery_mode: string | null
+          entity_id: string | null
+          entity_type: string | null
+          event_type: string
+          id: string
+          last_error: string | null
+          locked_at: string | null
+          next_attempt_at: string
+          payload: NonNullable<Json>
+          recipients: string[]
+          sent_at: string | null
+          status: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          attempts?: number
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          dedupe_key?: string | null
+          delivery_mode?: string | null
+          entity_id?: string | null
+          entity_type?: string | null
+          event_type: string
+          id?: string
+          last_error?: string | null
+          locked_at?: string | null
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          recipients?: string[]
+          sent_at?: string | null
+          status?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          attempts?: number
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          dedupe_key?: string | null
+          delivery_mode?: string | null
+          entity_id?: string | null
+          entity_type?: string | null
+          event_type?: string
+          id?: string
+          last_error?: string | null
+          locked_at?: string | null
+          next_attempt_at?: string
+          payload?: NonNullable<Json>
+          recipients?: string[]
+          sent_at?: string | null
+          status?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_outbox_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_settings: {
+        Row: {
+          active: boolean | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          delivery_mode: string
+          enabled: boolean
+          enabled_events: string[]
+          id: string
+          recipient_emails: string[]
+          reply_to: string | null
+          smtp_from_email: string | null
+          smtp_from_name: string | null
+          smtp_host: string | null
+          smtp_port: number | null
+          smtp_security: string
+          smtp_username: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          delivery_mode?: string
+          enabled?: boolean
+          enabled_events?: string[]
+          id?: string
+          recipient_emails?: string[]
+          reply_to?: string | null
+          smtp_from_email?: string | null
+          smtp_from_name?: string | null
+          smtp_host?: string | null
+          smtp_port?: number | null
+          smtp_security?: string
+          smtp_username?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          delivery_mode?: string
+          enabled?: boolean
+          enabled_events?: string[]
+          id?: string
+          recipient_emails?: string[]
+          reply_to?: string | null
+          smtp_from_email?: string | null
+          smtp_from_name?: string | null
+          smtp_host?: string | null
+          smtp_port?: number | null
+          smtp_security?: string
+          smtp_username?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_settings_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      notification_smtp_secret: {
+        Row: {
+          active: boolean | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          id: string
+          password_ciphertext: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          password_ciphertext: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          password_ciphertext?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notification_smtp_secret_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: true
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order: {
         Row: {
           active: boolean
@@ -11945,6 +12137,26 @@ export type Database = {
         Args: { p_order_id: string; p_override?: boolean }
         Returns: undefined
       }
+      _enqueue_notification: {
+        Args: {
+          p_company_id: string
+          p_dedupe_key: string
+          p_entity_id: string
+          p_entity_type: string
+          p_event_type: string
+          p_payload: Json
+        }
+        Returns: string
+      }
+      _jsonb_compact: { Args: { p_items: Json }; Returns: Json }
+      _notification_company_currency: {
+        Args: { p_company_id: string }
+        Returns: string
+      }
+      _notification_recipients: {
+        Args: { p_company_id: string }
+        Returns: string[]
+      }
       _prepare_order_delivery: { Args: { p_order_id: string }; Returns: Json }
       _quote_actor_name: { Args: Record<PropertyKey, never>; Returns: string }
       _quote_effective_status: {
@@ -13151,11 +13363,25 @@ export type Database = {
       }
       cancel_order: { Args: { p_order_id: string }; Returns: boolean }
       cancel_stock_count: { Args: { p_count_id: string }; Returns: undefined }
+      claim_notification_batch: {
+        Args: { p_limit?: number; p_only_id?: string }
+        Returns: Json
+      }
       close_pos_session: {
         Args: { p_counts?: Json; p_notes?: string; p_session_id: string }
         Returns: Json
       }
       close_restock_task: { Args: { p_product_id: string }; Returns: number }
+      complete_notification: {
+        Args: {
+          p_delivery_mode?: string
+          p_error?: string
+          p_id: string
+          p_retry_in_seconds?: number
+          p_status: string
+        }
+        Returns: undefined
+      }
       condone_order_balance: {
         Args: { p_order_id: string; p_reason: string }
         Returns: boolean
@@ -13341,6 +13567,10 @@ export type Database = {
           relationship_id: string
           role: string
         }[]
+      }
+      get_notification_smtp_status: {
+        Args: { p_company_id: string }
+        Returns: Json
       }
       get_or_create_default_warehouse: {
         Args: { p_company_id: string }
@@ -13870,6 +14100,10 @@ export type Database = {
           requested: number
         }[]
       }
+      queue_notification_test: {
+        Args: { p_company_id: string }
+        Returns: string
+      }
       react_website_post: {
         Args: {
           p_count?: number
@@ -14030,9 +14264,14 @@ export type Database = {
         Returns: boolean
       }
       restore_company: { Args: { p_company_id: string }; Returns: boolean }
+      retry_notification: { Args: { p_id: string }; Returns: boolean }
       run_storefront_analytics_jobs: {
         Args: Record<PropertyKey, never>
         Returns: Json
+      }
+      save_notification_smtp_password: {
+        Args: { p_ciphertext: string; p_company_id: string }
+        Returns: boolean
       }
       search_website: {
         Args: { p_limit?: number; p_q: string; p_slug: string }

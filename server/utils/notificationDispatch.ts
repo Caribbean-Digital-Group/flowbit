@@ -1,0 +1,205 @@
+import { lookup } from 'node:dns/promises'
+import type { H3Event } from 'h3'
+import nodemailer, { type Transporter } from 'nodemailer'
+import {
+  buildNotificationEmail,
+  parseNotificationPayload,
+  type NotificationOutboxEvent
+} from '../../app/utils/notifications'
+import { callStorefrontServiceRpc } from './storefrontStripe'
+import { resolvePublicBaseUrl } from './publicBaseUrl'
+import { decryptSecret, isUsableEncryptionKey } from './secretBox'
+import {
+  classifySendError,
+  isPrivateAddress,
+  readPlatformSmtpConfig,
+  resolveDeliveryPlan,
+  retryDelaySeconds,
+  type ClaimedNotification,
+  type PlatformSmtpConfig
+} from './notificationDelivery'
+
+/**
+ * Despacho de la cola `notification_outbox` (TRY-35).
+ *
+ * 1. `claim_notification_batch` (service_role) toma los avisos listos y los
+ *    marca `sending`, con la configuración de envío de cada empresa.
+ * 2. Por aviso: se decide servidor (Flowbit o SMTP propio), se arma el correo
+ *    con la plantilla de `app/utils/notifications.ts` y se envía con nodemailer.
+ * 3. `complete_notification` lo cierra: `sent`, `skipped` (sin servidor o tope
+ *    diario) o `failed` (con reintento exponencial si el error es temporal).
+ *
+ * Lo invocan la función programada de Netlify y el botón «Enviar prueba».
+ */
+
+export interface NotificationEnv {
+  platform: PlatformSmtpConfig | null
+  encryptionKey: string | null
+  dispatchToken: string
+}
+
+/** Variables de entorno en tiempo de ejecución, con runtimeConfig como respaldo. */
+export const readNotificationEnv = (event: H3Event): NotificationEnv => {
+  const config = useRuntimeConfig(event)
+  const fromConfig = (config.notifications ?? {}) as Record<string, string | undefined>
+  const env: Record<string, string | undefined> = { ...fromConfig }
+  for (const [key, value] of Object.entries(process.env)) {
+    if (key.startsWith('NOTIFICATIONS_') && value) env[key] = value
+  }
+  const key = env.NOTIFICATIONS_ENCRYPTION_KEY
+  return {
+    platform: readPlatformSmtpConfig(env),
+    encryptionKey: isUsableEncryptionKey(key) ? key : null,
+    dispatchToken: env.NOTIFICATIONS_DISPATCH_TOKEN?.trim() ?? ''
+  }
+}
+
+export interface DispatchResult {
+  id: string
+  status: 'sent' | 'skipped' | 'failed' | 'retry'
+  error?: string
+}
+
+/** El nombre del SMTP propio no puede resolver a la red interna (SSRF). */
+const resolvesToPrivateNetwork = async (host: string): Promise<boolean> => {
+  try {
+    const addresses = await lookup(host, { all: true })
+    return addresses.some(a => isPrivateAddress(a.address))
+  } catch {
+    // Si no resuelve, nodemailer fallará con un error claro (ENOTFOUND).
+    return false
+  }
+}
+
+const complete = (
+  event: H3Event,
+  id: string,
+  status: 'sent' | 'skipped' | 'failed',
+  error: string | null,
+  mode: string,
+  retryInSeconds: number | null
+) =>
+  callStorefrontServiceRpc<null>(event, 'complete_notification', {
+    p_id: id,
+    p_status: status,
+    p_error: error,
+    p_delivery_mode: mode,
+    p_retry_in_seconds: retryInSeconds
+  })
+
+export const dispatchNotifications = async (
+  event: H3Event,
+  options: { limit?: number; onlyId?: string | null } = {}
+): Promise<DispatchResult[] | null> => {
+  const env = readNotificationEnv(event)
+  const rows = await callStorefrontServiceRpc<ClaimedNotification[]>(event, 'claim_notification_batch', {
+    p_limit: options.limit ?? 20,
+    p_only_id: options.onlyId ?? null
+  })
+  if (rows === null) return null
+
+  const config = useRuntimeConfig(event)
+  const baseUrl = resolvePublicBaseUrl({
+    siteUrl: config.public.siteUrl,
+    forwardedHost: getHeader(event, 'x-forwarded-host'),
+    host: getHeader(event, 'host'),
+    forwardedProto: getHeader(event, 'x-forwarded-proto')
+  })
+
+  const transports = new Map<string, Transporter>()
+  const results: DispatchResult[] = []
+
+  try {
+    for (const row of rows) {
+      const plan = resolveDeliveryPlan(row, env.platform, ciphertext =>
+        env.encryptionKey ? decryptSecret(ciphertext, env.encryptionKey) : null)
+
+      if (!plan.ok) {
+        await complete(event, row.id, plan.status, plan.reason, plan.mode, null)
+        results.push({ id: row.id, status: plan.status, error: plan.reason })
+        continue
+      }
+
+      if (plan.mode === 'smtp' && await resolvesToPrivateNetwork(plan.transport.host)) {
+        const reason = 'El servidor SMTP apunta a una red interna y no se permite.'
+        await complete(event, row.id, 'failed', reason, plan.mode, null)
+        results.push({ id: row.id, status: 'failed', error: reason })
+        continue
+      }
+
+      const email = buildNotificationEmail({
+        eventType: row.event_type as NotificationOutboxEvent,
+        payload: parseNotificationPayload(row.payload),
+        companyId: row.company_id,
+        companyName: row.company.name,
+        primaryColor: row.company.primary_color,
+        baseUrl
+      })
+
+      let transport = transports.get(plan.transportKey)
+      if (!transport) {
+        transport = nodemailer.createTransport({
+          ...plan.transport,
+          connectionTimeout: 10_000,
+          greetingTimeout: 10_000,
+          socketTimeout: 20_000
+        })
+        transports.set(plan.transportKey, transport)
+      }
+
+      try {
+        await transport.sendMail({
+          from: plan.from,
+          to: row.recipients,
+          ...(plan.replyTo ? { replyTo: plan.replyTo } : {}),
+          subject: email.subject,
+          html: email.html,
+          text: email.text,
+          headers: { 'X-Flowbit-Notification': row.event_type }
+        })
+        await complete(event, row.id, 'sent', null, plan.mode, null)
+        results.push({ id: row.id, status: 'sent' })
+      } catch (error) {
+        const classified = classifySendError(error)
+        // Los correos de prueba no se reintentan: la persona espera el resultado ahora.
+        const retryIn = classified.retry && row.event_type !== 'test' ? retryDelaySeconds(row.attempts) : null
+        await complete(event, row.id, 'failed', classified.message, plan.mode, retryIn)
+        results.push({ id: row.id, status: retryIn !== null && row.attempts < 5 ? 'retry' : 'failed', error: classified.message })
+      }
+    }
+  } finally {
+    for (const transport of transports.values()) transport.close()
+  }
+
+  return results
+}
+
+/** Llama un RPC con el JWT de la persona (el RPC valida su rol en la empresa). */
+export const callUserRpc = async <T>(
+  event: H3Event,
+  accessToken: string,
+  fn: string,
+  args: Record<string, unknown>
+): Promise<{ data: T | null; error: string | null; status: number }> => {
+  const config = useRuntimeConfig(event)
+  const supabaseUrl = String(config.public.supabaseUrl ?? '').replace(/\/$/, '')
+  const publishableKey = String(config.public.supabasePublishableKey ?? '')
+  if (!supabaseUrl || !publishableKey) return { data: null, error: 'Supabase no está configurado', status: 503 }
+
+  const response = await $fetch.raw<T>(`${supabaseUrl}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: {
+      apikey: publishableKey,
+      Authorization: `Bearer ${accessToken}`,
+      'Content-Type': 'application/json'
+    },
+    body: args,
+    timeout: 8000,
+    ignoreResponseError: true
+  })
+  if (response.status >= 200 && response.status < 300) {
+    return { data: (response._data ?? null) as T | null, error: null, status: response.status }
+  }
+  const body = response._data as { message?: string } | undefined
+  return { data: null, error: body?.message ?? `HTTP ${response.status}`, status: response.status }
+}

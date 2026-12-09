@@ -2337,6 +2337,49 @@ export const ARTICLES: DocArticle[] = [
     relatedArticles: ['settings'],
     tags: ['exportar', 'respaldo', 'backup', 'zip', 'csv', 'portabilidad', 'migrar', 'datos', 'descargar']
   },
+  {
+    id: 'email-notifications',
+    routePatterns: ['/admin/notifications'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Notificaciones por correo',
+    viewType: 'config',
+    level: 'basico',
+    isNew: true,
+    summary: 'Recibe un correo cada vez que entra un cobro, llega una solicitud de aprobación o se registra un gasto, con un botón que abre el registro en Flowbit.',
+    description: 'Activa avisos por correo para tu empresa y elige qué eventos los generan: cobros de clientes, pagos a proveedores, solicitudes de aprobación enviadas o resueltas, gastos registrados y gastos pagados. Los correos llegan al correo de la empresa o a la lista de destinatarios que definas, y cada uno trae el botón «Ver en Flowbit» que abre la orden, la solicitud o el gasto. Está en Sistema → Notificaciones.',
+    importance: 'No todos en la empresa entran al panel a diario. Con los avisos por correo el dueño se entera de cada cobro sin abrir Flowbit, un aprobador ve la solicitud en su bandeja aunque no revise la campana, y los gastos no pasan desapercibidos.',
+    tips: [
+      'Lo más fácil es dejar el «Servidor de Flowbit»: no hay que configurar nada y las respuestas a los avisos llegan al correo de tu empresa.',
+      'El servidor de Flowbit tiene un tope diario de correos por empresa. Si tu empresa genera muchos avisos, usa tu propio servidor (SMTP) y no tendrás ese límite.',
+      'Con Gmail necesitas una «contraseña de aplicación» (requiere verificación en dos pasos). Tu contraseña normal de Gmail no funciona.',
+      'Deja vacía la lista de destinatarios para usar el correo de la empresa (Configuración de Empresa). Si escribes correos, solo llegan a esos.',
+      'Usa «Enviar correo de prueba» después de configurar: si algo falla, el mensaje dice qué revisar (usuario, contraseña, puerto o cifrado).',
+      'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
+      'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
+      'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».'
+    ],
+    process: [
+      { step: 1, title: 'Abre Notificaciones', description: 'Ve a Sistema → Notificaciones, o búscalo con Ctrl+K. Solo el propietario o un administrador lo ven.' },
+      { step: 2, title: 'Actívalas y elige eventos', description: 'Enciende «Avisos por correo» y marca los eventos que quieres recibir.' },
+      { step: 3, title: 'Revisa destinatarios', description: 'Deja vacío para usar el correo de la empresa, o escribe hasta 10 correos separados por coma.' },
+      { step: 4, title: 'Elige el servidor', description: 'Servidor de Flowbit (sin configurar nada) o tu propio SMTP: elige tu proveedor (Gmail, Outlook, Zoho, Brevo, Resend), escribe usuario, contraseña y remitente.' },
+      { step: 5, title: 'Guarda y prueba', description: 'Presiona «Guardar» y luego «Enviar correo de prueba». Revisa tu bandeja de entrada y la de spam.' }
+    ],
+    faqs: [
+      { question: '¿Cuánto tarda en llegar un aviso?', answer: 'Los avisos se envían en tandas cada pocos minutos. El correo de prueba sale al momento.' },
+      { question: '¿Dónde queda mi contraseña SMTP?', answer: 'Se guarda cifrada en el servidor y nunca vuelve a mostrarse, ni a ti ni a tu equipo. Para cambiarla, escribe una nueva.' },
+      { question: '¿Por qué el aviso dice «Omitido»?', answer: 'No había destinatarios (la empresa no tiene correo y la lista está vacía) o se alcanzó el tope diario del servidor de Flowbit. Corrige el motivo y presiona «Reintentar».' },
+      { question: 'El enlace abre otra empresa', answer: 'El botón «Ver en Flowbit» cambia solo a la empresa correcta si tienes varias. Si no tienes acceso a esa empresa, verás tu empresa en uso.' }
+    ],
+    relatedModules: [
+      { label: 'Notificaciones', route: '/admin/notifications' },
+      { label: 'Configuración', route: '/admin/settings' }
+    ],
+    relatedArticles: ['settings'],
+    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos']
+  },
 
   // ─── MULTIEMPRESA ─────────────────────────────────────────────────────────────
   {

@@ -55,6 +55,8 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'company', file: 'general/empresa.csv', label: 'Empresa', group: 'general', strategy: 'self' },
   { source: 'partner', file: 'general/contactos.csv', label: 'Contactos', group: 'general', strategy: 'partners' },
   { source: 'rel_partner_company', file: 'general/relaciones_contacto_empresa.csv', label: 'Relaciones contacto–empresa', group: 'general' },
+  { source: 'notification_settings', file: 'general/notificaciones_ajustes.csv', label: 'Ajustes de notificaciones por correo', group: 'general' },
+  { source: 'notification_outbox', file: 'general/notificaciones_historial.csv', label: 'Historial de notificaciones por correo', group: 'general' },
 
   { source: 'crm_lead', file: 'crm/leads.csv', label: 'Leads', group: 'crm' },
   { source: 'crm_lead_stage', file: 'crm/etapas.csv', label: 'Etapas del pipeline', group: 'crm' },
