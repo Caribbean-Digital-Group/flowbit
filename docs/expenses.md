@@ -110,13 +110,13 @@ Migración: `20261205120000_create_expense_budget.sql`.
 | `app/utils/expenses.ts` | Etiquetas y colores de estado, `expenseTotal`, `buildProfitLoss`, niveles y avisos de presupuesto |
 | `app/components/Expense/Form.vue` | Formulario (`ExpenseFormData`, `createEmptyExpenseForm`, `validateExpenseForm`) |
 | `app/components/ExpenseCategory/Form.vue` | Formulario de categoría |
-| `types/expense.types.ts` | Tipos temporales hasta correr `npm run db:types` |
+| `app/utils/expenseRows.ts` | `toExpenseRow()`: valida `expense.status` al leer (un valor desconocido se trata como borrador) |
+| `types/expense.types.ts` | Alias sobre los tipos generados (`Tables<'expense'>`, `Tables<'expense_category'>`); solo estrecha `status` |
 
 Los listados usan `fetchAllRows`, así que no se cortan en 1000 filas.
 
 ## Pendientes tras el merge
 
 1. `npm run db:push` (o el workflow de `main`) para aplicar la migración.
-2. `npm run db:types` y, cuando `database.types.ts` incluya `expense` y
-   `expense_category`, sustituir `types/expense.types.ts` por `Tables<'expense'>` y
-   quitar el cast del cliente en los composables.
+2. `npm run db:types`. Desde TRY-102 los composables usan el cliente sin cast y los tipos
+   generados: si una migración cambia `expense` o `expense_category`, TypeScript marca los usos.

@@ -1,78 +1,33 @@
-import type { Database } from './database.types'
+import type { Tables, TablesInsert, TablesUpdate } from './database.types'
 
 /**
- * Tipos temporales del módulo de Gastos (TRY-10).
+ * Alias de dominio del módulo de Gastos sobre los tipos generados
+ * (`types/database.types.ts`).
  *
- * `types/database.types.ts` aún no incluye las tablas de la migración
- * `20261114120000_create_expense_tables`. Este shim replica el shape que
- * generará Supabase para mantener TypeScript estricto sin `any`.
+ * Las columnas salen siempre de los tipos generados: aquí no se copian. Si una
+ * migración cambia `expense` o `expense_category`, corre `npm run db:types` y
+ * TypeScript marcará los usos que haya que ajustar.
  *
- * Tras correr `npm run db:push && npm run db:types` pueden sustituirse por
- * `Tables<'expense'>`, `Tables<'expense_category'>`, etc., y este archivo
- * puede eliminarse.
+ * Solo se estrecha `expense.status`, que la base guarda como `text` con un
+ * CHECK. Las filas se normalizan al leerlas con `toExpenseRow()`
+ * (`app/utils/expenseRows.ts`).
  *
  * Solo tipos: las constantes viven en `app/utils/expenses.ts`.
  */
 
-type Audit = {
-  active: boolean | null
-  created_at: string | null
-  updated_at: string | null
-  created_by: string | null
-  updated_by: string | null
-}
-
-type Table<Row, Insert, Update> = {
-  Row: Row
-  Insert: Insert
-  Update: Update
-  Relationships: []
-}
-
+/** Estado del gasto. La base guarda `expense.status` como `text` (CHECK draft/approved/paid/cancelled). */
 export type ExpenseStatus = 'draft' | 'approved' | 'paid' | 'cancelled'
 
 // ─── expense_category ───────────────────────────────────────────────────────
 
-export type ExpenseCategoryRow = Audit & {
-  id: string
-  company_id: string
-  name: string
-  description: string | null
-  color: string | null
-}
-
-export type ExpenseCategoryInsert = Partial<ExpenseCategoryRow> & { company_id: string; name: string }
-export type ExpenseCategoryUpdate = Partial<ExpenseCategoryRow>
+export type ExpenseCategoryRow = Tables<'expense_category'>
+export type ExpenseCategoryInsert = TablesInsert<'expense_category'>
+export type ExpenseCategoryUpdate = TablesUpdate<'expense_category'>
 
 // ─── expense ────────────────────────────────────────────────────────────────
 
-export type ExpenseRow = Audit & {
-  id: string
-  company_id: string
-  expense_date: string
-  description: string
-  category_id: string | null
-  partner_id: string | null
-  project_id: string | null
-  payment_method_id: string | null
-  amount: number
-  tax_amount: number
-  currency: string | null
-  reference: string | null
-  notes: string | null
-  status: ExpenseStatus
-  paid_at: string | null
-}
+/** Fila de `expense` ya normalizada: `status` es siempre un estado conocido. */
+export type ExpenseRow = Omit<Tables<'expense'>, 'status'> & { status: ExpenseStatus }
 
-export type ExpenseInsert = Partial<ExpenseRow> & { company_id: string; description: string; amount: number }
-export type ExpenseUpdate = Partial<ExpenseRow>
-
-/** Cliente de Supabase extendido con las tablas de Gastos. */
-export type ExpenseDatabase = Omit<Database, 'public'> & {
-  public: Omit<Database['public'], 'Tables'> & {
-    Tables: Database['public']['Tables'] & {
-      expense_category: Table<ExpenseCategoryRow, ExpenseCategoryInsert, ExpenseCategoryUpdate>
-      expense: Table<ExpenseRow, ExpenseInsert, ExpenseUpdate>
-    }
-  }
-}
+export type ExpenseInsert = Omit<TablesInsert<'expense'>, 'status'> & { status?: ExpenseStatus }
+export type ExpenseUpdate = Omit<TablesUpdate<'expense'>, 'status'> & { status?: ExpenseStatus }

@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  ExpenseDatabase,
   ExpenseInsert,
   ExpenseRow,
   ExpenseStatus,
@@ -17,11 +15,11 @@ export interface ExpenseFilters {
 }
 
 /**
- * Gastos operativos (expense). El cast del cliente es temporal hasta
- * regenerar database.types.ts. Ver docs/expenses.md.
+ * Gastos operativos (expense). Las filas se normalizan con `toExpenseRow()`
+ * para que `status` sea siempre un estado conocido. Ver docs/expenses.md.
  */
 export const useExpense = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<ExpenseDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const fail = (context: string, error: { message: string; code?: string }): null => {
@@ -54,7 +52,7 @@ export const useExpense = () => {
     })
 
     if (error) { fail('fetching expenses', error); return [] }
-    return data
+    return toExpenseRows(data)
   }
 
   /**
@@ -78,7 +76,7 @@ export const useExpense = () => {
       .range(rangeFrom, rangeTo))
 
     if (error) { fail('fetching paid expenses', error); return [] }
-    return data
+    return toExpenseRows(data)
   }
 
   const getById = async (id: string, companyId: string): Promise<ExpenseRow | null> => {
@@ -91,7 +89,7 @@ export const useExpense = () => {
       .eq('company_id', companyId)
       .maybeSingle()
     if (error) return fail('fetching expense', error)
-    return data
+    return data ? toExpenseRow(data) : null
   }
 
   const create = async (companyId: string, payload: Omit<ExpenseInsert, 'company_id'>): Promise<ExpenseRow | null> => {
@@ -103,7 +101,7 @@ export const useExpense = () => {
       .select()
       .single()
     if (error) return fail('creating expense', error)
-    return data
+    return data ? toExpenseRow(data) : null
   }
 
   const update = async (id: string, companyId: string, updates: ExpenseUpdate): Promise<ExpenseRow | null> => {
@@ -117,7 +115,7 @@ export const useExpense = () => {
       .select()
       .single()
     if (error) return fail('updating expense', error)
-    return data
+    return data ? toExpenseRow(data) : null
   }
 
   /** Cambia solo el estado (aprobar, pagar, cancelar). El trigger ajusta `paid_at`. */
