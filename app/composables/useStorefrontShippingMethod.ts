@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  StorefrontDatabase,
   StorefrontShippingMethodRow,
   StorefrontShippingMethodInsert,
   StorefrontShippingMethodUpdate
@@ -8,10 +6,9 @@ import type {
 
 /**
  * CRUD de métodos de envío del storefront (storefront_shipping_method).
- * El cast del cliente es temporal hasta regenerar database.types.ts.
  */
 export const useStorefrontShippingMethod = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<StorefrontDatabase>
+  const supabase = useSupabase()
 
   const getAllByCompany = async (companyId: string): Promise<StorefrontShippingMethodRow[]> => {
     if (!companyId) return []

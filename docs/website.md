@@ -143,7 +143,7 @@ tenant, `robots.txt` con un `Sitemap:` por sitio activo y `Disallow` de la
 búsqueda, portada de cada sitio en el sitemap raíz, RSS.
 
 ### Tipos
-`types/website.types.ts` es un shim (patrón `StorefrontDatabase`) hasta
+`types/website.types.ts` es un shim (esquema copiado que extiende `Database`) hasta
 regenerar `npm run db:types`; los RPCs se llaman con cast `as never`.
 
 ## Archivos principales
