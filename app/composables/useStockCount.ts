@@ -1,10 +1,9 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   ApplyStockCountResult,
-  StockCountDatabase,
   StockCountLineRow,
   StockCountRow
 } from '~/types/stockCount.types'
+import { parseApplyStockCountResult, toStockCountRow } from '~/utils/stockCountRows'
 
 /** Conteo con nombres resueltos para el listado. */
 export interface StockCountListItem extends StockCountRow {
@@ -31,11 +30,11 @@ export interface StockCountCategoryOption {
 /**
  * Conteo físico de inventario (TRY-42). Las tablas solo se escriben por RPC
  * (`start_stock_count`, `set_stock_count_line`, `apply_stock_count`,
- * `cancel_stock_count`). El cast del cliente es temporal hasta regenerar
- * `database.types.ts`. Documentado en `docs/inventory.md` («Conteo físico»).
+ * `cancel_stock_count`). Usa los tipos generados; las filas se normalizan con
+ * `toStockCountRow()`. Documentado en `docs/inventory.md` («Conteo físico»).
  */
 export const useStockCount = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<StockCountDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const fail = (context: string, error: { message: string; code?: string }): null => {
@@ -87,7 +86,7 @@ export const useStockCount = () => {
     const categories = new Map((categoriesResult.data ?? []).map((c) => [c.id, c.name]))
 
     return counts.map((count) => ({
-      ...count,
+      ...toStockCountRow(count),
       warehouseName: warehouses.get(count.warehouse_id) ?? '—',
       categoryName: count.category_id ? categories.get(count.category_id) ?? null : null,
       totalLines: progress.get(count.id)?.total ?? 0,
@@ -111,7 +110,7 @@ export const useStockCount = () => {
     if (error) return fail('fetching stock count', error)
     if (!data) return null
     const { data: wh } = await supabase.from('warehouse').select('name').eq('id', data.warehouse_id).maybeSingle()
-    return { ...data, warehouseName: wh?.name ?? '—', categoryName: null, totalLines: 0, countedLines: 0 }
+    return { ...toStockCountRow(data), warehouseName: wh?.name ?? '—', categoryName: null, totalLines: 0, countedLines: 0 }
   }
 
   const getLines = async (count: Pick<StockCountRow, 'id' | 'company_id' | 'warehouse_id'>): Promise<StockCountLineView[]> => {
@@ -176,8 +175,8 @@ export const useStockCount = () => {
     lastError.value = null
     const { data, error } = await supabase.rpc('start_stock_count', {
       p_warehouse_id: warehouseId,
-      p_category_id: categoryId,
-      p_notes: notes
+      p_category_id: categoryId ?? undefined,
+      p_notes: notes ?? undefined
     })
     if (error) return fail('starting stock count', error)
     return data
@@ -185,7 +184,9 @@ export const useStockCount = () => {
 
   const setCounted = async (lineId: string, counted: number | null): Promise<boolean> => {
     lastError.value = null
-    const { error } = await supabase.rpc('set_stock_count_line', { p_line_id: lineId, p_counted: counted })
+    // El generador de Supabase no marca parámetros anulables, pero la función sí
+    // acepta NULL en p_counted: es «borrar el conteo» de la línea.
+    const { error } = await supabase.rpc('set_stock_count_line', { p_line_id: lineId, p_counted: counted as number })
     if (error) { fail('saving counted quantity', error); return false }
     return true
   }
@@ -197,7 +198,12 @@ export const useStockCount = () => {
       p_uncounted_as_zero: uncountedAsZero
     })
     if (error) return fail('applying stock count', error)
-    return data
+    const result = parseApplyStockCountResult(data)
+    if (!result) {
+      lastError.value = 'El ajuste se aplicó, pero la respuesta no tiene el formato esperado. Recarga la página.'
+      console.error('Unexpected apply_stock_count result:', data)
+    }
+    return result
   }
 
   const cancelCount = async (countId: string): Promise<boolean> => {

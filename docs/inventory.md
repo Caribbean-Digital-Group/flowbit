@@ -181,6 +181,12 @@ cantidades en 0 cuando llegan nulos y semáforo validado; si llega un estado
 desconocido se recalcula con la misma regla de la vista (probado en
 `tests/utils/inventoryRows.test.ts`).
 
+El conteo físico sigue el mismo criterio desde TRY-105: `useStockCount` usa
+`Tables<'stock_count'>` y `Tables<'stock_count_line'>` sin cast.
+`app/utils/stockCountRows.ts` valida `stock_count.status` (un estado desconocido
+se muestra como cancelado, de solo lectura) y el JSON de `apply_stock_count`
+(probado en `tests/utils/stockCountRows.test.ts`).
+
 ## Archivos
 
 | Capa | Archivos |
