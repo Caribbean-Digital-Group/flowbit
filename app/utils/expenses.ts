@@ -225,3 +225,166 @@ export const buildProfitLoss = ({ from, to, monthly, expenses }: BuildProfitLoss
 
   return { rows: list, totals, categories }
 }
+
+// ─── Presupuestos por categoría (TRY-92) ────────────────────────────────────
+//
+// Ejercido = la misma cifra del estado de resultados: gastos pagados, por su
+// total con IVA, en el mes de su fecha de pago. Un presupuesto de 0 equivale
+// a «sin presupuesto».
+
+/** Umbrales de aviso, en porcentaje del presupuesto del mes. */
+export const EXPENSE_BUDGET_THRESHOLDS = [80, 100] as const
+
+export type ExpenseBudgetThreshold = typeof EXPENSE_BUDGET_THRESHOLDS[number]
+
+/** `none` sin presupuesto · `ok` < 80 % · `warning` ≥ 80 % · `over` ≥ 100 %. */
+export type ExpenseBudgetLevel = 'none' | 'ok' | 'warning' | 'over'
+
+export const EXPENSE_BUDGET_LEVEL_LABELS: Record<ExpenseBudgetLevel, string> = {
+  none: 'Sin presupuesto',
+  ok: 'En presupuesto',
+  warning: 'Cerca del límite',
+  over: 'Presupuesto agotado'
+}
+
+/** Clases literales de la barra de avance por nivel. */
+export const EXPENSE_BUDGET_BAR_CLASSES: Record<ExpenseBudgetLevel, string> = {
+  none: 'bg-slate-300',
+  ok: 'bg-emerald-500',
+  warning: 'bg-amber-500',
+  over: 'bg-rose-500'
+}
+
+/** Clases literales del texto del porcentaje por nivel. */
+export const EXPENSE_BUDGET_TEXT_CLASSES: Record<ExpenseBudgetLevel, string> = {
+  none: 'text-slate-400',
+  ok: 'text-emerald-700',
+  warning: 'text-amber-700',
+  over: 'text-rose-600'
+}
+
+/** Porcentaje ejercido (0–∞), o `null` si no hay presupuesto. */
+export const budgetUsage = (spent: number, budget: number): number | null => {
+  const b = Number(budget) || 0
+  if (b <= 0) return null
+  return Math.round(((Number(spent) || 0) / b) * 1000) / 10
+}
+
+/**
+ * Mayor umbral alcanzado (80 o 100), o `null` si no se alcanzó ninguno.
+ * Compara sin redondear: 799.99 de 1000 todavía no llega al 80 %.
+ */
+export const budgetThresholdReached = (spent: number, budget: number): ExpenseBudgetThreshold | null => {
+  const b = Number(budget) || 0
+  if (b <= 0) return null
+  const s = Number(spent) || 0
+  let reached: ExpenseBudgetThreshold | null = null
+  for (const t of EXPENSE_BUDGET_THRESHOLDS) if (s * 100 >= t * b) reached = t
+  return reached
+}
+
+export const budgetLevel = (spent: number, budget: number): ExpenseBudgetLevel => {
+  if ((Number(budget) || 0) <= 0) return 'none'
+  const reached = budgetThresholdReached(spent, budget)
+  if (reached === 100) return 'over'
+  if (reached === 80) return 'warning'
+  return 'ok'
+}
+
+/** Llave `YYYY-MM` de un año y mes (mes 1–12). */
+export const budgetMonthKey = (year: number, month: number): string =>
+  `${year}-${String(month).padStart(2, '0')}`
+
+/** Mes anterior de un año y mes (mes 1–12). */
+export const previousBudgetMonth = (year: number, month: number): { year: number; month: number } =>
+  month <= 1 ? { year: year - 1, month: 12 } : { year, month: month - 1 }
+
+export interface ExpenseBudgetInput {
+  categoryId: string
+  year: number
+  month: number
+  amount: number
+}
+
+/**
+ * Copia los presupuestos de un mes a otro. Devuelve las celdas del mes destino
+ * (solo las categorías con presupuesto > 0 en el mes de origen).
+ */
+export const copyBudgetMonth = (
+  budgets: ExpenseBudgetInput[],
+  from: { year: number; month: number },
+  to: { year: number; month: number }
+): ExpenseBudgetInput[] => {
+  const byCategory = new Map<string, number>()
+  for (const b of budgets) {
+    if (b.year !== from.year || b.month !== from.month) continue
+    const amount = Number(b.amount) || 0
+    if (amount <= 0) continue
+    byCategory.set(b.categoryId, roundMoney((byCategory.get(b.categoryId) ?? 0) + amount))
+  }
+  return [...byCategory.entries()].map(([categoryId, amount]) => ({
+    categoryId,
+    year: to.year,
+    month: to.month,
+    amount
+  }))
+}
+
+/**
+ * Suma de presupuestos por categoría dentro de un rango de meses `YYYY-MM`
+ * (ambos incluidos). Sirve para la columna «Presupuesto» del estado de resultados.
+ */
+export const sumBudgetsInRange = (
+  budgets: ExpenseBudgetInput[],
+  fromMonth: string,
+  toMonth: string
+): Record<string, number> => {
+  const totals: Record<string, number> = {}
+  for (const b of budgets) {
+    const key = budgetMonthKey(b.year, b.month)
+    if (key < fromMonth || key > toMonth) continue
+    const amount = Number(b.amount) || 0
+    if (amount <= 0) continue
+    addTo(totals, b.categoryId, amount)
+  }
+  return totals
+}
+
+export interface ExpenseBudgetStatusInput {
+  categoryId: string
+  categoryName: string
+  budget: number
+  spent: number
+}
+
+export interface ExpenseBudgetAlert {
+  categoryId: string
+  categoryName: string
+  threshold: ExpenseBudgetThreshold
+  usage: number
+  budget: number
+  spent: number
+}
+
+/**
+ * Avisos de la campana para un mes: una entrada por categoría con el mayor
+ * umbral alcanzado (80 % o 100 %). Así cada umbral se avisa una sola vez y el
+ * aviso del 100 % sustituye al del 80 %. Ordenados de mayor a menor avance.
+ */
+export const buildBudgetAlerts = (rows: ExpenseBudgetStatusInput[]): ExpenseBudgetAlert[] =>
+  rows
+    .map((row) => {
+      const threshold = budgetThresholdReached(row.spent, row.budget)
+      const usage = budgetUsage(row.spent, row.budget)
+      if (threshold === null || usage === null) return null
+      return {
+        categoryId: row.categoryId,
+        categoryName: row.categoryName,
+        threshold,
+        usage,
+        budget: roundMoney(Number(row.budget) || 0),
+        spent: roundMoney(Number(row.spent) || 0)
+      }
+    })
+    .filter((a): a is ExpenseBudgetAlert => a !== null)
+    .sort((a, b) => b.usage - a.usage || a.categoryName.localeCompare(b.categoryName, 'es'))

@@ -173,6 +173,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Estados del gasto', description: 'Borrador, aprobado, pagado o cancelado. Solo los pagados cuentan en el resultado.' },
       { title: 'Categorías de gasto', description: 'Define las tuyas (renta, servicios, publicidad…) con un color para identificarlas.' },
       { title: 'Estado de resultados', description: 'Ingresos cobrados, compras pagadas, gastos y resultado por mes, con desglose por categoría.' },
+      { title: 'Presupuestos por categoría', description: 'Define un tope mensual por categoría, ve el porcentaje usado y recibe un aviso al llegar al 80 % y al 100 %.' },
       { title: 'Filtros y exportación', description: 'Filtra por estado, categoría y fechas, y exporta los gastos o el estado de resultados a CSV.' },
       { title: 'Gastos por proyecto', description: 'Liga un gasto a un proyecto para saber cuánto te costó.' }
     ],
@@ -186,7 +187,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Qué gastos cuentan en el resultado?', answer: 'Solo los que están marcados como pagados, en el mes de su fecha de pago. Los borradores, los aprobados sin pagar y los cancelados no cuentan.' },
       { question: '¿Flowbit lee mis facturas del SAT?', answer: 'No. Los gastos se capturan a mano con el folio del comprobante; Flowbit no descarga ni timbra CFDI.' }
     ],
-    manualArticles: ['expenses-list', 'expenses-create', 'expense-categories-list', 'profit-loss-report'],
+    manualArticles: ['expenses-list', 'expenses-create', 'expense-categories-list', 'expense-budgets', 'profit-loss-report'],
     related: ['ventas', 'proyectos', 'aprobaciones']
   },
   {

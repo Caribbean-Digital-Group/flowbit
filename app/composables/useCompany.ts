@@ -1,7 +1,14 @@
 import type { Tables, TablesUpdate } from '~/types/database.types'
+import type { CompanyMembershipAction } from '~/utils/company'
 
 type Company = Tables<'company'>
 type CompanyUpdate = TablesUpdate<'company'>
+
+export interface ArchivedCompany {
+  id: string
+  name: string
+  archivedAt: string | null
+}
 
 export const useCompany = () => {
   const supabase = useSupabase()
@@ -85,10 +92,67 @@ export const useCompany = () => {
     return true
   }
 
+  /**
+   * Llama a `leave_company`, `archive_company` o `restore_company` (TRY-78).
+   * Devuelve `null` si salió bien o el mensaje de error para la UI.
+   */
+  const runMembershipAction = async (
+    action: CompanyMembershipAction,
+    companyId: string
+  ): Promise<string | null> => {
+    const fn = `${action}_company`
+    const { error } = await supabase.rpc(
+      fn as never,
+      { p_company_id: companyId } as never
+    ) as { error: { code?: string; message?: string; hint?: string | null } | null }
+
+    if (error) {
+      console.error(`Error calling ${fn}:`, error)
+      return describeCompanyMembershipError(action, error)
+    }
+    return null
+  }
+
+  /** Deja una empresa a la que pertenece la persona con sesión. */
+  const leaveCompany = (companyId: string) => runMembershipAction('leave', companyId)
+
+  /** Archiva una empresa propia (solo owners). Los datos no se borran. */
+  const archiveCompany = (companyId: string) => runMembershipAction('archive', companyId)
+
+  /** Restaura una empresa archivada (solo owners, respeta el límite). */
+  const restoreCompany = (companyId: string) => runMembershipAction('restore', companyId)
+
+  /** Empresas archivadas de las que la persona con sesión es owner. */
+  const getArchivedCompanies = async (): Promise<ArchivedCompany[]> => {
+    const { data, error } = await supabase.rpc(
+      'get_archived_companies' as never,
+      {} as never
+    ) as {
+      data: { company_id: string; name: string; archived_at: string | null }[] | null
+      error: { code?: string; message?: string } | null
+    }
+
+    if (error) {
+      // Sin la migración aplicada no hay archivadas que mostrar
+      if (error.code !== 'PGRST202') console.error('Error fetching archived companies:', error)
+      return []
+    }
+
+    return (data ?? []).map(row => ({
+      id: row.company_id,
+      name: row.name,
+      archivedAt: row.archived_at
+    }))
+  }
+
   return {
     getCompanyById,
     updateCompany,
     createCompany,
-    setDefaultCompany
+    setDefaultCompany,
+    leaveCompany,
+    archiveCompany,
+    restoreCompany,
+    getArchivedCompanies
   }
 }

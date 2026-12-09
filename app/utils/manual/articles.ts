@@ -176,7 +176,8 @@ export const ARTICLES: DocArticle[] = [
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
       'Los socios archivados no aparecen en listados activos pero conservan su historial completo.',
-      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.'
+      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
+      'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
     ],
     relatedModules: [
       { label: 'Crear Socio', route: '/admin/partners/create' },
@@ -742,9 +743,10 @@ export const ARTICLES: DocArticle[] = [
     relatedModules: [
       { label: 'Nuevo gasto', route: '/admin/expenses/create' },
       { label: 'Categorías de gasto', route: '/admin/expense-categories' },
+      { label: 'Presupuestos de gasto', route: '/admin/expense-budgets' },
       { label: 'Estado de resultados', route: '/admin/reports/profit-loss' }
     ],
-    relatedArticles: ['expenses-create', 'expense-categories-list', 'profit-loss-report'],
+    relatedArticles: ['expenses-create', 'expense-categories-list', 'expense-budgets', 'profit-loss-report'],
     tags: ['gastos', 'egresos', 'renta', 'servicios', 'proveedores', 'comprobante', 'csv']
   },
   {
@@ -857,8 +859,48 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' },
       { label: 'Órdenes', route: '/admin/orders' }
     ],
-    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list'],
+    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list', 'expense-budgets'],
     tags: ['estado de resultados', 'utilidad', 'pérdidas y ganancias', 'gastos', 'ingresos', 'reporte']
+  },
+  {
+    id: 'expense-budgets',
+    routePatterns: ['/admin/expense-budgets'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Presupuestos de gasto',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Define cuánto puedes gastar por categoría cada mes y entérate antes de pasarte.',
+    description: 'Cuadrícula de categorías de gasto por los doce meses del año. En cada celda capturas el presupuesto del mes y debajo ves lo ejercido (gastos pagados con IVA) con el porcentaje usado. El botón «Copiar del mes anterior» repite los montos del mes previo en el mes que elijas.',
+    importance: 'El estado de resultados te dice cuánto gastaste; el presupuesto te dice si eso estuvo bien. Con un tope por categoría sabes a mitad de mes cuánto te queda para publicidad, papelería o mantenimiento, y no te enteras de que te pasaste hasta el cierre.',
+    tips: [
+      'Lo ejercido es la misma cifra del estado de resultados: gastos en estado «Pagado», con IVA, en el mes de su fecha de pago. Captura el presupuesto también con IVA.',
+      'Verde es menos del 80 %, ámbar desde el 80 % y rojo al llegar al 100 % del presupuesto del mes.',
+      'La campana avisa al owner y a los administradores cuando una categoría llega al 80 % y otra vez al 100 % del mes en curso.',
+      'Empieza por las categorías que más se te van de las manos (publicidad, viáticos, mantenimiento); no hace falta presupuestar todas.',
+      'Captura enero, revisa los montos y usa «Copiar del mes anterior» mes por mes: en pocos clics tienes el año completo.',
+      'Para quitar un presupuesto deja la celda vacía y guarda.'
+    ],
+    process: [
+      { step: 1, title: 'Crea tus categorías', description: 'Si todavía no las tienes, da de alta renta, servicios, publicidad… en Categorías de gasto.' },
+      { step: 2, title: 'Captura los montos', description: 'Escribe el presupuesto de cada categoría en el mes que corresponde. Las celdas con cambios se marcan en azul.' },
+      { step: 3, title: 'Guarda', description: 'Pulsa «Guardar cambios». Desde ese momento el estado de resultados muestra la columna de presupuesto.' },
+      { step: 4, title: 'Da seguimiento', description: 'Revisa el porcentaje usado debajo de cada monto o en el estado de resultados, y atiende los avisos de la campana.' }
+    ],
+    faqs: [
+      { question: '¿Quién puede editar el presupuesto?', answer: 'Solo el owner y los administradores de la empresa. El resto del equipo puede consultarlo.' },
+      { question: '¿Cuentan los gastos aprobados que aún no pago?', answer: 'No. Igual que en el estado de resultados, solo cuentan los gastos pagados. Un gasto aprobado es un compromiso, todavía no sale dinero.' },
+      { question: '¿El presupuesto bloquea nuevos gastos?', answer: 'No. Es una herramienta de control: avisa, pero nunca impide registrar un gasto.' }
+    ],
+    relatedModules: [
+      { label: 'Estado de resultados', route: '/admin/reports/profit-loss' },
+      { label: 'Gastos', route: '/admin/expenses' },
+      { label: 'Categorías de gasto', route: '/admin/expense-categories' }
+    ],
+    relatedArticles: ['profit-loss-report', 'expenses-list', 'expense-categories-list'],
+    tags: ['presupuesto', 'gastos', 'control', 'tope', 'categorías', 'aviso', 'ejercido']
   },
   {
     id: 'receivables-aging',
@@ -879,7 +921,9 @@ export const ARTICLES: DocArticle[] = [
       'Cambia a «Por pagar (proveedores)» para ver tus compras pendientes de pago con la misma antigüedad.',
       'Imprime el estado de cuenta (o guárdalo como PDF) y envíalo al cliente antes de llamarle.',
       'Las cifras salen del libro de cobros: al registrar un abono en la orden, el reporte se actualiza solo.',
-      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.'
+      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.',
+      'El badge «Vencido» también aparece en el listado de Contactos y en el selector de clientes del punto de venta: antes de venderle a crédito, revisa si ya te debe.',
+      'Si quieres que el límite de crédito sea una regla y no solo un aviso, activa «Bloquear órdenes que excedan el límite de crédito» en Configuración (solo owner o admin). Un owner o admin puede autorizar una venta puntual con «Confirmar de todos modos».'
     ],
     process: [
       { step: 1, title: 'Revisa el total vencido', description: 'Las tarjetas superiores muestran cuánto está al corriente, cuánto vencido y cuánto tiene más de 90 días.' },
@@ -906,7 +950,11 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿El límite de crédito impide venderle a un cliente?',
-        answer: 'No. Es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+        answer: 'Por defecto no: es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el owner o un admin activa «Bloquear órdenes que excedan el límite de crédito» en Configuración, esa venta ya no se puede confirmar: el sistema explica cuánto se pasa y solo un owner o admin puede autorizarla con «Confirmar de todos modos». Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+      },
+      {
+        question: '¿El bloqueo por límite de crédito afecta al punto de venta o a las compras?',
+        answer: 'No. Solo aplica al confirmar órdenes de venta desde el panel. Los tickets del punto de venta se cobran al momento y no dejan saldo; las compras no generan cuentas por cobrar. Tampoco frena a un cliente que acepta en línea una cotización que ya le compartiste.'
       }
     ],
     relatedModules: [
@@ -916,7 +964,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' }
     ],
     relatedArticles: ['sales-report', 'orders-detail', 'partners-list'],
-    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes']
+    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes', 'límite de crédito', 'bloqueo']
   },
 
   // ─── PICKINGS ─────────────────────────────────────────────────────────────────
@@ -2264,7 +2312,7 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Con una sola cuenta puedes llevar varias empresas, cada una con sus propios datos, y cambiar entre ellas desde el encabezado.',
-    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión y entras a su configuración o a su equipo. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
+    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión, entras a su configuración o a su equipo, sales de las que ya no usas y archivas las propias que no necesitas. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
     importance: 'Si tienes más de un negocio, o llevas la administración de varios clientes, no necesitas una cuenta por cada uno. Entras una vez y cambias de empresa en un clic, sin riesgo de mezclar información.',
     tips: [
       'El selector de empresa del encabezado también tiene los accesos «Mis empresas» y «Nueva empresa».',
@@ -2273,7 +2321,9 @@ export const ARTICLES: DocArticle[] = [
       'Una empresa nueva empieza vacía. Al entrar verás «Primeros pasos» en el dashboard para configurarla.',
       'Al crear una empresa quedas como propietario. Invita a tu equipo desde Equipo: cada empresa tiene sus propios miembros y roles.',
       'Puedes tener hasta 10 empresas propias. Las empresas a las que te invitan no cuentan para ese límite.',
-      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.'
+      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.',
+      '¿Creaste una empresa de prueba? Archívala: desaparece del selector y libera un lugar de tu límite, sin borrar nada. La restauras desde la sección «Archivadas».',
+      'Si te invitaron a una empresa y ya no colaboras con ella, pulsa «Salir». Para volver, alguien del equipo tiene que invitarte de nuevo.'
     ],
     fields: [
       { label: 'Nombre', required: true, type: 'text', description: 'Nombre con el que identificas la empresa (2 a 120 caracteres). Aparece en el selector del encabezado.' },
@@ -2301,7 +2351,15 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Puedo eliminar una empresa?',
-        answer: 'Todavía no desde el panel. Si creaste una empresa por error, simplemente no la uses; no afecta a las demás.'
+        answer: 'Puedes archivarla, si eres propietario. Una empresa archivada desaparece del selector para todo su equipo y deja de contar para tu límite de 10, pero sus datos se conservan: la restauras en un clic desde «Archivadas». No se borra definitivamente para que nadie pierda información por error.'
+      },
+      {
+        question: '¿Cómo salgo de una empresa a la que me invitaron?',
+        answer: 'En Mis empresas pulsa «Salir» en la tarjeta de esa empresa. Si eres el único propietario no podrás salir: primero da el rol de propietario a otra persona en Equipo, o archiva la empresa.'
+      },
+      {
+        question: '¿Por qué no veo los botones «Salir» y «Archivar»?',
+        answer: 'Aparecen cuando tienes más de una empresa activa. Flowbit no te deja sin ninguna empresa: crea o restaura otra antes.'
       },
       {
         question: '¿Qué diferencia hay entre «En uso» y «Predeterminada»?',
@@ -2314,7 +2372,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Equipo', route: '/admin/team' }
     ],
     relatedArticles: ['settings'],
-    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector']
+    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector', 'archivar empresa', 'salir de empresa', 'restaurar']
   },
 
   // ─── MANUAL ───────────────────────────────────────────────────────────────────

@@ -10,6 +10,7 @@ import type { ApprovalActivityRow } from '~/types/approval.types'
 import { APPROVAL_ACTIVITY_LABELS } from '~/utils/approvals'
 import type { ValleMissionRow } from '~/types/valle.types'
 import { isMissionOverdue, missionDifficultyLabel, missionDueLabel } from '~/utils/valle/missions'
+import type { ExpenseBudgetAlert } from '~/utils/expenses'
 
 type TaskViewRow = Database['public']['Views']['v_project_tasks']['Row']
 type CrmActivityViewRow = Database['public']['Views']['v_crm_activities']['Row']
@@ -62,12 +63,15 @@ const { getMyInvitations, respondInvitation } = useMembership()
 const { getUnseenQuoteResponses } = useOrderQuote()
 // Misiones de Valle Bit asignadas a la persona (TRY-81)
 const { getAssignedOpen: getAssignedMissions } = useValleMission()
+// Presupuestos de gasto del mes que llegaron al 80 % o al 100 % (TRY-92)
+const { getMonthStatus: getBudgetMonthStatus } = useExpenseBudget()
 
 const assignedTasksPreview = ref<TaskViewRow[]>([])
 const pendingApprovalsPreview = ref<ApprovalActivityRow[]>([])
 const crmActivitiesPreview = ref<CrmActivityViewRow[]>([])
 const quoteResponsesPreview = ref<QuoteResponseNotice[]>([])
 const missionsPreview = ref<ValleMissionRow[]>([])
+const budgetAlertsPreview = ref<ExpenseBudgetAlert[]>([])
 const isTaskNotifOpen = ref(false)
 const isLoadingAssignedTasks = ref(false)
 const taskNotifRef = ref<HTMLElement | null>(null)
@@ -117,6 +121,7 @@ const taskNotifBadgeTotal = computed(
     + openCrmActivityCount.value
     + quoteResponsesPreview.value.length
     + missionsPreview.value.length
+    + budgetAlertsPreview.value.length
 )
 
 const notificationBadgeLabel = computed(() => {
@@ -134,18 +139,30 @@ async function refreshTaskNotifPanel() {
     crmActivitiesPreview.value = []
     quoteResponsesPreview.value = []
     missionsPreview.value = []
+    budgetAlertsPreview.value = []
     return
   }
   isLoadingAssignedTasks.value = true
   try {
-    const [tasks, approvals, activities, quoteResponses, missions] = await Promise.all([
+    const now = new Date()
+    const [tasks, approvals, activities, quoteResponses, missions, budgetStatus] = await Promise.all([
       getAssignedTasksForPartner(partnerId, companyId),
       getOpenApprovalActivities(companyId, partnerId, 30),
       getActivitiesByCompany(companyId),
       getUnseenQuoteResponses(companyId),
-      getAssignedMissions(companyId, partnerId)
+      getAssignedMissions(companyId, partnerId),
+      // Solo owner/admin administra el presupuesto: a ellos va el aviso.
+      authStore.isSelectedCompanyAdmin
+        ? getBudgetMonthStatus(companyId, now.getFullYear(), now.getMonth() + 1)
+        : Promise.resolve([])
     ])
     missionsPreview.value = missions
+    budgetAlertsPreview.value = buildBudgetAlerts(budgetStatus.map(row => ({
+      categoryId: row.category_id,
+      categoryName: row.category_name,
+      budget: row.budget,
+      spent: row.spent
+    })))
     assignedTasksPreview.value = tasks
     quoteResponsesPreview.value = quoteResponses
     pendingApprovalsPreview.value = approvals
@@ -226,6 +243,23 @@ function formatActivityScheduleShort(date: string | null): string {
 function openQuoteResponseFromNotif(notice: QuoteResponseNotice) {
   closeTaskNotif()
   navigateTo(`/admin/orders/${notice.id}`)
+}
+
+function openBudgetAlertFromNotif() {
+  closeTaskNotif()
+  navigateTo('/admin/expense-budgets')
+}
+
+function formatBudgetMoney(value: number): string {
+  try {
+    return new Intl.NumberFormat('es-MX', {
+      style: 'currency',
+      currency: selectedCompany.value?.currency || 'MXN',
+      maximumFractionDigits: 0
+    }).format(value)
+  } catch {
+    return value.toFixed(0)
+  }
 }
 
 function openMissionFromNotif() {
@@ -524,6 +558,14 @@ const menuGroups: MenuGroup[] = [
         to: '/admin/payment-methods',
         iconPaths: [
           'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z'
+        ]
+      },
+      {
+        title: 'Presupuestos de gasto',
+        to: '/admin/expense-budgets',
+        iconPaths: [
+          'M11 3.055A9.001 9.001 0 1020.945 13H11V3.055z',
+          'M20.488 9H15V3.512A9.025 9.025 0 0120.488 9z'
         ]
       },
       {
@@ -1390,6 +1432,35 @@ const handleLogout = async () => {
                                   {{ missionDueLabel(mission, localDateKey()) }}
                                 </span>
                               </div>
+                            </button>
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div v-if="budgetAlertsPreview.length > 0" class="border-t border-slate-100 pt-3">
+                        <p class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          Presupuestos del mes
+                        </p>
+                        <ul class="space-y-1">
+                          <li v-for="alert in budgetAlertsPreview" :key="alert.categoryId">
+                            <button
+                              type="button"
+                              class="w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition hover:border-amber-100 hover:bg-amber-50/60"
+                              @click="openBudgetAlertFromNotif"
+                            >
+                              <p class="text-sm font-medium text-slate-900">
+                                {{ alert.categoryName }}
+                                {{ alert.threshold === 100 ? 'agotó su presupuesto' : 'llegó al 80 % del presupuesto' }}
+                              </p>
+                              <p class="mt-0.5 text-xs text-slate-500 truncate">
+                                {{ formatBudgetMoney(alert.spent) }} de {{ formatBudgetMoney(alert.budget) }}
+                              </p>
+                              <span
+                                class="mt-1.5 inline-block rounded-md px-1.5 py-0.5 text-[10px] font-semibold"
+                                :class="alert.threshold === 100 ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-800'"
+                              >
+                                {{ Math.round(alert.usage) }} % usado
+                              </span>
                             </button>
                           </li>
                         </ul>

@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   MAX_OWNED_COMPANIES,
+  canArchiveCompany,
   canCreateCompany,
+  canLeaveOrArchive,
   companyRoleLabel,
   countOwnedCompanies,
+  describeCompanyMembershipError,
   describeCreateCompanyError,
   sortCompanyEntries,
   validateCompanyName,
@@ -90,5 +93,50 @@ describe('describeCreateCompanyError', () => {
   it('cae a un mensaje genérico', () => {
     expect(describeCreateCompanyError(null)).toContain('No se pudo crear')
     expect(describeCreateCompanyError({ code: 'XX000', message: 'detalle interno' })).not.toContain('detalle interno')
+  })
+})
+
+describe('canLeaveOrArchive', () => {
+  it('no permite quedarse sin empresas', () => {
+    expect(canLeaveOrArchive([])).toBe(false)
+    expect(canLeaveOrArchive([entry('a', 'A')])).toBe(false)
+  })
+
+  it('permite salir o archivar con dos o más empresas', () => {
+    expect(canLeaveOrArchive([entry('a', 'A'), entry('b', 'B', 'member')])).toBe(true)
+  })
+})
+
+describe('canArchiveCompany', () => {
+  it('solo la owner archiva', () => {
+    expect(canArchiveCompany('owner')).toBe(true)
+    expect(canArchiveCompany('admin')).toBe(false)
+    expect(canArchiveCompany('member')).toBe(false)
+  })
+})
+
+describe('describeCompanyMembershipError', () => {
+  it('explica la última owner y la única empresa', () => {
+    expect(describeCompanyMembershipError('leave', { hint: 'last_owner' })).toContain('única persona propietaria')
+    expect(describeCompanyMembershipError('archive', { hint: 'last_company' })).toContain('única empresa activa')
+  })
+
+  it('menciona el límite al restaurar', () => {
+    expect(describeCompanyMembershipError('restore', { hint: 'company_limit_reached' }))
+      .toContain(String(MAX_OWNED_COMPANIES))
+  })
+
+  it('avisa si falta la migración', () => {
+    expect(describeCompanyMembershipError('leave', { code: 'PGRST202' })).toContain('migración')
+  })
+
+  it('usa el mensaje de permisos de la base', () => {
+    expect(describeCompanyMembershipError('archive', { code: '42501', message: 'Solo una persona propietaria puede archivar la empresa' }))
+      .toBe('Solo una persona propietaria puede archivar la empresa')
+  })
+
+  it('tiene un mensaje genérico por acción', () => {
+    expect(describeCompanyMembershipError('restore', null)).toBe('No se pudo restaurar la empresa. Intenta de nuevo.')
+    expect(describeCompanyMembershipError('leave', { code: 'XX000' })).toBe('No se pudo salir de la empresa. Intenta de nuevo.')
   })
 })

@@ -129,14 +129,18 @@ flowbit/
 | Cotizaciones en línea (enlace público, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
+| Presupuestos de gasto (categoría × mes, avance y aviso al 80 %/100 % en la campana) | `/admin/expense-budgets` | `useExpenseBudget` |
 | Estado de resultados | `/admin/reports/profit-loss` | `useSalesReport`, `useExpense`, `useExpenseCategory` |
-| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» y aviso de límite de crédito en contacto y venta) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables` |
+| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» en contacto, listado de contactos, POS y venta; aviso de límite de crédito y bloqueo opcional por empresa al confirmar, en `/admin/settings`) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables`, `useSalesSettings` |
 
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+>
+> Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
+> owner/admin autorizan con `p_override_credit_limit`. No aplica a compras, POS, tienda ni cotización aceptada (`docs/sales-flow-analysis.md` §13).
 >
 > Archivar órdenes: `order.active` solo cambia por los RPC `archive_order` / `unarchive_order` (owner/admin, solo órdenes cerradas).
 > Una archivada es de solo lectura y la excluyen `v_revenue_ledger`, KPIs, tablero y cartera; los listados filtran `active` (`docs/sales-flow-analysis.md` §12).
@@ -268,7 +272,7 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Equipo | `/admin/team` | `useMembership` |
-| Mis empresas (multiempresa: crear, cambiar, predeterminada) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
+| Mis empresas (multiempresa: crear, cambiar, predeterminada, salir, archivar y restaurar) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
 | Proyecto público | `/public/projects/[id]` | `usePublicProject` |
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
@@ -572,6 +576,33 @@ CREATE INDEX idx_entity_active  ON public.entity(active);
 - Full-text search con config `spanish`
 - Nunca editar migraciones pasadas — siempre crear una nueva
 
+### Funciones SECURITY DEFINER
+
+Una función `SECURITY DEFINER` se ejecuta con los permisos de su dueño y se salta el RLS. Por eso cada una sigue este patrón:
+
+```sql
+CREATE OR REPLACE FUNCTION public.do_something(p_company_id UUID, ...)
+RETURNS ... LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.user_belongs_to_company(p_company_id) THEN
+    RAISE EXCEPTION 'Not allowed' USING ERRCODE = '42501';
+  END IF;
+  -- Toma el company_id de la fila, no del parámetro, cuando recibas un id de otra tabla
+  ...
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.do_something(UUID, ...) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.do_something(UUID, ...) TO authenticated;
+```
+
+- Desde TRY-65, las funciones nuevas nacen sin `EXECUTE` para `PUBLIC` ni `anon`. El `REVOKE` se escribe igual, para que quede explícito.
+- Una RPC pública (por token, slug o `is_public`) lleva `GRANT EXECUTE ... TO anon` y una línea en `scripts/ci/anon-functions-allowlist.txt`. Si no, la CI falla (`scripts/ci/check-anon-functions.sh`).
+- Las funciones internas, que solo llaman otras funciones, no se conceden a `authenticated`.
+- Detalles y lista de funciones públicas: `docs/security-definer.md`.
+
 ### Después de migrar
 
 ```bash
@@ -596,7 +627,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - `partner` — registro de persona vinculado al `user.id` de Supabase
 - `selectedCompanyId` persiste en `localStorage` con la clave `flowbit:selected-company-id`
 - Empresas accesibles obtenidas via RPC `get_partner_companies`
-- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`
+- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`. Salir: `leave_company` (no aplica a la última owner ni a la única empresa activa). Archivar/restaurar: `archive_company` / `restore_company`, solo owners; `company.status = 'inactive'`, nada se borra, la empresa sale de `get_partner_companies` y no cuenta para el límite. `company.status` solo cambia por esos RPC
 - Las pantallas operan sobre `selectedCompanyId` (empresa en uso), nunca sobre la predeterminada
 - Todos los datos de negocio están scoped por `company_id`
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
@@ -621,7 +652,7 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)

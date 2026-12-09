@@ -550,11 +550,25 @@ const formatArchivedAt = (value: string | null): string =>
     ? new Date(value).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' })
     : ''
 
-const handlePostOrder = async () => {
+/**
+ * La base rechazó la confirmación por el límite de crédito del cliente
+ * (bloqueo opcional de la empresa, TRY-45). Owner/admin ven el botón para
+ * autorizarla; la base vuelve a validar el rol.
+ */
+const creditLimitBlockMessage = ref<string | null>(null)
+const showCreditLimitOverride = computed(() =>
+  authStore.isSelectedCompanyAdmin
+  && canPost.value
+  && creditLimitBlockMessage.value !== null
+  && errorMessage.value === creditLimitBlockMessage.value
+)
+
+const handlePostOrder = async (overrideCreditLimit = false) => {
   const id = orderId.value
   if (!id || !canPost.value) return
   isLoading.value = true
   errorMessage.value = null
+  creditLimitBlockMessage.value = null
   try {
     if (formData.value.order_type === 'sale') {
       stockShortageLines.value = await previewOrderStockShortages(id)
@@ -565,11 +579,12 @@ const handlePostOrder = async () => {
       }
     }
 
-    const result = await postOrderById(id)
+    const result = await postOrderById(id, { overrideCreditLimit })
     if (!result.success) {
       errorMessage.value =
         result.errorMessage
         ?? 'No se pudo confirmar la orden. Debe estar en borrador y tener al menos una línea.'
+      if (result.creditLimitExceeded) creditLimitBlockMessage.value = errorMessage.value
       await refreshStockShortagePreview()
       return
     }
@@ -1290,8 +1305,20 @@ const formatDate = (dateString: string | null): string => {
     <div
       v-if="errorMessage"
       class="mb-4 rounded-2xl border border-red-100 bg-red-50 px-6 py-4 text-red-700 whitespace-pre-line"
+      role="alert"
     >
       {{ errorMessage }}
+      <div
+        v-if="showCreditLimitOverride"
+        class="mt-3 flex flex-col gap-2 whitespace-normal sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="text-sm text-red-800/90">
+          Tu empresa bloquea las ventas que exceden el límite de crédito. Como owner o admin puedes autorizarla.
+        </p>
+        <BtnApp variant="danger" size="sm" :disabled="isLoading" @click="handlePostOrder(true)">
+          Confirmar de todos modos
+        </BtnApp>
+      </div>
     </div>
 
     <div
