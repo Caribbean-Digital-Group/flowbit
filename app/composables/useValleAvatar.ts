@@ -1,5 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ValleDatabase } from '~/types/valle.types'
 import type { AvatarConfig } from '~/utils/valle/avatar'
 import { DEFAULT_AVATAR, normalizeAvatar } from '~/utils/valle/avatar'
 
@@ -32,7 +30,7 @@ const writeLocal = (config: AvatarConfig): void => {
  * mientras la migración no esté aplicada (42P01 / PGRST205).
  */
 export const useValleAvatar = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<ValleDatabase>
+  const supabase = useSupabase()
 
   const avatar = ref<AvatarConfig>(readLocal() ?? { ...DEFAULT_AVATAR })
   /** `false` si la tabla aún no existe: el avatar solo vive en este navegador. */

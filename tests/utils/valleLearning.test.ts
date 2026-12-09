@@ -13,6 +13,7 @@ import {
   learningTotals,
   locationForArticle,
   locationLearning,
+  normalizeGuideCompletion,
   tierFor
 } from '../../app/utils/valle/learning'
 import { VALLE_LOCATIONS } from '../../app/utils/valle/locations'
@@ -183,5 +184,26 @@ describe('progreso con lecciones', () => {
     expect(keys(0)).toEqual([])
     expect(keys(1)).toEqual(['guides-1'])
     expect(keys(40)).toEqual(['guides-1', 'guides-10', 'guides-40'])
+  })
+})
+
+describe('normalizeGuideCompletion', () => {
+  it('lee la respuesta del RPC', () => {
+    expect(normalizeGuideCompletion({ completed: true, already: false, xp: 10 }))
+      .toEqual({ completed: true, already: false, xp: 10 })
+    expect(normalizeGuideCompletion({ completed: true, already: true, xp: 0 }))
+      .toEqual({ completed: true, already: true, xp: 0 })
+  })
+
+  it('acepta el XP como texto y descarta valores inválidos', () => {
+    expect(normalizeGuideCompletion({ completed: true, xp: '10' }).xp).toBe(10)
+    expect(normalizeGuideCompletion({ completed: true, xp: -5 }).xp).toBe(0)
+    expect(normalizeGuideCompletion({ completed: true, xp: 'mucho' }).xp).toBe(0)
+  })
+
+  it('trata cualquier forma inesperada como no registrada', () => {
+    for (const value of [null, undefined, 'ok', 3, [], [{ completed: true }]]) {
+      expect(normalizeGuideCompletion(value)).toEqual({ completed: false, already: false, xp: 0 })
+    }
   })
 })

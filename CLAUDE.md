@@ -103,8 +103,8 @@ flowbit/
 > lecciones del valle: `app/utils/valle/learning.ts` las asigna a un lugar por su módulo (al crear un módulo en el
 > manual, agrega su lugar en `MODULE_LOCATIONS`) y de ahí salen insignias por lugar y el ranking de aprendizaje. Los personajes del mapa
 > (`app/utils/valle/npcs.ts`) hablan con reglas sobre esos mismos datos y listas curadas, sin IA generativa. El sonido es
-> opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Tipos temporales
-> en `types/valle.types.ts`. Reglas y decisiones: `docs/valle-bit.md`.
+> opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Usa los tipos
+> generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
 
 ### CRM
 

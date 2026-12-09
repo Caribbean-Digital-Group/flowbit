@@ -1,4 +1,5 @@
 import type { LearningRankingRow } from '~/utils/valle/learning'
+import { normalizeGuideCompletion } from '~/utils/valle/learning'
 
 export interface CompleteGuideResult {
   /** `true` si la lección quedó registrada (o ya lo estaba). */
@@ -15,7 +16,6 @@ export interface CompleteGuideResult {
  * el ranking van por RPC.
  */
 export const useValleLearning = () => {
-  // La tabla y los RPC son nuevos: hasta correr `db:types` no están en los tipos generados.
   const supabase = useSupabase()
 
   /** `true` si la migración de aprendizaje aún no está aplicada. */
@@ -29,11 +29,11 @@ export const useValleLearning = () => {
   const getCompleted = async (companyId: string, partnerId: string): Promise<string[]> => {
     if (!companyId || !partnerId) return []
     const { data, error } = await supabase
-      .from('valle_guide_completion' as never)
+      .from('valle_guide_completion')
       .select('article_id')
       .eq('company_id', companyId)
       .eq('partner_id', partnerId)
-      .limit(1000) as { data: { article_id: string }[] | null; error: { message: string; code?: string } | null }
+      .limit(1000)
 
     if (error) {
       isUnavailable.value = isMissingSchema(error.code)
@@ -45,10 +45,7 @@ export const useValleLearning = () => {
   }
 
   const complete = async (companyId: string, articleId: string): Promise<CompleteGuideResult> => {
-    const { data, error } = await supabase.rpc(
-      'valle_complete_guide' as never,
-      { p_company_id: companyId, p_article_id: articleId } as never
-    ) as { data: { completed?: boolean; already?: boolean; xp?: number } | null; error: { message: string; code?: string } | null }
+    const { data, error } = await supabase.rpc('valle_complete_guide', { p_company_id: companyId, p_article_id: articleId })
 
     if (error) {
       if (isMissingSchema(error.code)) {
@@ -58,16 +55,14 @@ export const useValleLearning = () => {
       console.error('Error completing Valle Bit lesson:', error)
       return { ok: false, already: false, xp: 0, errorMessage: error.message || 'No se pudo registrar la lección.' }
     }
-    return { ok: data?.completed === true, already: data?.already === true, xp: Number(data?.xp) || 0, errorMessage: null }
+    const result = normalizeGuideCompletion(data)
+    return { ok: result.completed, already: result.already, xp: result.xp, errorMessage: null }
   }
 
   /** Lecciones por persona. Con los rankings ocultos solo llega la fila propia. */
   const getRanking = async (companyId: string): Promise<LearningRankingRow[]> => {
     if (!companyId) return []
-    const { data, error } = await supabase.rpc(
-      'valle_get_learning_ranking' as never,
-      { p_company_id: companyId } as never
-    ) as { data: LearningRankingRow[] | null; error: { message: string; code?: string } | null }
+    const { data, error } = await supabase.rpc('valle_get_learning_ranking', { p_company_id: companyId })
     if (error) {
       if (!isMissingSchema(error.code)) console.error('Error fetching Valle Bit learning ranking:', error)
       return []
