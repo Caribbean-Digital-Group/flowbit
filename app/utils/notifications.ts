@@ -246,6 +246,8 @@ export interface NotificationPayload {
   currency: string | null
   details: NotificationDetail[]
   path: string | null
+  /** Lo marca `resend_record_notification`: el aviso se reenvió a mano desde el registro. */
+  resent: boolean
 }
 
 /** Lee el JSON de la base sin confiar en su forma. */
@@ -270,7 +272,8 @@ export const parseNotificationPayload = (value: unknown): NotificationPayload =>
     amount,
     currency: typeof obj.currency === 'string' && /^[A-Z]{3}$/.test(obj.currency) ? obj.currency : null,
     details,
-    path
+    path,
+    resent: obj.resent === true
   }
 }
 
@@ -296,6 +299,23 @@ export const buildRecordUrl = (baseUrl: string, path: string | null, companyId: 
 
 const HEX_COLOR = /^#[0-9a-f]{6}$/i
 
+/** Ruta pública del avatar de Bit (PNG: Gmail y Outlook no muestran SVG). Fuente: `public/email/bit.svg`. */
+export const BIT_EMAIL_AVATAR_PATH = '/email/bit.png'
+
+/**
+ * Lo que dice Bit al presentar cada aviso. Bit es quien «envía» los correos:
+ * mismo asistente del manual y de Valle Bit, con frases fijas (sin IA generativa).
+ */
+export const BIT_EMAIL_INTROS: Record<NotificationOutboxEvent, (company: string) => string> = {
+  payment_received: company => `¡Buenas noticias! Acaba de entrar un cobro en ${company}. Te dejo el resumen:`,
+  payment_sent: company => `Quedó registrado un pago a proveedor en ${company}. Esto es lo que se pagó:`,
+  approval_submitted: company => `Hay una solicitud esperando aprobación en ${company}. Cuando puedas, échale un vistazo:`,
+  approval_decided: company => `Una solicitud de ${company} ya tiene respuesta. Así quedó:`,
+  expense_created: company => `Se registró un gasto nuevo en ${company}. Te cuento los detalles:`,
+  expense_paid: company => `Un gasto de ${company} quedó pagado. Aquí está el resumen:`,
+  test: company => `¡Hola! Soy Bit, tu asistente en Flowbit. A partir de ahora te aviso por aquí lo importante de ${company}.`
+}
+
 export interface NotificationEmailInput {
   eventType: NotificationOutboxEvent
   payload: NotificationPayload
@@ -312,7 +332,14 @@ export interface NotificationEmail {
   text: string
 }
 
-/** Arma asunto, HTML (tablas + estilos en línea, compatible con clientes de correo) y texto plano. */
+const BRAND_GRADIENT = 'linear-gradient(135deg,#6366f1 0%,#7c3aed 50%,#c026d3 100%)'
+const FONT_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+
+/**
+ * Arma asunto, HTML y texto plano. Bit firma el aviso: avatar, saludo por evento
+ * y firma. HTML con tablas y estilos en línea para que se vea igual en Gmail,
+ * Outlook y Apple Mail; si las imágenes están bloqueadas, todo sigue legible.
+ */
 export const buildNotificationEmail = (input: NotificationEmailInput): NotificationEmail => {
   const { payload, companyName } = input
   const color = input.primaryColor && HEX_COLOR.test(input.primaryColor) ? input.primaryColor : '#6366f1'
@@ -320,39 +347,80 @@ export const buildNotificationEmail = (input: NotificationEmailInput): Notificat
   const link = buildRecordUrl(input.baseUrl, payload.path, input.companyId)
   const amountText = payload.amount !== null ? formatNotificationAmount(payload.amount, payload.currency) : null
   const settingsUrl = buildRecordUrl(input.baseUrl, '/admin/notifications', input.companyId)
+  const base = input.baseUrl.replace(/\/+$/, '')
+  const avatarUrl = base ? `${base}${BIT_EMAIL_AVATAR_PATH}` : null
+  const intro = (BIT_EMAIL_INTROS[input.eventType] ?? BIT_EMAIL_INTROS.test)(companyName)
+  const resentNote = payload.resent ? 'Te reenvío este aviso porque alguien de tu equipo lo pidió desde Flowbit.' : null
 
-  const subject = `[${companyName}] ${payload.headline}`.slice(0, 200)
+  const subject = `${payload.resent ? '[Reenvío] ' : ''}[${companyName}] ${payload.headline}`.slice(0, 200)
+  const preheader = `${intro} ${amountText ?? ''}`.trim()
 
-  const detailRows = payload.details.map(d => `
-            <tr>
-              <td style="padding:8px 0;color:#64748b;font-size:14px;width:40%;vertical-align:top;">${escapeHtml(d.label)}</td>
-              <td style="padding:8px 0;color:#1e293b;font-size:14px;font-weight:600;vertical-align:top;">${escapeHtml(d.value)}</td>
-            </tr>`).join('')
+  const detailRows = payload.details.map((d, i) => `
+                  <tr>
+                    <td style="padding:10px 16px;${i ? 'border-top:1px solid #e2e8f0;' : ''}color:#64748b;font-size:13px;width:42%;vertical-align:top;">${escapeHtml(d.label)}</td>
+                    <td style="padding:10px 16px;${i ? 'border-top:1px solid #e2e8f0;' : ''}color:#1e293b;font-size:14px;font-weight:600;vertical-align:top;">${escapeHtml(d.value)}</td>
+                  </tr>`).join('')
+
+  const avatarCell = avatarUrl
+    ? `<img src="${escapeHtml(avatarUrl)}" width="56" height="56" alt="Bit" style="display:block;width:56px;height:56px;border:0;border-radius:50%;">`
+    : `<div style="width:56px;height:56px;border-radius:50%;background:#ffffff;color:#6366f1;font-size:22px;font-weight:700;line-height:56px;text-align:center;">B</div>`
 
   const html = `<!DOCTYPE html>
 <html lang="es">
-<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${escapeHtml(subject)}</title></head>
-<body style="margin:0;padding:0;background:#f1f5f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:24px 12px;">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="supported-color-schemes" content="light">
+<title>${escapeHtml(subject)}</title>
+</head>
+<body style="margin:0;padding:0;background:#eef2ff;font-family:${FONT_STACK};">
+  <div style="display:none;max-height:0;overflow:hidden;opacity:0;color:transparent;">${escapeHtml(preheader)}</div>
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#eef2ff;padding:28px 12px;">
     <tr><td align="center">
-      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#ffffff;border-radius:16px;overflow:hidden;">
-        <tr><td style="background:${color};padding:20px 28px;color:#ffffff;">
-          <div style="font-size:13px;opacity:.85;">${escapeHtml(companyName)}</div>
-          <div style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;margin-top:4px;opacity:.85;">${escapeHtml(eventLabel)}</div>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;">
+
+        <!-- Bit -->
+        <tr><td style="background-color:#6d28d9;background-image:${BRAND_GRADIENT};border-radius:20px 20px 0 0;padding:24px 28px;">
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>
+            <td width="56" style="vertical-align:middle;">${avatarCell}</td>
+            <td style="padding-left:14px;vertical-align:middle;color:#ffffff;">
+              <div style="font-size:17px;font-weight:700;line-height:1.2;">Bit</div>
+              <div style="font-size:13px;opacity:.85;line-height:1.4;">Tu asistente en Flowbit · ${escapeHtml(companyName)}</div>
+            </td>
+          </tr></table>
+          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:18px;"><tr>
+            <td style="background:#ffffff;border-radius:4px 16px 16px 16px;padding:14px 18px;color:#334155;font-size:15px;line-height:1.5;">
+              ${escapeHtml(intro)}
+              ${resentNote ? `<div style="margin-top:8px;font-size:13px;color:#7c3aed;">${escapeHtml(resentNote)}</div>` : ''}
+            </td>
+          </tr></table>
         </td></tr>
-        <tr><td style="padding:28px;">
-          <h1 style="margin:0 0 8px;font-size:20px;line-height:1.3;color:#1e293b;">${escapeHtml(payload.headline)}</h1>
-          ${amountText ? `<div style="font-size:28px;font-weight:700;color:#1e293b;margin:12px 0 4px;">${escapeHtml(amountText)}</div>` : ''}
-          ${detailRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:16px;border-top:1px solid #e2e8f0;">${detailRows}
+
+        <!-- Aviso -->
+        <tr><td style="background:#ffffff;padding:28px;border-radius:0 0 20px 20px;">
+          <table role="presentation" cellpadding="0" cellspacing="0"><tr>
+            <td style="background:${color};border-radius:999px;padding:4px 12px;color:#ffffff;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">${escapeHtml(eventLabel)}</td>
+            ${payload.resent ? '<td style="padding-left:8px;"><span style="display:inline-block;background:#f5f3ff;border-radius:999px;padding:4px 12px;color:#7c3aed;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;">Reenvío</span></td>' : ''}
+          </tr></table>
+          <h1 style="margin:14px 0 0;font-size:21px;line-height:1.35;color:#1e293b;">${escapeHtml(payload.headline)}</h1>
+          ${amountText ? `<div style="margin:10px 0 0;font-size:32px;font-weight:800;letter-spacing:-.02em;color:#1e293b;">${escapeHtml(amountText)}</div>` : ''}
+          ${detailRows ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;border-collapse:separate;">${detailRows}
           </table>` : ''}
           ${link ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:24px;"><tr><td style="border-radius:12px;background:${color};">
-            <a href="${escapeHtml(link)}" style="display:inline-block;padding:12px 24px;color:#ffffff;font-size:14px;font-weight:600;text-decoration:none;">Ver en Flowbit</a>
+            <a href="${escapeHtml(link)}" style="display:inline-block;padding:13px 26px;color:#ffffff;font-size:15px;font-weight:700;text-decoration:none;border-radius:12px;">Ver en Flowbit</a>
           </td></tr></table>
-          <p style="margin:12px 0 0;font-size:12px;color:#94a3b8;word-break:break-all;">Si el botón no funciona, copia este enlace: ${escapeHtml(link)}</p>` : ''}
+          <p style="margin:12px 0 0;font-size:12px;line-height:1.5;color:#94a3b8;word-break:break-all;">Si el botón no funciona, copia este enlace: ${escapeHtml(link)}</p>` : ''}
+          <p style="margin:26px 0 0;padding-top:18px;border-top:1px solid #f1f5f9;font-size:14px;line-height:1.5;color:#475569;">
+            Aquí sigo para lo que necesites.<br>
+            <strong style="color:#1e293b;">— Bit</strong> <span style="color:#94a3b8;">· tu asistente en Flowbit</span>
+          </p>
         </td></tr>
-        <tr><td style="padding:16px 28px;background:#f8fafc;color:#94a3b8;font-size:12px;line-height:1.5;">
+
+        <!-- Pie -->
+        <tr><td style="padding:18px 28px 0;color:#94a3b8;font-size:12px;line-height:1.6;text-align:center;">
           Recibes este correo porque ${escapeHtml(companyName)} activó los avisos por correo en Flowbit.
-          ${settingsUrl ? `Puedes cambiarlos en <a href="${escapeHtml(settingsUrl)}" style="color:#64748b;">Notificaciones</a>.` : ''}
+          ${settingsUrl ? `<br>Puedes cambiarlos en <a href="${escapeHtml(settingsUrl)}" style="color:#64748b;">Notificaciones</a>.` : ''}
         </td></tr>
       </table>
     </td></tr>
@@ -361,13 +429,19 @@ export const buildNotificationEmail = (input: NotificationEmailInput): Notificat
 </html>`
 
   const textLines = [
-    `${companyName} — ${eventLabel}`,
+    `Bit · tu asistente en Flowbit — ${companyName}`,
     '',
+    intro,
+    ...(resentNote ? [resentNote] : []),
+    '',
+    `${eventLabel}${payload.resent ? ' (reenvío)' : ''}`,
     payload.headline,
     ...(amountText ? [amountText] : []),
     '',
     ...payload.details.map(d => `${d.label}: ${d.value}`),
     ...(link ? ['', `Ver en Flowbit: ${link}`] : []),
+    '',
+    '— Bit, tu asistente en Flowbit',
     '',
     `Recibes este correo porque ${companyName} activó los avisos por correo en Flowbit.`
   ]
