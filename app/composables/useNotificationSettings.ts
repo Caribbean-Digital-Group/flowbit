@@ -23,6 +23,9 @@ export interface TestEmailResult {
   message: string
 }
 
+/** Registros que generan avisos por correo y admiten «Reenviar notificación» (TRY-106). */
+export type NotificationEntityType = 'order' | 'approval_request' | 'expense'
+
 const ADMIN_ONLY = 'Solo el owner o un admin pueden cambiar las notificaciones.'
 const MISSING_MIGRATION = 'La base de datos aún no tiene las notificaciones. Aplica las migraciones pendientes con «npm run db:push».'
 
@@ -141,13 +144,8 @@ export const useNotificationSettings = () => {
     return data ?? []
   }
 
-  /** Encola un correo de prueba y lo despacha al momento. */
-  const sendTest = async (companyId: string): Promise<TestEmailResult> => {
-    const { data: id, error } = await supabase.rpc('queue_notification_test', { p_company_id: companyId })
-    if (error || !id) {
-      console.error('Error queueing test notification:', error)
-      return { status: 'failed', message: error?.message ?? 'No se pudo preparar el correo de prueba.' }
-    }
+  /** Despacha al momento un aviso ya encolado (prueba o reenvío). Si el servidor no responde, queda en cola. */
+  const dispatchNow = async (id: string, sentMessage: string, failedMessage: string): Promise<TestEmailResult> => {
     try {
       const response = await $fetch<{ results?: { status: TestEmailResult['status']; error?: string }[] }>(
         '/api/notifications/dispatch',
@@ -155,12 +153,35 @@ export const useNotificationSettings = () => {
       )
       const result = response.results?.[0]
       if (!result) return { status: 'queued', message: 'El correo quedó en cola y saldrá en unos minutos.' }
-      if (result.status === 'sent') return { status: 'sent', message: 'Correo de prueba enviado. Revisa la bandeja de entrada (y la de spam).' }
-      return { status: result.status, message: result.error ?? 'No se pudo enviar el correo de prueba.' }
+      if (result.status === 'sent') return { status: 'sent', message: sentMessage }
+      return { status: result.status, message: result.error ?? failedMessage }
     } catch (dispatchError) {
-      console.error('Error dispatching test notification:', dispatchError)
+      console.error('Error dispatching notification:', dispatchError)
       return { status: 'queued', message: 'El correo quedó en cola: el servidor de envío no respondió ahora.' }
     }
+  }
+
+  /** Encola un correo de prueba y lo despacha al momento. */
+  const sendTest = async (companyId: string): Promise<TestEmailResult> => {
+    const { data: id, error } = await supabase.rpc('queue_notification_test', { p_company_id: companyId })
+    if (error || !id) {
+      console.error('Error queueing test notification:', error)
+      return { status: 'failed', message: error?.message ?? 'No se pudo preparar el correo de prueba.' }
+    }
+    return dispatchNow(id, 'Correo de prueba enviado. Revisa la bandeja de entrada (y la de spam).', 'No se pudo enviar el correo de prueba.')
+  }
+
+  /**
+   * «Reenviar notificación» de un registro (TRY-106): copia su último aviso en la
+   * cola con los destinatarios actuales y lo despacha al momento.
+   */
+  const resendForRecord = async (entityType: NotificationEntityType, entityId: string): Promise<TestEmailResult> => {
+    const { data: id, error } = await supabase.rpc('resend_record_notification', { p_entity_type: entityType, p_entity_id: entityId })
+    if (error || !id) {
+      console.error('Error resending notification:', error)
+      return { status: 'failed', message: error?.message ?? 'No se pudo reenviar la notificación.' }
+    }
+    return dispatchNow(id, 'Notificación reenviada. Llegará a los destinatarios configurados en Notificaciones.', 'No se pudo reenviar la notificación.')
   }
 
   /** Devuelve a la cola un aviso fallido u omitido. */
@@ -181,6 +202,7 @@ export const useNotificationSettings = () => {
     saveSmtpPassword,
     getOutbox,
     sendTest,
+    resendForRecord,
     retry
   }
 }

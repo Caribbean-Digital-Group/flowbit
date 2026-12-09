@@ -351,6 +351,8 @@ const ICON = {
 
 const open = (kind: DialogKind) => () => { dialogError.value = null; dialog.value = kind }
 
+const { resendOption, resendResult, dismissResendResult } = useNotificationResend('approval_request', () => entity.value?.id)
+
 const menuOptions = computed<MenuOption[]>(() => {
   const e = entity.value
   if (!e) return []
@@ -392,6 +394,8 @@ const menuOptions = computed<MenuOption[]>(() => {
     items.push({ id: 'duplicate', label: 'Duplicar', icon: ICON.copy, action: () => void router.push({ path: '/admin/approval-requests/create', query: { from: e.id } }), divider: true })
   }
   items.push({ id: 'print', label: 'Evidencia imprimible (PDF)', icon: ICON.print, action: () => void window.open(`/admin/approval-requests/${e.id}/print`, '_blank') })
+  // Hay aviso por correo al enviarla y al resolverla: un borrador todavía no tiene.
+  if (resendOption.value && e.status !== 'draft') items.push(resendOption.value)
   return items
 })
 
@@ -486,6 +490,7 @@ const sourceLink = computed(() => entity.value?.source_type === 'hr_leave' ? '/a
 
       <p v-if="actionMessage" class="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">{{ actionMessage }}</p>
       <p v-if="errorMessage" class="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm font-medium text-red-700">{{ errorMessage }}</p>
+      <NotificationResendNotice :result="resendResult" @dismiss="dismissResendResult" />
 
       <!-- Resumen -->
       <div class="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">

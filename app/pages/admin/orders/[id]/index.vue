@@ -182,6 +182,8 @@ const archiveBlocker = computed(() => orderArchiveBlocker({
 const canArchive = computed(() => isAdmin.value && !isArchived.value && archiveBlocker.value === null)
 const canRestore = computed(() => isAdmin.value && isArchived.value)
 
+const { resendOption, resendResult, dismissResendResult } = useNotificationResend('order', () => orderId.value)
+
 const menuOptions = computed<MenuOption[]>(() => {
   const opts: MenuOption[] = []
   opts.push({
@@ -275,6 +277,8 @@ const menuOptions = computed<MenuOption[]>(() => {
       variant: 'success'
     })
   }
+  // Los avisos por correo de una orden son de sus pagos: solo existen si ya se confirmó.
+  if (resendOption.value && formData.value.order_state !== 'draft') opts.push(resendOption.value)
   return opts
 })
 
@@ -1437,6 +1441,8 @@ const formatDate = (dateString: string | null): string => {
           />
         </div>
       </template>
+
+      <NotificationResendNotice :result="resendResult" @dismiss="dismissResendResult" />
 
       <!-- Datos del cliente de la tienda en línea -->
       <div
