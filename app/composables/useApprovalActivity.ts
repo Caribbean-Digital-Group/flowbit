@@ -24,9 +24,9 @@ export const useApprovalActivity = () => {
   }
 
   const markRead = async (activityIds: string[] | null, companyId?: string): Promise<number> =>
-    await rpc<number>('approval_mark_activities_read', {
-      p_activity_ids: activityIds,
-      p_company_id: companyId ?? null
+    await rpc('approval_mark_activities_read', {
+      p_activity_ids: activityIds ?? undefined,
+      p_company_id: companyId
     }, 'marking approval activities as read') ?? 0
 
   return { lastError, getOpenActivities, markRead }

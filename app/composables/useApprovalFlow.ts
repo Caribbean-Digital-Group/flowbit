@@ -74,7 +74,10 @@ export const useApprovalFlow = () => {
       .eq('active', true)
       .order('created_at')
     if (aError) { fail('fetching flow step approvers', aError); return [] }
-    return (steps ?? []).map(step => ({ ...step, approvers: (approvers ?? []).filter(a => a.step_id === step.id) }))
+    return (steps ?? []).map(step => ({
+      ...toApprovalFlowStepRow(step),
+      approvers: (approvers ?? []).filter(a => a.step_id === step.id).map(toApprovalFlowStepApproverRow)
+    }))
   }
 
   const createFlow = async (companyId: string, input: { name: string; description: string | null; restart_from_first: boolean | null }): Promise<ApprovalFlowRow | null> => {
@@ -166,15 +169,15 @@ export const useApprovalFlow = () => {
     priority: ApprovalPriority
     assignedManagerId?: string | null
   }): Promise<ApprovalPlanStep[] | null> =>
-    rpc<ApprovalPlanStep[]>('approval_simulate', {
+    await rpc('approval_simulate', {
       p_company_id: input.companyId,
       p_category_id: input.categoryId,
       p_requester_partner_id: input.requesterPartnerId,
-      p_amount: input.amount,
+      p_amount: input.amount ?? undefined,
       p_field_values: input.fieldValues,
       p_priority: input.priority,
-      p_assigned_manager_id: input.assignedManagerId ?? null
-    }, 'simulating approval flow')
+      p_assigned_manager_id: input.assignedManagerId ?? undefined
+    }, 'simulating approval flow') as ApprovalPlanStep[] | null
 
   return { lastError, getFlows, getFlowById, getSteps, createFlow, updateFlow, archiveFlow, saveSteps, simulate }
 }

@@ -191,6 +191,8 @@ flowbit/
 > Documentación completa en `docs/website.md`. El catálogo de secciones vive en
 > `app/utils/website/sections.ts`; el HTML de posts y secciones se sanea siempre en
 > servidor (`/api/website/render`). Primer módulo que usa Supabase Storage (bucket `website-media`).
+> Usa los tipos generados sin casts; `types/website.types.ts` solo estrecha estados, layouts y `social_links`
+> (las filas se normalizan con los `to…Row` de `app/utils/websiteRows.ts`).
 
 ### Inventario
 
@@ -206,7 +208,7 @@ flowbit/
 
 > Conteo físico: la existencia esperada se congela al iniciar y el ajuste es `contado − esperado` sobre la existencia de hoy
 > (RPC `start_stock_count` / `set_stock_count_line` / `apply_stock_count`; cálculo puro en `app/utils/stockCount.ts`).
-> Tipos temporales en `types/stockCount.types.ts` hasta correr `db:types`. Documentación en `docs/inventory.md` («Conteo físico»).
+> Usa los tipos generados; `types/stockCount.types.ts` solo estrecha el estado (las filas se normalizan con `toStockCountRow`, `app/utils/stockCountRows.ts`). Documentación en `docs/inventory.md` («Conteo físico»).
 
 ### Proyectos
 
@@ -229,9 +231,9 @@ flowbit/
 > Motor en Postgres: el estado de una solicitud solo cambia por RPC (`approval_submit_request`, `approval_decide`…).
 > El flujo se copia en la solicitud al enviarla. Una categoría sin flujo usa el modo simple (el solicitante elige al aprobador).
 > Aprueban los aprobadores registrados y los owners; si un nivel no resuelve a nadie, pasa a los owners.
-> Los avisos son `approval_activity` (campana y agenda): no hay correo. Bitácora inmutable con hash encadenado.
+> Los avisos son `approval_activity` (campana y agenda); además, la empresa puede activar avisos por correo (`docs/notifications.md`). Bitácora inmutable con hash encadenado.
 > Los permisos de RR. HH. se aprueban con el motor (categoría `source_kind = 'hr_leave'`).
-> Tipos temporales en `types/approval.types.ts` hasta correr `db:types`. Documentación en `docs/approvals.md`.
+> Usa los tipos generados sin casts; `types/approval.types.ts` solo estrecha estados y JSON (las filas se normalizan con `app/utils/approvalRows.ts`). Documentación en `docs/approvals.md`.
 
 ### Recursos Humanos
 
@@ -276,8 +278,15 @@ flowbit/
 | Proyecto público | `/public/projects/[id]` | `usePublicProject` |
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Exportar datos de la empresa (ZIP de CSV, solo owner/admin) | `/admin/data-export` | `useCompanyDataExport` |
+| Notificaciones por correo (pagos, aprobaciones, gastos; servidor de Flowbit o SMTP propio, solo owner/admin) | `/admin/notifications` | `useNotificationSettings` |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
 
+> Notificaciones por correo: triggers en `order_payment`, `approval_request` y `expense` encolan en `notification_outbox`
+> (nunca rompen la operación); `/api/notifications/dispatch` envía con nodemailer, lo llama la función programada
+> `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
+> sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados
+> (`Tables<'notification_settings'>`, `Tables<'notification_outbox'>`). Proveedor recomendado y variables: `docs/notifications.md`.
+>
 > Exportación completa: catálogo de tablas en `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`), ZIP sin dependencias
 > en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo. Ver `docs/data-export.md`.
 >
@@ -663,7 +672,7 @@ El layout incluye:
   7. Sitio web (Ajustes, Páginas, Menús, Blog, Categorías, Etiquetas, Autores, Comentarios, Medios, Galerías, Mensajes, Redirecciones)
   8. Recursos Humanos (Empleados, Departamentos, Asistencias, Reporte de asistencias, Inasistencias, Vacaciones y permisos, Saldos de vacaciones, Tipos de ausencia, Horarios, Días festivos, Kioscos)
   9. Nómina (Periodos de nómina, Salarios, Mis recibos, Configuración fiscal)
-  10. Sistema (Equipo, Mis empresas, Manual, Configuración, Exportar datos)
+  10. Sistema (Equipo, Mis empresas, Manual, Configuración, Notificaciones, Exportar datos)
   - Además, entre Ventas/Compras e Inventario: **Tienda en línea** (Ajustes de tienda, Cupones, Métodos de envío, Analítica) y **Punto de Venta** (Terminal POS, Cajas, Sesiones de caja)
 - **Header sticky** con:
   - Botón hamburguesa (mobile)
@@ -710,6 +719,9 @@ NUXT_PUBLIC_SITE_URL=
 HEALTH_PING_TOKEN=        # opcional — protege /api/health/keepalive (ver docs/health.md)
 NUXT_PUBLIC_GOOGLE_SITE_VERIFICATION=  # opcional — verificación de Search Console (se lee al compilar, ver docs/seo.md)
 NUXT_PUBLIC_BING_SITE_VERIFICATION=    # opcional — verificación de Bing Webmaster Tools
+NOTIFICATIONS_DISPATCH_TOKEN=          # avisos por correo: protege /api/notifications/dispatch
+NOTIFICATIONS_ENCRYPTION_KEY=          # avisos por correo: cifra contraseñas SMTP de las empresas
+NOTIFICATIONS_SMTP_HOST= ...           # opcional — servidor de correo de Flowbit (ver docs/notifications.md y .env.example)
 ```
 
 ---

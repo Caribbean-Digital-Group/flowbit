@@ -1,9 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteRedirectRow, WebsiteRedirectInsert, WebsiteRedirectUpdate } from '~/types/website.types'
+import type { WebsiteRedirectRow, WebsiteRedirectInsert, WebsiteRedirectUpdate } from '~/types/website.types'
 
 /** Redirecciones del sitio (website_redirect). Las automáticas las crea el trigger al cambiar un slug. */
 export const useWebsiteRedirect = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string): Promise<WebsiteRedirectRow[]> => {
@@ -18,7 +17,7 @@ export const useWebsiteRedirect = () => {
       console.error('Error fetching redirects:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsiteRedirectRow)
   }
 
   const create = async (redirect: WebsiteRedirectInsert): Promise<WebsiteRedirectRow | null> => {
@@ -33,7 +32,7 @@ export const useWebsiteRedirect = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo crear la redirección.')
       return null
     }
-    return data
+    return toWebsiteRedirectRow(data)
   }
 
   const update = async (id: string, companyId: string, updates: WebsiteRedirectUpdate): Promise<WebsiteRedirectRow | null> => {
@@ -51,7 +50,7 @@ export const useWebsiteRedirect = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo guardar la redirección.')
       return null
     }
-    return data
+    return data ? toWebsiteRedirectRow(data) : null
   }
 
   const archive = async (id: string, companyId: string): Promise<boolean> => {

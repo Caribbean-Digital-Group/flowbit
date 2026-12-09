@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  WebsiteDatabase,
   WebsiteGalleryRow,
   WebsiteGalleryInsert,
   WebsiteGalleryUpdate,
@@ -11,7 +9,7 @@ import type {
 
 /** Galerías de fotos (website_gallery / website_gallery_item). */
 export const useWebsiteGallery = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string): Promise<WebsiteGalleryRow[]> => {
@@ -27,7 +25,7 @@ export const useWebsiteGallery = () => {
       console.error('Error fetching galleries:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsiteGalleryRow)
   }
 
   const getById = async (id: string, companyId: string): Promise<WebsiteGalleryRow | null> => {
@@ -42,7 +40,7 @@ export const useWebsiteGallery = () => {
       console.error('Error fetching gallery:', error)
       return null
     }
-    return data
+    return data ? toWebsiteGalleryRow(data) : null
   }
 
   const create = async (gallery: WebsiteGalleryInsert): Promise<WebsiteGalleryRow | null> => {
@@ -57,7 +55,7 @@ export const useWebsiteGallery = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo crear la galería.')
       return null
     }
-    return data
+    return toWebsiteGalleryRow(data)
   }
 
   const update = async (id: string, companyId: string, updates: WebsiteGalleryUpdate): Promise<WebsiteGalleryRow | null> => {
@@ -75,7 +73,7 @@ export const useWebsiteGallery = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo guardar la galería.')
       return null
     }
-    return data
+    return data ? toWebsiteGalleryRow(data) : null
   }
 
   const archive = async (id: string, companyId: string): Promise<boolean> => {

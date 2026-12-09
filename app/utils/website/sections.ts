@@ -656,5 +656,5 @@ export const sectionPlainText = (section: WebsiteSection): string => {
 }
 
 /** Copia serializable de las secciones para guardarla en website_page.content. */
-export const sectionsToJson = (sections: WebsiteSection[]): Json =>
-  JSON.parse(JSON.stringify(sections)) as Json
+export const sectionsToJson = (sections: WebsiteSection[]): NonNullable<Json> =>
+  JSON.parse(JSON.stringify(sections)) as NonNullable<Json>
