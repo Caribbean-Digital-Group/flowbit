@@ -1,5 +1,8 @@
 import type { Database, Tables, TablesUpdate } from '~/types/database.types'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import type { DeliveryShortage, PrepareDeliveryResult } from '~/types/sales.types'
+import type { SalesSettingsDatabase } from '~/types/salesSettings.types'
+import { isCreditLimitError } from '~/utils/receivables'
 
 type Order = Tables<'order'>
 type OrderRowView = Database['public']['Views']['v_orders']['Row']
@@ -9,15 +12,24 @@ type OrderType = Database['public']['Enums']['order_type']
 export const useOrder = () => {
   const supabase = useSupabase()
 
-  const getOrdersByCompany = async (companyId: string): Promise<OrderRowView[]> => {
+  /**
+   * Órdenes de la empresa. Por defecto solo las activas; `archived: true`
+   * devuelve únicamente las archivadas (vista «Órdenes archivadas»).
+   */
+  const getOrdersByCompany = async (
+    companyId: string,
+    options: { archived?: boolean } = {}
+  ): Promise<OrderRowView[]> => {
     if (!companyId) return []
+    const active = options.archived !== true
 
     // Por bloques: una consulta simple se corta en 1000 filas (ver utils/pagination.ts).
     const { data, error } = await fetchAllRows((from, to) => supabase
       .from('v_orders')
       .select('*')
       .eq('company_id', companyId)
-      .order('order_date', { ascending: false })
+      .eq('active', active)
+      .order(active ? 'order_date' : 'archived_at', { ascending: false })
       .order('id', { ascending: false })
       .range(from, to))
 
@@ -76,6 +88,7 @@ export const useOrder = () => {
       .select('*')
       .eq('company_id', companyId)
       .eq('project_id', projectId)
+      .eq('active', true)
       .order('order_date', { ascending: false })
 
     if (error) {
@@ -160,20 +173,33 @@ export const useOrder = () => {
     }))
   }
 
+  /**
+   * Confirma una orden en borrador. Si la empresa activó el bloqueo por
+   * límite de crédito (TRY-45) y la venta lo excede, la base la rechaza con
+   * un mensaje en español y `creditLimitExceeded = true`. Owner/admin pueden
+   * reintentar con `overrideCreditLimit` (la base valida el rol).
+   */
   const postOrderById = async (
-    orderId: string
-  ): Promise<{ success: boolean; errorMessage: string | null }> => {
-    const { data, error } = await supabase.rpc('post_order', { p_order_id: orderId })
+    orderId: string,
+    options: { overrideCreditLimit?: boolean } = {}
+  ): Promise<{ success: boolean; errorMessage: string | null; creditLimitExceeded: boolean }> => {
+    // Cast temporal: el parámetro nuevo aún no está en database.types.ts.
+    const client = supabase as unknown as SupabaseClient<SalesSettingsDatabase>
+    const { data, error } = await client.rpc('post_order', {
+      p_order_id: orderId,
+      ...(options.overrideCreditLimit ? { p_override_credit_limit: true } : {})
+    })
 
     if (error) {
       console.error('Error posting order:', error)
       return {
         success: false,
-        errorMessage: error.message?.trim() || 'No se pudo confirmar la orden.'
+        errorMessage: error.message?.trim() || 'No se pudo confirmar la orden.',
+        creditLimitExceeded: isCreditLimitError(error)
       }
     }
 
-    return { success: Boolean(data), errorMessage: null }
+    return { success: Boolean(data), errorMessage: null, creditLimitExceeded: false }
   }
 
   const cancelOrderById = async (orderId: string): Promise<boolean> => {
@@ -185,6 +211,49 @@ export const useOrder = () => {
     }
 
     return Boolean(data)
+  }
+
+  /**
+   * Archiva una orden cerrada: deja de verse en listados, tablero y reportes.
+   * Las reglas las aplica el RPC `archive_order` (ver utils/orderArchive.ts).
+   */
+  const archiveOrderById = async (
+    orderId: string
+  ): Promise<{ success: boolean; errorMessage: string | null }> => {
+    const { data, error } = await supabase.rpc(
+      'archive_order' as never,
+      { p_order_id: orderId } as never
+    )
+
+    if (error) {
+      console.error('Error archiving order:', error)
+      return {
+        success: false,
+        errorMessage: archiveErrorMessage(error.message, 'No se pudo archivar la orden.')
+      }
+    }
+
+    return { success: Boolean(data), errorMessage: null }
+  }
+
+  /** Restaura una orden archivada: vuelve a listados y reportes. */
+  const unarchiveOrderById = async (
+    orderId: string
+  ): Promise<{ success: boolean; errorMessage: string | null }> => {
+    const { data, error } = await supabase.rpc(
+      'unarchive_order' as never,
+      { p_order_id: orderId } as never
+    )
+
+    if (error) {
+      console.error('Error restoring order:', error)
+      return {
+        success: false,
+        errorMessage: archiveErrorMessage(error.message, 'No se pudo restaurar la orden.')
+      }
+    }
+
+    return { success: Boolean(data), errorMessage: null }
   }
 
   const addOrderLineRpc = async (params: {
@@ -227,6 +296,7 @@ export const useOrder = () => {
       .select('*')
       .eq('company_id', companyId)
       .eq('partner_id', partnerId)
+      .eq('active', true)
       .order('order_date', { ascending: false })
 
     if (error) {
@@ -285,6 +355,8 @@ export const useOrder = () => {
     previewOrderStockShortages,
     postOrderById,
     cancelOrderById,
+    archiveOrderById,
+    unarchiveOrderById,
     addOrderLineRpc
   }
 }

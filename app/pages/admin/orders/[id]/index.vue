@@ -29,6 +29,8 @@ const {
   previewOrderStockShortages,
   postOrderById,
   cancelOrderById,
+  archiveOrderById,
+  unarchiveOrderById,
   addOrderLineRpc
 } = useOrder()
 
@@ -123,17 +125,26 @@ const auditFooter = reactive({
   updatedAt: ''
 })
 
-const canEdit = computed(() => formData.value.order_state === 'draft')
+/** Archivo (TRY-87): una orden archivada es de solo lectura hasta restaurarla. */
+const archiveInfo = ref<{ active: boolean; archivedAt: string | null; archivedByName: string | null }>({
+  active: true,
+  archivedAt: null,
+  archivedByName: null
+})
+const isArchived = computed(() => !archiveInfo.value.active)
+
+const canEdit = computed(() => formData.value.order_state === 'draft' && !isArchived.value)
 
 const canPost = computed(
-  () => formData.value.order_state === 'draft' && orderLines.value.length > 0
+  () => formData.value.order_state === 'draft' && orderLines.value.length > 0 && !isArchived.value
 )
 
 // La base de datos rechaza cancelar si ya hubo entregas o cobros; aquí solo
 // se oculta la acción para no ofrecer algo que va a fallar.
 const canCancel = computed(
   () =>
-    formData.value.order_state !== 'cancel'
+    !isArchived.value
+    && formData.value.order_state !== 'cancel'
     && !['partial', 'delivered'].includes(formData.value.delivery_status)
     && formData.value.amount_paid <= 0.005
     && !formData.value.is_invoiced
@@ -144,18 +155,32 @@ const orderBalance = computed(() =>
 )
 
 const canPay = computed(
-  () => formData.value.order_state === 'posted' && orderBalance.value > 0.005
+  () => !isArchived.value && formData.value.order_state === 'posted' && orderBalance.value > 0.005
 )
 
 const canPrepareDelivery = computed(
   () =>
-    formData.value.order_state === 'posted'
+    !isArchived.value
+    && formData.value.order_state === 'posted'
     && ['pending', 'partial'].includes(formData.value.delivery_status)
 )
 
 const canRefund = computed(
-  () => formData.value.order_state === 'posted' && formData.value.order_type === 'sale'
+  () => !isArchived.value && formData.value.order_state === 'posted' && formData.value.order_type === 'sale'
 )
+
+const archiveBlocker = computed(() => orderArchiveBlocker({
+  active: archiveInfo.value.active,
+  order_state: formData.value.order_state,
+  delivery_status: formData.value.delivery_status,
+  payment_status: formData.value.payment_status,
+  amount_total: formData.value.amount_total,
+  amount_paid: formData.value.amount_paid,
+  amount_refunded: formData.value.amount_refunded
+}))
+
+const canArchive = computed(() => isAdmin.value && !isArchived.value && archiveBlocker.value === null)
+const canRestore = computed(() => isAdmin.value && isArchived.value)
 
 const menuOptions = computed<MenuOption[]>(() => {
   const opts: MenuOption[] = []
@@ -230,6 +255,24 @@ const menuOptions = computed<MenuOption[]>(() => {
       icon: 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z',
       action: () => void handleCancelOrder(),
       variant: 'warning'
+    })
+  }
+  if (canArchive.value) {
+    opts.push({
+      id: 'archive-order',
+      label: 'Archivar',
+      icon: 'M20.25 7.5l-.625 10.632a2.25 2.25 0 01-2.247 2.118H6.622a2.25 2.25 0 01-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125z',
+      action: () => void handleArchiveOrder(),
+      variant: 'default'
+    })
+  }
+  if (canRestore.value) {
+    opts.push({
+      id: 'restore-order',
+      label: 'Restaurar',
+      icon: 'M9 15L3 9m0 0l6-6M3 9h12a6 6 0 010 12h-3',
+      action: () => void handleRestoreOrder(),
+      variant: 'success'
     })
   }
   return opts
@@ -420,6 +463,11 @@ const loadOrder = async () => {
     formData.value = mappedForm
 
     const viewAny = view as Record<string, unknown>
+    archiveInfo.value = {
+      active: viewAny['active'] !== false,
+      archivedAt: (viewAny['archived_at'] as string | null) ?? null,
+      archivedByName: (viewAny['archived_by_name'] as string | null) ?? null
+    }
     orderOrigin.value = (viewAny['origin'] as string | null) ?? 'dashboard'
     storefrontInfo.value = orderOrigin.value === 'storefront'
       ? {
@@ -454,14 +502,73 @@ watch([orderId, selectedCompanyId], () => {
 }, { immediate: true })
 
 const handleBack = () => {
-  router.push('/admin/orders')
+  router.push(isArchived.value ? '/admin/orders/archived' : '/admin/orders')
 }
 
-const handlePostOrder = async () => {
+const handleArchiveOrder = async () => {
+  const id = orderId.value
+  if (!id || !canArchive.value) return
+  const confirmed = window.confirm(
+    `¿Archivar ${formData.value.name || 'esta orden'}? Dejará de verse en listados, tablero y reportes. Podrás restaurarla desde «Órdenes archivadas».`
+  )
+  if (!confirmed) return
+
+  isLoading.value = true
+  errorMessage.value = null
+  try {
+    const { success, errorMessage: message } = await archiveOrderById(id)
+    if (!success) {
+      errorMessage.value = message ?? 'No se pudo archivar la orden.'
+      return
+    }
+    await loadOrder()
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const handleRestoreOrder = async () => {
+  const id = orderId.value
+  if (!id || !canRestore.value) return
+
+  isLoading.value = true
+  errorMessage.value = null
+  try {
+    const { success, errorMessage: message } = await unarchiveOrderById(id)
+    if (!success) {
+      errorMessage.value = message ?? 'No se pudo restaurar la orden.'
+      return
+    }
+    await loadOrder()
+  } finally {
+    isLoading.value = false
+  }
+}
+
+const formatArchivedAt = (value: string | null): string =>
+  value
+    ? new Date(value).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' })
+    : ''
+
+/**
+ * La base rechazó la confirmación por el límite de crédito del cliente
+ * (bloqueo opcional de la empresa, TRY-45). Owner/admin ven el botón para
+ * autorizarla; la base vuelve a validar el rol.
+ */
+const creditLimitBlockMessage = ref<string | null>(null)
+const showCreditLimitOverride = computed(() =>
+  authStore.isSelectedCompanyAdmin
+  && canPost.value
+  && creditLimitBlockMessage.value !== null
+  && errorMessage.value === creditLimitBlockMessage.value
+)
+
+const handlePostOrder = async (overrideCreditLimit = false) => {
   const id = orderId.value
   if (!id || !canPost.value) return
   isLoading.value = true
   errorMessage.value = null
+  creditLimitBlockMessage.value = null
   try {
     if (formData.value.order_type === 'sale') {
       stockShortageLines.value = await previewOrderStockShortages(id)
@@ -472,11 +579,12 @@ const handlePostOrder = async () => {
       }
     }
 
-    const result = await postOrderById(id)
+    const result = await postOrderById(id, { overrideCreditLimit })
     if (!result.success) {
       errorMessage.value =
         result.errorMessage
         ?? 'No se pudo confirmar la orden. Debe estar en borrador y tener al menos una línea.'
+      if (result.creditLimitExceeded) creditLimitBlockMessage.value = errorMessage.value
       await refreshStockShortagePreview()
       return
     }
@@ -1197,8 +1305,50 @@ const formatDate = (dateString: string | null): string => {
     <div
       v-if="errorMessage"
       class="mb-4 rounded-2xl border border-red-100 bg-red-50 px-6 py-4 text-red-700 whitespace-pre-line"
+      role="alert"
     >
       {{ errorMessage }}
+      <div
+        v-if="showCreditLimitOverride"
+        class="mt-3 flex flex-col gap-2 whitespace-normal sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="text-sm text-red-800/90">
+          Tu empresa bloquea las ventas que exceden el límite de crédito. Como owner o admin puedes autorizarla.
+        </p>
+        <BtnApp variant="danger" size="sm" :disabled="isLoading" @click="handlePostOrder(true)">
+          Confirmar de todos modos
+        </BtnApp>
+      </div>
+    </div>
+
+    <div
+      v-if="isArchived"
+      class="mb-4 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-slate-50 px-6 py-4 text-slate-700 sm:flex-row sm:items-center sm:justify-between"
+      role="status"
+    >
+      <div class="flex items-start gap-3">
+        <svg class="mt-0.5 h-5 w-5 shrink-0 text-slate-500" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="m20.25 7.5-.625 10.632a2.25 2.25 0 0 1-2.247 2.118H6.622a2.25 2.25 0 0 1-2.247-2.118L3.75 7.5M10 11.25h4M3.375 7.5h17.25c.621 0 1.125-.504 1.125-1.125v-1.5c0-.621-.504-1.125-1.125-1.125H3.375c-.621 0-1.125.504-1.125 1.125v1.5c0 .621.504 1.125 1.125 1.125Z" />
+        </svg>
+        <div class="text-sm">
+          <p class="font-semibold text-slate-800">Orden archivada</p>
+          <p class="mt-0.5 text-slate-600">
+            <template v-if="archiveInfo.archivedAt">
+              Archivada el {{ formatArchivedAt(archiveInfo.archivedAt) }}<template v-if="archiveInfo.archivedByName"> por {{ archiveInfo.archivedByName }}</template>.
+            </template>
+            No aparece en listados ni reportes y no se puede modificar hasta restaurarla.
+          </p>
+        </div>
+      </div>
+      <BtnApp
+        v-if="canRestore"
+        variant="secondary"
+        size="sm"
+        :disabled="isLoading"
+        @click="handleRestoreOrder"
+      >
+        Restaurar
+      </BtnApp>
     </div>
 
     <div
@@ -1280,6 +1430,11 @@ const formatDate = (dateString: string | null): string => {
             label="Facturada"
             variant="primary"
           />
+          <BadgeApp
+            v-if="isArchived"
+            label="Archivada"
+            variant="secondary"
+          />
         </div>
       </template>
 
@@ -1322,7 +1477,7 @@ const formatDate = (dateString: string | null): string => {
       />
 
       <QuoteSharePanel
-        v-if="!isEditing && orderId && selectedCompanyId && formData.order_type === 'sale'"
+        v-if="!isEditing && !isArchived && orderId && selectedCompanyId && formData.order_type === 'sale'"
         :order-id="orderId"
         :company-id="selectedCompanyId"
         :order-state="formData.order_state"
@@ -1348,6 +1503,7 @@ const formatDate = (dateString: string | null): string => {
         :default-payment-method-id="formData.payment_method_id"
         :payment-method-options="paymentMethodOptions"
         :is-admin="isAdmin"
+        :readonly="isArchived"
         @changed="loadOrder"
       />
     </CardSheet>

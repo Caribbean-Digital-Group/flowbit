@@ -32,6 +32,18 @@ export interface OrderSalesFields {
   warehouse_name: string | null
 }
 
+/**
+ * Columnas de archivo de `order` y `v_orders` (migración 20261202120000_archive_orders,
+ * TRY-87). Se pueden quitar tras correr `npm run db:types`.
+ */
+export interface OrderArchiveFields {
+  active: boolean
+  archived_at: string | null
+  archived_by: string | null
+  /** Solo en `v_orders`: nombre de quien archivó. */
+  archived_by_name?: string | null
+}
+
 export interface OrderPaymentView {
   id: string
   company_id: string

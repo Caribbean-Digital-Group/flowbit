@@ -39,6 +39,8 @@ interface Props {
   defaultPaymentMethodId?: string | null
   paymentMethodOptions?: { value: string; label: string }[]
   isAdmin?: boolean
+  /** Orden archivada (TRY-87): solo consulta, sin acciones. */
+  readonly?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -50,7 +52,8 @@ const props = withDefaults(defineProps<Props>(), {
   deliveryStatus: 'pending',
   defaultPaymentMethodId: null,
   paymentMethodOptions: () => [],
-  isAdmin: false
+  isAdmin: false,
+  readonly: false
 })
 
 const emit = defineEmits<{
@@ -101,14 +104,14 @@ const creditBalance = computed(() =>
   Math.max(Math.round((props.amountPaid - (props.amountTotal - props.amountRefunded)) * 100) / 100, 0)
 )
 const canPrepare = computed(() =>
-  isPosted.value && ['pending', 'partial'].includes(props.deliveryStatus)
+  !props.readonly && isPosted.value && ['pending', 'partial'].includes(props.deliveryStatus)
 )
-const canPay = computed(() => isPosted.value && balance.value > 0.005)
+const canPay = computed(() => !props.readonly && isPosted.value && balance.value > 0.005)
 const canRefund = computed(() =>
-  isPosted.value && isSale.value && lines.value.some(l => l.quantity - l.refunded > 0.0005)
+  !props.readonly && isPosted.value && isSale.value && lines.value.some(l => l.quantity - l.refunded > 0.0005)
 )
 const canCondone = computed(() =>
-  props.isAdmin && isPosted.value && balance.value > 0.005 && props.paymentStatus !== 'condoned'
+  !props.readonly && props.isAdmin && isPosted.value && balance.value > 0.005 && props.paymentStatus !== 'condoned'
 )
 
 const formatCurrency = (value: number): string =>
@@ -620,7 +623,7 @@ defineExpose({ openPayment, openRefund, handlePrepare, openCondone, canPay, canR
               </td>
               <td class="px-5 py-2 text-right">
                 <button
-                  v-if="isAdmin && pay.active && (pay.source === 'dashboard' || pay.source === 'backfill') && !pay.refund_id"
+                  v-if="isAdmin && !readonly && pay.active && (pay.source === 'dashboard' || pay.source === 'backfill') && !pay.refund_id"
                   type="button"
                   class="text-xs font-medium text-slate-500 hover:text-red-600"
                   @click="openVoid(pay.id)"

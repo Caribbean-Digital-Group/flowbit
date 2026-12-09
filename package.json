@@ -24,7 +24,8 @@
     "typecheck": "nuxi typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "og:image": "node scripts/og-image/render.mjs"
   },
   "dependencies": {
     "@pinia/nuxt": "^0.11.3",

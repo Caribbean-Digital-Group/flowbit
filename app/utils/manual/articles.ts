@@ -176,7 +176,8 @@ export const ARTICLES: DocArticle[] = [
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
       'Los socios archivados no aparecen en listados activos pero conservan su historial completo.',
-      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.'
+      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
+      'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
     ],
     relatedModules: [
       { label: 'Crear Socio', route: '/admin/partners/create' },
@@ -629,6 +630,57 @@ export const ARTICLES: DocArticle[] = [
   },
 
   {
+    id: 'orders-archived',
+    routePatterns: ['/admin/orders/archived'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Archivar órdenes',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Saca de tus listados y reportes las órdenes que ya no quieres ver, sin borrarlas.',
+    description: 'Archivar oculta una orden de venta o compra del listado de órdenes, del tablero y de los reportes. La orden no se borra: la consultas en «Órdenes archivadas» y la puedes restaurar cuando quieras.',
+    importance: 'Sirve para limpiar pruebas, borradores viejos o ventas que no quieres que cuenten en tus números, sin perder el historial. Flowbit solo deja archivar órdenes cerradas, así que nunca escondes un cobro pendiente ni mercancía apartada.',
+    tips: [
+      'Archiva desde el detalle de la orden (menú de opciones → «Archivar») o selecciona varias en el listado y usa «Archivar».',
+      'Solo se archivan borradores, órdenes canceladas y órdenes confirmadas que ya se entregaron y se pagaron (o se condonaron). Si una orden no se puede, el botón te dice por qué.',
+      'Una orden con movimientos de almacén abiertos tampoco se archiva: confirma o cancela el picking primero.',
+      'Una orden archivada no cuenta en el reporte de ventas, el estado de resultados, cuentas por cobrar ni el estado de cuenta del contacto.',
+      'El inventario no cambia: lo que salió o entró del almacén sigue registrado en los movimientos.',
+      'Una orden archivada es de solo lectura. Para editarla, cobrarla o registrar una devolución, restáurala primero.',
+      'Solo el owner o un admin pueden archivar y restaurar, porque cambia lo que ven todos en los reportes.'
+    ],
+    process: [
+      { step: 1, title: 'Cierra la orden', description: 'Cancélala, o entrégala y cóbrala por completo.' },
+      { step: 2, title: 'Archívala', description: 'Desde su detalle o en bloque desde el listado de órdenes.' },
+      { step: 3, title: 'Consúltala', description: 'Entra a «Órdenes archivadas» para verla con quién y cuándo la archivó.' },
+      { step: 4, title: 'Restáurala (si hace falta)', description: 'Vuelve al listado y a los reportes con todo su historial.' }
+    ],
+    faqs: [
+      {
+        question: '¿Archivar es lo mismo que cancelar?',
+        answer: 'No. Cancelar anula una orden que no se entregó ni se cobró, y la orden sigue en el listado. Archivar solo la oculta de las vistas y los reportes; una venta entregada y cobrada se puede archivar, pero no cancelar.'
+      },
+      {
+        question: '¿Por qué bajaron mis ventas en el reporte después de archivar?',
+        answer: 'Porque los cobros de una orden archivada dejan de contar como ingreso. Si la archivaste por error, restáurala y el reporte vuelve a sumarla.'
+      },
+      {
+        question: '¿Puedo borrar una orden para siempre?',
+        answer: 'No. Flowbit nunca borra órdenes para conservar la trazabilidad con el inventario y los pagos. Archivar es la forma de quitarla de en medio.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Órdenes', route: '/admin/orders' },
+      { label: 'Órdenes archivadas', route: '/admin/orders/archived' },
+      { label: 'Reporte de ventas', route: '/admin/reports/sales' }
+    ],
+    relatedArticles: ['orders-list', 'orders-detail', 'sales-report'],
+    tags: ['archivar', 'archivadas', 'ocultar', 'restaurar', 'limpiar', 'eliminar', 'borrar', 'órdenes', 'reportes']
+  },
+
+  {
     id: 'sales-report',
     routePatterns: ['/admin/reports/sales'],
     module: 'orders',
@@ -691,9 +743,10 @@ export const ARTICLES: DocArticle[] = [
     relatedModules: [
       { label: 'Nuevo gasto', route: '/admin/expenses/create' },
       { label: 'Categorías de gasto', route: '/admin/expense-categories' },
+      { label: 'Presupuestos de gasto', route: '/admin/expense-budgets' },
       { label: 'Estado de resultados', route: '/admin/reports/profit-loss' }
     ],
-    relatedArticles: ['expenses-create', 'expense-categories-list', 'profit-loss-report'],
+    relatedArticles: ['expenses-create', 'expense-categories-list', 'expense-budgets', 'profit-loss-report'],
     tags: ['gastos', 'egresos', 'renta', 'servicios', 'proveedores', 'comprobante', 'csv']
   },
   {
@@ -806,8 +859,48 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' },
       { label: 'Órdenes', route: '/admin/orders' }
     ],
-    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list'],
+    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list', 'expense-budgets'],
     tags: ['estado de resultados', 'utilidad', 'pérdidas y ganancias', 'gastos', 'ingresos', 'reporte']
+  },
+  {
+    id: 'expense-budgets',
+    routePatterns: ['/admin/expense-budgets'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Presupuestos de gasto',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Define cuánto puedes gastar por categoría cada mes y entérate antes de pasarte.',
+    description: 'Cuadrícula de categorías de gasto por los doce meses del año. En cada celda capturas el presupuesto del mes y debajo ves lo ejercido (gastos pagados con IVA) con el porcentaje usado. El botón «Copiar del mes anterior» repite los montos del mes previo en el mes que elijas.',
+    importance: 'El estado de resultados te dice cuánto gastaste; el presupuesto te dice si eso estuvo bien. Con un tope por categoría sabes a mitad de mes cuánto te queda para publicidad, papelería o mantenimiento, y no te enteras de que te pasaste hasta el cierre.',
+    tips: [
+      'Lo ejercido es la misma cifra del estado de resultados: gastos en estado «Pagado», con IVA, en el mes de su fecha de pago. Captura el presupuesto también con IVA.',
+      'Verde es menos del 80 %, ámbar desde el 80 % y rojo al llegar al 100 % del presupuesto del mes.',
+      'La campana avisa al owner y a los administradores cuando una categoría llega al 80 % y otra vez al 100 % del mes en curso.',
+      'Empieza por las categorías que más se te van de las manos (publicidad, viáticos, mantenimiento); no hace falta presupuestar todas.',
+      'Captura enero, revisa los montos y usa «Copiar del mes anterior» mes por mes: en pocos clics tienes el año completo.',
+      'Para quitar un presupuesto deja la celda vacía y guarda.'
+    ],
+    process: [
+      { step: 1, title: 'Crea tus categorías', description: 'Si todavía no las tienes, da de alta renta, servicios, publicidad… en Categorías de gasto.' },
+      { step: 2, title: 'Captura los montos', description: 'Escribe el presupuesto de cada categoría en el mes que corresponde. Las celdas con cambios se marcan en azul.' },
+      { step: 3, title: 'Guarda', description: 'Pulsa «Guardar cambios». Desde ese momento el estado de resultados muestra la columna de presupuesto.' },
+      { step: 4, title: 'Da seguimiento', description: 'Revisa el porcentaje usado debajo de cada monto o en el estado de resultados, y atiende los avisos de la campana.' }
+    ],
+    faqs: [
+      { question: '¿Quién puede editar el presupuesto?', answer: 'Solo el owner y los administradores de la empresa. El resto del equipo puede consultarlo.' },
+      { question: '¿Cuentan los gastos aprobados que aún no pago?', answer: 'No. Igual que en el estado de resultados, solo cuentan los gastos pagados. Un gasto aprobado es un compromiso, todavía no sale dinero.' },
+      { question: '¿El presupuesto bloquea nuevos gastos?', answer: 'No. Es una herramienta de control: avisa, pero nunca impide registrar un gasto.' }
+    ],
+    relatedModules: [
+      { label: 'Estado de resultados', route: '/admin/reports/profit-loss' },
+      { label: 'Gastos', route: '/admin/expenses' },
+      { label: 'Categorías de gasto', route: '/admin/expense-categories' }
+    ],
+    relatedArticles: ['profit-loss-report', 'expenses-list', 'expense-categories-list'],
+    tags: ['presupuesto', 'gastos', 'control', 'tope', 'categorías', 'aviso', 'ejercido']
   },
   {
     id: 'receivables-aging',
@@ -828,7 +921,9 @@ export const ARTICLES: DocArticle[] = [
       'Cambia a «Por pagar (proveedores)» para ver tus compras pendientes de pago con la misma antigüedad.',
       'Imprime el estado de cuenta (o guárdalo como PDF) y envíalo al cliente antes de llamarle.',
       'Las cifras salen del libro de cobros: al registrar un abono en la orden, el reporte se actualiza solo.',
-      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.'
+      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.',
+      'El badge «Vencido» también aparece en el listado de Contactos y en el selector de clientes del punto de venta: antes de venderle a crédito, revisa si ya te debe.',
+      'Si quieres que el límite de crédito sea una regla y no solo un aviso, activa «Bloquear órdenes que excedan el límite de crédito» en Configuración (solo owner o admin). Un owner o admin puede autorizar una venta puntual con «Confirmar de todos modos».'
     ],
     process: [
       { step: 1, title: 'Revisa el total vencido', description: 'Las tarjetas superiores muestran cuánto está al corriente, cuánto vencido y cuánto tiene más de 90 días.' },
@@ -855,7 +950,11 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿El límite de crédito impide venderle a un cliente?',
-        answer: 'No. Es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+        answer: 'Por defecto no: es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el owner o un admin activa «Bloquear órdenes que excedan el límite de crédito» en Configuración, esa venta ya no se puede confirmar: el sistema explica cuánto se pasa y solo un owner o admin puede autorizarla con «Confirmar de todos modos». Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+      },
+      {
+        question: '¿El bloqueo por límite de crédito afecta al punto de venta o a las compras?',
+        answer: 'No. Solo aplica al confirmar órdenes de venta desde el panel. Los tickets del punto de venta se cobran al momento y no dejan saldo; las compras no generan cuentas por cobrar. Tampoco frena a un cliente que acepta en línea una cotización que ya le compartiste.'
       }
     ],
     relatedModules: [
@@ -865,7 +964,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' }
     ],
     relatedArticles: ['sales-report', 'orders-detail', 'partners-list'],
-    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes']
+    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes', 'límite de crédito', 'bloqueo']
   },
 
   // ─── PICKINGS ─────────────────────────────────────────────────────────────────
@@ -2213,7 +2312,7 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Con una sola cuenta puedes llevar varias empresas, cada una con sus propios datos, y cambiar entre ellas desde el encabezado.',
-    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión y entras a su configuración o a su equipo. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
+    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión, entras a su configuración o a su equipo, sales de las que ya no usas y archivas las propias que no necesitas. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
     importance: 'Si tienes más de un negocio, o llevas la administración de varios clientes, no necesitas una cuenta por cada uno. Entras una vez y cambias de empresa en un clic, sin riesgo de mezclar información.',
     tips: [
       'El selector de empresa del encabezado también tiene los accesos «Mis empresas» y «Nueva empresa».',
@@ -2222,7 +2321,9 @@ export const ARTICLES: DocArticle[] = [
       'Una empresa nueva empieza vacía. Al entrar verás «Primeros pasos» en el dashboard para configurarla.',
       'Al crear una empresa quedas como propietario. Invita a tu equipo desde Equipo: cada empresa tiene sus propios miembros y roles.',
       'Puedes tener hasta 10 empresas propias. Las empresas a las que te invitan no cuentan para ese límite.',
-      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.'
+      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.',
+      '¿Creaste una empresa de prueba? Archívala: desaparece del selector y libera un lugar de tu límite, sin borrar nada. La restauras desde la sección «Archivadas».',
+      'Si te invitaron a una empresa y ya no colaboras con ella, pulsa «Salir». Para volver, alguien del equipo tiene que invitarte de nuevo.'
     ],
     fields: [
       { label: 'Nombre', required: true, type: 'text', description: 'Nombre con el que identificas la empresa (2 a 120 caracteres). Aparece en el selector del encabezado.' },
@@ -2250,7 +2351,15 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Puedo eliminar una empresa?',
-        answer: 'Todavía no desde el panel. Si creaste una empresa por error, simplemente no la uses; no afecta a las demás.'
+        answer: 'Puedes archivarla, si eres propietario. Una empresa archivada desaparece del selector para todo su equipo y deja de contar para tu límite de 10, pero sus datos se conservan: la restauras en un clic desde «Archivadas». No se borra definitivamente para que nadie pierda información por error.'
+      },
+      {
+        question: '¿Cómo salgo de una empresa a la que me invitaron?',
+        answer: 'En Mis empresas pulsa «Salir» en la tarjeta de esa empresa. Si eres el único propietario no podrás salir: primero da el rol de propietario a otra persona en Equipo, o archiva la empresa.'
+      },
+      {
+        question: '¿Por qué no veo los botones «Salir» y «Archivar»?',
+        answer: 'Aparecen cuando tienes más de una empresa activa. Flowbit no te deja sin ninguna empresa: crea o restaura otra antes.'
       },
       {
         question: '¿Qué diferencia hay entre «En uso» y «Predeterminada»?',
@@ -2263,7 +2372,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Equipo', route: '/admin/team' }
     ],
     relatedArticles: ['settings'],
-    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector']
+    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector', 'archivar empresa', 'salir de empresa', 'restaurar']
   },
 
   // ─── MANUAL ───────────────────────────────────────────────────────────────────
@@ -3952,6 +4061,86 @@ export const ARTICLES: DocArticle[] = [
     relatedArticles: ['crm-stages-list', 'crm-leads-create'],
     tags: ['etapa', 'pipeline', 'embudo', 'crm', 'proceso', 'venta']
   },
+  // ─── VALLE BIT ───────────────────────────────────────────────────────────────
+  {
+    id: 'valle-bit',
+    routePatterns: ['/valle-bit'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Valle Bit: tu empresa como un mundo de juego',
+    viewType: 'dashboard',
+    level: 'basico',
+    isNew: true,
+    summary: 'Valle Bit convierte tu empresa en un pueblo que recorres con tu avatar: cada edificio es un módulo de Flowbit y los marcadores muestran tus cifras reales del mes.',
+    description: 'Valle Bit es otra forma de ver el mismo ERP. Es un mapa en 2D que recorres con un avatar: el Mercado son tus ventas, el Banco tus finanzas, el Almacén tu inventario, el Ayuntamiento tus aprobaciones y así con cada módulo. Arriba siempre ves los marcadores del mes (cobrado, gastos, utilidad, ingresos previstos, por cobrar, stock bajo y pendientes). Todo lo que muestra son los datos reales de la empresa seleccionada.',
+    importance: 'Da una vista general de la empresa que se entiende de un vistazo y hace más ameno revisar pendientes. No reemplaza al panel: desde cada lugar puedes abrir su módulo para trabajar como siempre.',
+    tips: [
+      'Entra desde el botón «Entrar a Valle Bit» del dashboard o desde el menú lateral. Para regresar, usa «Volver al panel».',
+      'Camina con las flechas o WASD, o toca el punto del mapa al que quieras ir. En el celular tienes además un joystick.',
+      'Acércate a la puerta de un lugar y pulsa «Entrar» o la tecla E para ver su resumen. También puedes tocar el edificio y tu avatar camina hasta él.',
+      'Toca un marcador y tu avatar va al lugar donde se explica esa cifra.',
+      'Bit te acompaña: al llegar a un lugar te dice qué es y qué pasa hoy ahí. Tócalo o pulsa B para ver consejos, preguntas frecuentes y la guía del módulo.',
+      'En «Tu casa» personalizas tu avatar: tono de piel, peinado, color de cabello, ropa y accesorio. Es el mismo en todas tus empresas.',
+      'Si prefieres no usar el mapa, el botón «Lista» muestra los mismos lugares como tarjetas.',
+      'En el Tablón de misiones están tus pendientes: misiones, tareas, aprobaciones y seguimientos. Puedes cumplirlos, completarlos o decidirlos ahí mismo.',
+      'Owner y admin crean misiones con «Nueva misión» y las asignan a una persona del equipo, o las dejan abiertas para que cualquiera las cumpla.',
+      'Las misiones que te asignan aparecen también en tu Agenda y en la campana del panel.',
+      'Desde el Taller puedes crear una tarea de proyecto con «Nueva tarea» y asignarle responsable.',
+      'Ganas experiencia al completar tareas, cumplir misiones, decidir aprobaciones y cerrar seguimientos, aunque lo hagas desde el panel. En «Tu casa» ves tu nivel, tus logros y cómo se gana.',
+      'En la Plaza está el ranking del equipo por semana, mes e histórico.',
+      'Los globos rojos sobre un lugar indican cuántos pendientes hay ahí. El Almacén, el Banco y el Mercado cambian de aspecto según cómo va la empresa, y el valle se nubla si el mes va en pérdida.',
+      'Cada lugar tiene lecciones: son las guías de este manual. Léelas ahí mismo, responde el reto de Bit y gana 10 XP por cada una.',
+      'Con las lecciones ganas las insignias de bronce, plata y oro de cada lugar. La medalla aparece en su letrero del mapa y en tu vitrina de «Tu casa».',
+      'En la Plaza está el ranking de aprendizaje del equipo, por lecciones e insignias.',
+      'En el mapa viven siete personajes. Acércate y pulsa «Hablar» (o E), o tócalos: el Hada madrina te dice lo urgente de hoy, el Mago sugiere mejoras a tus procesos, Sir Foco da consejos de productividad, Don Trueque te cuenta cómo van tus leads y Sofía la Sabia te recomienda qué aprender.',
+      'El Capitán Pausa te guía en una rutina de activación física de 5 minutos junto a tu escritorio. Puedes pausarla o saltar pasos.',
+      'Un lugar con candado es uno cuyos datos tu rol no puede ver. Aun así puedes entrar: te explica el motivo y conserva sus accesos.',
+      'El sonido viene apagado. El botón de la bocina, arriba a la derecha, activa los efectos y, con otro toque, la música.',
+      'Ves y puedes hacer exactamente lo mismo que tu rol te permite en el panel: Valle Bit no da permisos adicionales.'
+    ],
+    process: [
+      { step: 1, title: 'Entra al valle', description: 'En el dashboard, pulsa «Entrar a Valle Bit».' },
+      { step: 2, title: 'Revisa los marcadores', description: 'Arriba están las cifras del mes en curso, con una flecha que las compara contra el mismo tramo del mes anterior.' },
+      { step: 3, title: 'Visita un lugar', description: 'Camina hasta un edificio y entra para ver su resumen y sus registros recientes.' },
+      { step: 4, title: 'Trabaja en el panel', description: 'Usa «Abrir en el panel» para ir al módulo y hacer cambios.' }
+    ],
+    faqs: [
+      { question: '¿Las cifras de Valle Bit son reales?', answer: 'Sí. Son las mismas que ves en el dashboard, el estado de resultados y los reportes, para la empresa que tienes seleccionada y el mes en curso.' },
+      { question: '¿Cómo se calculan «Gastos» y «Utilidad»?', answer: 'Gastos suma las compras pagadas y los gastos de operación pagados en el mes. Utilidad es lo cobrado menos esos gastos, igual que en el estado de resultados (base de caja).' },
+      { question: '¿Qué son los «Ingresos previstos»?', answer: 'Lo que falta por cobrar de tus ventas confirmadas más el embudo de CRM ponderado por la probabilidad de cada etapa.' },
+      { question: '¿Qué puedo hacer sin salir del valle?', answer: 'Cumplir misiones, completar tus tareas de proyecto, aprobar o rechazar las solicitudes que te tocan, marcar como hechos tus seguimientos de CRM y crear tareas y misiones. Para todo lo demás, cada lugar te lleva a su módulo del panel.' },
+      { question: '¿Qué diferencia hay entre una misión y una tarea?', answer: 'Una tarea pertenece a un proyecto y se administra en Proyectos. Una misión es un encargo suelto, sin proyecto, que se crea y se cumple en el Tablón del valle.' },
+      { question: '¿Quién puede crear y cumplir misiones?', answer: 'Las crean, editan y cancelan los owner y admin. La cumple su responsable; si no tiene responsable, cualquiera del equipo.' },
+      { question: '¿Aprobar desde el valle vale igual que en el panel?', answer: 'Sí. Usa el mismo motor de aprobaciones: queda en la bitácora de la solicitud y aplica las mismas reglas. Al rechazar se pide el motivo.' },
+      { question: '¿Los personajes usan inteligencia artificial?', answer: 'No. Lo que dicen sale de los datos de tu empresa y de consejos escritos de antemano. No se envía tu información a ningún servicio externo y ninguna cifra es inventada: si un personaje no pudo leer un dato, te lo dice.' },
+      { question: '¿Qué considera «urgente» el Hada madrina?', answer: 'Las aprobaciones que te toca decidir, cualquier pendiente atrasado y las tareas de prioridad alta o urgente. El número sobre su cabeza es cuántas tienes.' },
+      { question: '¿La rutina del Capitán Pausa da experiencia?', answer: 'No. Es para tu bienestar: el sistema no puede saber si la hiciste, así que no cuenta para niveles ni rankings.' },
+      { question: '¿Cómo gano las insignias de un lugar?', answer: 'Aprendiendo sus lecciones. Entra al lugar, abre una lección en «Aprende en este lugar», lee la guía y responde la pregunta de Bit. Con la cuarta parte de las lecciones ganas bronce, con el 60 % plata y con todas, oro.' },
+      { question: '¿Qué pasa si fallo el reto de Bit?', answer: 'Nada. Bit te muestra la respuesta y te hace otra pregunta distinta; puedes volver a leer la guía e intentarlo las veces que quieras.' },
+      { question: '¿Cuántas lecciones puedo aprender al día?', answer: 'Las que quieras: todas cuentan para tus insignias. La experiencia por lecciones tiene un tope de 100 XP al día, es decir, diez lecciones.' },
+      { question: '¿Las guías que ya leí en el manual cuentan como lecciones?', answer: 'No. Una lección se completa dentro de Valle Bit, respondiendo el reto. En cambio, lo que aprendes en el valle sí queda marcado como leído en el manual.' },
+      { question: '¿Cómo se gana experiencia?', answer: 'Una tarea de proyecto completada da de 20 a 50 XP según su prioridad, y 50 % más si la terminas en su fecha límite o antes. Una misión da 20, 40 u 80 según su dificultad. Decidir una aprobación da 15 y cerrar un seguimiento de CRM da 10. Cada elemento cuenta una sola vez y hay un tope de 400 XP al día.' },
+      { question: '¿Puedo editar mi experiencia o la de alguien más?', answer: 'No. La registra el sistema cuando ocurre la acción y nadie puede modificarla, ni siquiera el owner.' },
+      { question: '¿Se puede ocultar el ranking?', answer: 'Sí. El owner lo oculta o lo muestra en Configuración, en la tarjeta «Valle Bit: ranking del equipo». Oculto, cada persona ve solo su propia experiencia.' },
+      { question: '¿Por qué perdí un logro?', answer: 'Los logros personales no se pierden. Los de empresa (mes en positivo, almacén en orden, cartera sana, todo al día) reflejan la situación de hoy y se apagan si cambia.' },
+      { question: '¿Mis compañeros ven mi avatar?', answer: 'Sí, quienes comparten equipo contigo en alguna empresa lo ven en el ranking y en el Gremio.' }
+    ],
+    shortcuts: [
+      { keys: 'Flechas / WASD', action: 'Caminar' },
+      { keys: 'E', action: 'Entrar al lugar cercano' },
+      { keys: 'B', action: 'Abrir la ayuda de Bit' },
+      { keys: 'Esc', action: 'Salir de un lugar' }
+    ],
+    relatedModules: [
+      { label: 'Valle Bit', route: '/valle-bit' },
+      { label: 'Dashboard', route: '/admin' },
+      { label: 'Agenda', route: '/admin/agenda' }
+    ],
+    relatedArticles: ['dashboard', 'bit-assistant'],
+    tags: ['valle bit', 'juego', 'mapa', 'avatar', 'gamificación', 'marcadores', 'bit']
+  },
+
   // ─── AYUDA Y ASISTENTE ───────────────────────────────────────────────────────
   {
     id: 'bit-assistant',

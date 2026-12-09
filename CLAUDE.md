@@ -54,7 +54,7 @@ flowbit/
 │   │   ├── marketing.vue              # Landing y /funcionalidades (header + footer con enlaces a módulos)
 │   │   ├── default.vue
 │   │   └── public.vue
-│   ├── middleware/                    # admin-guard.global.ts: exige sesión en /admin (conserva ?redirect=)
+│   ├── middleware/                    # admin-guard.global.ts: exige sesión en /admin y /valle-bit (conserva ?redirect=)
 │   ├── pages/
 │   │   ├── sites/[company_slug]/      # Sitio web público por empresa (CMS + blog)
 │   │   ├── index.vue                  # Landing / login
@@ -85,10 +85,26 @@ flowbit/
 |---|---|---|
 | Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
+| Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
 | Perfil | `/admin/profile` | — |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
+
+> Valle Bit es otra vista del mismo ERP, no un módulo con datos propios: reutiliza los composables del panel
+> (mismo RLS) y no calcula cifras por su cuenta. Motor propio en Canvas 2D y pixel art por código en
+> `app/utils/valle/` (puro, probado en `tests/utils/valle.test.ts`); el catálogo de lugares es
+> `app/utils/valle/locations.ts`. `valle_avatar` va por usuario, sin `company_id`. Las misiones (`valle_mission`)
+> solo se leen: alta, edición y estado van por los RPC `valle_*_mission`; aparecen también en la agenda y la campana.
+> Las acciones rápidas llaman a los RPC del panel, sin reglas propias. La experiencia la otorgan triggers en
+> `project_task`, `crm_activity`, `approval_request_approver` y `valle_mission` (`valle_xp_event`, una vez por
+> elemento, tope diario); nunca se escribe desde el cliente y un fallo ahí no debe romper la operación del ERP.
+> Niveles y logros se derivan, no se guardan. El owner oculta el ranking en `/admin/settings`. Las guías del manual son las
+> lecciones del valle: `app/utils/valle/learning.ts` las asigna a un lugar por su módulo (al crear un módulo en el
+> manual, agrega su lugar en `MODULE_LOCATIONS`) y de ahí salen insignias por lugar y el ranking de aprendizaje. Los personajes del mapa
+> (`app/utils/valle/npcs.ts`) hablan con reglas sobre esos mismos datos y listas curadas, sin IA generativa. El sonido es
+> opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Tipos temporales
+> en `types/valle.types.ts`. Reglas y decisiones: `docs/valle-bit.md`.
 
 ### CRM
 
@@ -106,20 +122,28 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Órdenes | `/admin/orders` (`?delivery=pending` = por surtir) | `useOrder`, `useOrderLine`, `useOrderPayment`, `useOrderRefund` |
+| Órdenes archivadas (ocultas de listados y reportes, se restauran) | `/admin/orders/archived` | `useOrder` |
 | Líneas de orden | `/admin/order-lines` | `useOrderLine` |
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
 | Cotizaciones en línea (enlace público, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
+| Presupuestos de gasto (categoría × mes, avance y aviso al 80 %/100 % en la campana) | `/admin/expense-budgets` | `useExpenseBudget` |
 | Estado de resultados | `/admin/reports/profit-loss` | `useSalesReport`, `useExpense`, `useExpenseCategory` |
-| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» y aviso de límite de crédito en contacto y venta) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables` |
+| Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» en contacto, listado de contactos, POS y venta; aviso de límite de crédito y bloqueo opcional por empresa al confirmar, en `/admin/settings`) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables`, `useSalesSettings` |
 
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+>
+> Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
+> owner/admin autorizan con `p_override_credit_limit`. No aplica a compras, POS, tienda ni cotización aceptada (`docs/sales-flow-analysis.md` §13).
+>
+> Archivar órdenes: `order.active` solo cambia por los RPC `archive_order` / `unarchive_order` (owner/admin, solo órdenes cerradas).
+> Una archivada es de solo lectura y la excluyen `v_revenue_ledger`, KPIs, tablero y cartera; los listados filtran `active` (`docs/sales-flow-analysis.md` §12).
 >
 > Gastos de operación y estado de resultados (base de caja: cobrado − compras pagadas − gastos
 > en estado `paid`, por mes; armado puro en `buildProfitLoss` de `app/utils/expenses.ts`):
@@ -243,7 +267,7 @@ flowbit/
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
 | Equipo | `/admin/team` | `useMembership` |
-| Mis empresas (multiempresa: crear, cambiar, predeterminada) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
+| Mis empresas (multiempresa: crear, cambiar, predeterminada, salir, archivar y restaurar) | `/admin/companies`, `/admin/companies/create` | `useCompany` |
 | Proyecto público | `/public/projects/[id]` | `usePublicProject` |
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
@@ -286,6 +310,7 @@ flowbit/
 > Sistema Manual → Documentación → Bit → Compartir documentado en `docs/manual-bit.md`.
 > El contenido vive en `app/utils/manual/` y es la fuente única de las cuatro superficies:
 > al documentar un módulo nuevo, agrega su artículo ahí y no toques las vistas.
+> Cada artículo es además una lección de Valle Bit con su reto: procura que tenga consejos concretos y propios del módulo.
 
 ---
 
@@ -546,6 +571,33 @@ CREATE INDEX idx_entity_active  ON public.entity(active);
 - Full-text search con config `spanish`
 - Nunca editar migraciones pasadas — siempre crear una nueva
 
+### Funciones SECURITY DEFINER
+
+Una función `SECURITY DEFINER` se ejecuta con los permisos de su dueño y se salta el RLS. Por eso cada una sigue este patrón:
+
+```sql
+CREATE OR REPLACE FUNCTION public.do_something(p_company_id UUID, ...)
+RETURNS ... LANGUAGE plpgsql SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  IF NOT public.user_belongs_to_company(p_company_id) THEN
+    RAISE EXCEPTION 'Not allowed' USING ERRCODE = '42501';
+  END IF;
+  -- Toma el company_id de la fila, no del parámetro, cuando recibas un id de otra tabla
+  ...
+END;
+$$;
+
+REVOKE ALL ON FUNCTION public.do_something(UUID, ...) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.do_something(UUID, ...) TO authenticated;
+```
+
+- Desde TRY-65, las funciones nuevas nacen sin `EXECUTE` para `PUBLIC` ni `anon`. El `REVOKE` se escribe igual, para que quede explícito.
+- Una RPC pública (por token, slug o `is_public`) lleva `GRANT EXECUTE ... TO anon` y una línea en `scripts/ci/anon-functions-allowlist.txt`. Si no, la CI falla (`scripts/ci/check-anon-functions.sh`).
+- Las funciones internas, que solo llaman otras funciones, no se conceden a `authenticated`.
+- Detalles y lista de funciones públicas: `docs/security-definer.md`.
+
 ### Después de migrar
 
 ```bash
@@ -570,7 +622,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - `partner` — registro de persona vinculado al `user.id` de Supabase
 - `selectedCompanyId` persiste en `localStorage` con la clave `flowbit:selected-company-id`
 - Empresas accesibles obtenidas via RPC `get_partner_companies`
-- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`
+- Empresas adicionales: se crean solo con el RPC `create_company` (deja a quien la crea como owner; límite `max_owned_companies()`, espejo en `app/utils/company.ts`). No hay INSERT directo en `company`. La predeterminada se cambia con `set_default_company`. Salir: `leave_company` (no aplica a la última owner ni a la única empresa activa). Archivar/restaurar: `archive_company` / `restore_company`, solo owners; `company.status = 'inactive'`, nada se borra, la empresa sale de `get_partner_companies` y no cuenta para el límite. `company.status` solo cambia por esos RPC
 - Las pantallas operan sobre `selectedCompanyId` (empresa en uso), nunca sobre la predeterminada
 - Todos los datos de negocio están scoped por `company_id`
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
@@ -593,9 +645,9 @@ El layout incluye:
 
 - **Sidebar colapsable** — 20 rem expandido / 5 rem colapsado en desktop, full-width en mobile
 - **Grupos de navegación colapsables** organizados por dominio:
-  1. General (Dashboard, Agenda, Contactos)
+  1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)

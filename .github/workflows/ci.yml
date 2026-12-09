@@ -64,6 +64,8 @@ jobs:
   # Migraciones SQL (TRY-48): aplica toda la cadena de supabase/migrations sobre un
   # PostgreSQL 16 limpio con stubs de Supabase (roles, auth, storage). Así un error
   # de SQL se ve en el PR y no hasta que db-migrations.yml hace `db push` en main.
+  # Al final verifica que `anon` solo ejecute las funciones SECURITY DEFINER de
+  # scripts/ci/anon-functions-allowlist.txt (TRY-65).
   # Corre en cada PR, sin filtro de rutas, para que pueda marcarse como check requerido.
   migrations:
     runs-on: ubuntu-latest

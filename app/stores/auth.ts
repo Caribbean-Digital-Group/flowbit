@@ -69,6 +69,10 @@ export const useAuthStore = defineStore('auth', () => {
     return entry?.role === 'owner' || entry?.role === 'admin'
   })
 
+  /** Owner de la empresa seleccionada. La autorización real la aplica la base. */
+  const isSelectedCompanyOwner = computed(() =>
+    companies.value.find(c => c.company.id === selectedCompanyId.value)?.role === 'owner')
+
   const partnerDisplayName = computed(() => {
     if (partner.value?.display_name) return partner.value.display_name
     if (partner.value?.name) return partner.value.name
@@ -133,9 +137,11 @@ export const useAuthStore = defineStore('auth', () => {
         console.error('Error fetching partner companies:', relError)
       }
 
+      // Sin las archivadas (TRY-78): no deben volver al selector por esta vía
       const { data: fallbackData, error: fallbackError } = await supabase
         .from('company')
         .select('*')
+        .neq('status', 'inactive')
 
       if (fallbackError) {
         console.error('Error fetching companies fallback:', fallbackError)
@@ -259,6 +265,7 @@ export const useAuthStore = defineStore('auth', () => {
     isAuthenticated,
     selectedCompany,
     isSelectedCompanyAdmin,
+    isSelectedCompanyOwner,
     partnerDisplayName,
     partnerEmail,
     loadSession,

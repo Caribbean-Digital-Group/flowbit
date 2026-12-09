@@ -7,6 +7,9 @@ import {
   daysOverdue,
   evaluateCreditStatus,
   filterAgingPartners,
+  isCreditLimitError,
+  overduePartnerIds,
+  wouldExceedCreditLimit,
   overdueAmount,
   resolveDueDate,
   statementTotals,
@@ -219,5 +222,66 @@ describe('evaluateCreditStatus', () => {
     expect(status).toEqual({
       hasLimit: false, hasOverdue: false, projectedBalance: 0, available: null, exceedsLimit: false, excess: 0
     })
+  })
+})
+
+describe('overduePartnerIds', () => {
+  const row = (partner_id: string, amounts: Partial<Record<'d1_30' | 'd31_60' | 'd61_90' | 'd90_plus', number>>) => ({
+    partner_id, d1_30: 0, d31_60: 0, d61_90: 0, d90_plus: 0, ...amounts
+  })
+
+  it('keeps only partners with an overdue balance', () => {
+    const ids = overduePartnerIds([
+      row('a', { d1_30: 10 }),
+      row('b', {}),
+      row('c', { d90_plus: 0.004 }),
+      row('d', { d61_90: 5, d90_plus: 1 })
+    ])
+    expect([...ids].sort()).toEqual(['a', 'd'])
+  })
+
+  it('ignores rows without partner and handles an empty report', () => {
+    expect(overduePartnerIds([row('', { d1_30: 100 })]).size).toBe(0)
+    expect(overduePartnerIds([]).size).toBe(0)
+  })
+})
+
+describe('isCreditLimitError', () => {
+  it('detects the hint raised by post_order', () => {
+    expect(isCreditLimitError({ hint: 'credit_limit_exceeded' })).toBe(true)
+    expect(isCreditLimitError({ hint: ' credit_limit_exceeded ' })).toBe(true)
+    expect(isCreditLimitError({ hint: null })).toBe(false)
+    expect(isCreditLimitError({})).toBe(false)
+    expect(isCreditLimitError(null)).toBe(false)
+  })
+})
+
+describe('wouldExceedCreditLimit', () => {
+  const base = { blockEnabled: true, orderType: 'sale' as const, openBalance: 800, orderTotal: 300, creditLimit: 1000 }
+
+  it('blocks a sale that pushes the balance over the limit', () => {
+    expect(wouldExceedCreditLimit(base)).toBe(true)
+  })
+
+  it('allows reaching the limit exactly and sub-cent noise', () => {
+    expect(wouldExceedCreditLimit({ ...base, orderTotal: 200 })).toBe(false)
+    expect(wouldExceedCreditLimit({ ...base, orderTotal: 200.004 })).toBe(false)
+  })
+
+  it('never blocks with the setting off, purchases or without a limit', () => {
+    expect(wouldExceedCreditLimit({ ...base, blockEnabled: false })).toBe(false)
+    expect(wouldExceedCreditLimit({ ...base, orderType: 'purchase' })).toBe(false)
+    expect(wouldExceedCreditLimit({ ...base, creditLimit: 0 })).toBe(false)
+    expect(wouldExceedCreditLimit({ ...base, creditLimit: null })).toBe(false)
+  })
+
+  it('subtracts what is already settled on the order (paid sale adds nothing)', () => {
+    expect(wouldExceedCreditLimit({ ...base, orderSettled: 300 })).toBe(false)
+    expect(wouldExceedCreditLimit({ ...base, orderSettled: 500 })).toBe(false)
+    expect(wouldExceedCreditLimit({ ...base, openBalance: 1200, orderSettled: 300 })).toBe(true)
+  })
+
+  it('treats a negative open balance as zero', () => {
+    expect(wouldExceedCreditLimit({ ...base, openBalance: -500, orderTotal: 1000 })).toBe(false)
   })
 })

@@ -14,6 +14,7 @@ watch(() => route.fullPath, () => { isMenuOpen.value = false })
 
 const navLinks = [
   { label: 'Funcionalidades', to: '/funcionalidades' },
+  { label: 'Valle Bit', to: '/#valle-bit' },
   { label: 'Manual', to: '/manual' },
   { label: 'Preguntas frecuentes', to: '/#preguntas-frecuentes' }
 ]
