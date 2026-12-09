@@ -282,8 +282,8 @@ flowbit/
 > Notificaciones por correo: triggers en `order_payment`, `approval_request` y `expense` encolan en `notification_outbox`
 > (nunca rompen la operación); `/api/notifications/dispatch` envía con nodemailer, lo llama la función programada
 > `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
-> sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; tipos temporales en
-> `types/notification.types.ts` hasta correr `db:types`. Proveedor recomendado y variables: `docs/notifications.md`.
+> sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados
+> (`Tables<'notification_settings'>`, `Tables<'notification_outbox'>`). Proveedor recomendado y variables: `docs/notifications.md`.
 >
 > Exportación completa: catálogo de tablas en `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`), ZIP sin dependencias
 > en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo. Ver `docs/data-export.md`.

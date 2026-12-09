@@ -1,10 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type {
-  NotificationDatabase,
-  NotificationOutboxRow,
-  NotificationSettingsRow
-} from '~/types/notification.types'
+import type { Tables } from '~/types/database.types'
 import type { NotificationSettingsColumns } from '~/utils/notifications'
+
+export type NotificationSettingsRow = Tables<'notification_settings'>
+export type NotificationOutboxRow = Tables<'notification_outbox'>
 
 /** Lo que ofrece esta instalación (`GET /api/notifications/status`). */
 export interface NotificationPlatformStatus {
@@ -33,11 +31,10 @@ const MISSING_MIGRATION = 'La base de datos aún no tiene las notificaciones. Ap
  * contraseña SMTP (vía `/api/notifications/smtp-password`, nunca directo a la
  * base), correo de prueba e historial (`notification_outbox`). Solo owner/admin.
  *
- * El cast del cliente es temporal hasta regenerar database.types.ts.
  * Documentado en `docs/notifications.md`.
  */
 export const useNotificationSettings = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<NotificationDatabase>
+  const supabase = useSupabase()
 
   const authHeaders = async (): Promise<Record<string, string>> => {
     const session = await useSupabaseSession()

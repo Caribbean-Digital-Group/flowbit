@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
-import type { NotificationOutboxRow } from '~/types/notification.types'
 import type {
+  NotificationOutboxRow,
   NotificationPlatformStatus,
   SmtpPasswordStatus,
   TestEmailResult
