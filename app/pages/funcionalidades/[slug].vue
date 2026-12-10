@@ -33,7 +33,6 @@ const relatedModules = computed(() =>
 useSeoMeta({
   title: () => feature.value?.seoTitle,
   description: () => feature.value?.seoDescription,
-  keywords: () => feature.value?.keywords.join(', '),
   ogTitle: () => feature.value?.seoTitle,
   ogDescription: () => feature.value?.seoDescription,
   ogUrl: () => canonical.value,
@@ -41,8 +40,12 @@ useSeoMeta({
   twitterDescription: () => feature.value?.seoDescription
 })
 
+// `keywords` ya no está en useSeoMeta (unhead v3): va como meta normal.
+const keywordsContent = computed(() => feature.value?.keywords.join(', ') ?? '')
+
 useHead({
   link: [{ rel: 'canonical', href: canonical }],
+  meta: [{ name: 'keywords', content: keywordsContent }],
   script: [
     {
       type: 'application/ld+json',
