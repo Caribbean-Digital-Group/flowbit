@@ -1,9 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type {
-  OrderPaymentView,
-  RegisterPaymentResult,
-  SalesDatabase
-} from '~/types/sales.types'
+import type { OrderPaymentView, RegisterPaymentResult } from '~/types/sales.types'
+import { toOrderPaymentView } from '~/utils/salesRows'
 
 /**
  * Libro de pagos de las órdenes (cobros, abonos y reembolsos).
@@ -12,7 +8,7 @@ import type {
  * libro: desde el cliente solo se registran, anulan o condonan pagos por RPC.
  */
 export const useOrderPayment = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<SalesDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getPaymentsByOrder = async (orderId: string, companyId: string): Promise<OrderPaymentView[]> => {
@@ -30,7 +26,7 @@ export const useOrderPayment = () => {
       return []
     }
 
-    return (data ?? []) as OrderPaymentView[]
+    return (data ?? []).map(toOrderPaymentView)
   }
 
   const registerPayment = async (params: {
@@ -44,15 +40,16 @@ export const useOrderPayment = () => {
     lastError.value = null
 
     const { data, error } = await supabase.rpc(
-      'register_order_payment' as never,
+      'register_order_payment',
       {
         p_order_id: params.orderId,
         p_amount: params.amount,
         p_payment_method_id: params.paymentMethodId,
-        p_paid_at: params.paidAt || null,
-        p_reference: params.reference || null,
-        p_notes: params.notes || null
-      } as never
+        // Omitir el parámetro equivale a NULL: la función usa DEFAULT NULL.
+        p_paid_at: params.paidAt || undefined,
+        p_reference: params.reference || undefined,
+        p_notes: params.notes || undefined
+      }
     )
 
     if (error) {
@@ -68,8 +65,8 @@ export const useOrderPayment = () => {
     lastError.value = null
 
     const { error } = await supabase.rpc(
-      'void_order_payment' as never,
-      { p_payment_id: paymentId, p_reason: reason } as never
+      'void_order_payment',
+      { p_payment_id: paymentId, p_reason: reason }
     )
 
     if (error) {
@@ -85,8 +82,8 @@ export const useOrderPayment = () => {
     lastError.value = null
 
     const { error } = await supabase.rpc(
-      'condone_order_balance' as never,
-      { p_order_id: orderId, p_reason: reason } as never
+      'condone_order_balance',
+      { p_order_id: orderId, p_reason: reason }
     )
 
     if (error) {

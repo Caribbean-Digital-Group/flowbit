@@ -666,7 +666,7 @@ puede convertir el límite de crédito en una regla.
   cambian (`is_company_admin`). Sin DELETE: para volver al comportamiento original se apaga.
 - UI: tarjeta «Ventas: bloquear órdenes que excedan el límite de crédito» en `/admin/settings`
   (`components/Sales/CreditLimitSetting.vue`, visible para owner/admin). Composable
-  `useSalesSettings`; tipos temporales en `types/salesSettings.types.ts` hasta correr `db:types`.
+  `useSalesSettings`; usa `Tables<'sales_settings'>` de los tipos generados.
 
 ### Dónde se aplica: `post_order`
 
