@@ -2338,6 +2338,47 @@ export const ARTICLES: DocArticle[] = [
     tags: ['exportar', 'respaldo', 'backup', 'zip', 'csv', 'portabilidad', 'migrar', 'datos', 'descargar']
   },
   {
+    id: 'audit-log',
+    routePatterns: ['/admin/audit-log'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Bitácora de auditoría: quién cambió qué y cuándo',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Flowbit guarda quién creó, cambió o borró cada orden, pago, producto, gasto y nómina, con el valor de antes y el de después.',
+    description: 'La bitácora registra sola cada alta, cambio y borrado en órdenes, pagos de órdenes, productos, gastos, salarios, periodos de nómina y datos privados de empleados. De cada cambio guarda quién lo hizo, cuándo y qué campos cambiaron (antes → después). La consultas completa en Sistema → Bitácora de auditoría, y la de un solo registro en la sección «Historial de cambios» al final de la orden, el producto o el gasto.',
+    importance: 'Cuando un precio, un pago o un salario no cuadra, la pregunta siempre es «¿quién lo cambió?». Con la bitácora la respuesta está a dos clics, sin depender de la memoria del equipo. También es la evidencia que piden un contador o un auditor.',
+    tips: [
+      'Solo el propietario y los administradores ven la bitácora. Un miembro del equipo no la ve ni puede borrarla: nadie la edita desde el panel.',
+      'La CURP, el NSS, la CLABE, la cuenta bancaria, la fecha de nacimiento y las notas de RR. HH. se registran como «cambió (dato protegido)», nunca con su valor.',
+      'Un cambio marcado como «automático» lo hizo el sistema: un pago con tarjeta de la tienda en línea, una tarea programada o un recálculo de la base.',
+      'Los cambios de existencias y de costo promedio no aparecen aquí: el libro de movimientos de inventario ya los registra con su origen.',
+      'Archivar y restaurar se muestran con esas palabras. Así distingues un registro archivado de uno borrado.',
+      'Filtra por tipo de registro y por fechas para encontrar rápido un cambio. La vista muestra los 200 más recientes del filtro.',
+      'La bitácora empieza a contar desde que se activa: los cambios anteriores no aparecen.'
+    ],
+    process: [
+      { step: 1, title: 'Abre la bitácora', description: 'Ve a Sistema → Bitácora de auditoría, o búscala con Ctrl+K.' },
+      { step: 2, title: 'Filtra', description: 'Elige el tipo de registro (orden, producto, gasto…), la acción y el rango de fechas.' },
+      { step: 3, title: 'Revisa el cambio', description: 'Cada renglón dice quién, qué hizo y cuándo, con los campos que cambiaron. Presiona el nombre del registro para abrirlo.' },
+      { step: 4, title: 'Historial de un registro', description: 'Dentro de una orden, un producto o un gasto, abre «Historial de cambios» al final de la página para ver solo los suyos.' }
+    ],
+    faqs: [
+      { question: '¿Puedo borrar o corregir un renglón de la bitácora?', answer: 'No. La bitácora no se edita desde el panel ni desde la API: así sirve como evidencia. Si un dato quedó mal, corrígelo en el registro y la bitácora guardará también esa corrección.' },
+      { question: '¿Hace más lento guardar una orden?', answer: 'No de forma perceptible: cada cambio agrega un renglón pequeño, solo con los campos que cambiaron. Y si la bitácora fallara, la orden se guarda de todos modos.' },
+      { question: '¿Se incluye en la exportación de datos?', answer: 'Sí, en Exportar datos, junto con los datos privados de nómina, porque puede contener salarios. Solo se descarga si marcas esa casilla.' }
+    ],
+    relatedModules: [
+      { label: 'Bitácora de auditoría', route: '/admin/audit-log' },
+      { label: 'Exportar datos', route: '/admin/data-export' },
+      { label: 'Equipo', route: '/admin/team' }
+    ],
+    relatedArticles: ['data-export', 'settings'],
+    tags: ['auditoría', 'bitácora', 'historial', 'cambios', 'quién cambió', 'seguridad', 'trazabilidad', 'log']
+  },
+  {
     id: 'email-notifications',
     routePatterns: ['/admin/notifications'],
     module: 'core',

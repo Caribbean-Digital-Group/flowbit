@@ -45,6 +45,7 @@ Están en `scripts/ci/anon-functions-allowlist.txt`, agrupadas:
   `preview_order_stock_shortages`…): sin `anon`; `authenticated` las conserva.
 - **Funciones internas** (`seed_product_uoms`, `ensure_restock_task`, `close_restock_task`,
   `get_or_create_restock_project`, `resolve_picking_origin`, `approver_can_act_on_category`,
+  `audit_row_change` (trigger de la bitácora, TRY-24),
   `assert_*`): solo `service_role` y las funciones que las llaman.
 - **`preview_order_stock_shortages`** ahora valida que la orden sea de una empresa del usuario.
 
