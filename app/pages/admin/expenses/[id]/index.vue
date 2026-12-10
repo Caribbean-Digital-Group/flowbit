@@ -178,5 +178,9 @@ const handleArchive = async () => {
       :project-options="projectOptions"
       :payment-method-options="paymentMethodOptions"
     />
+
+    <template #sections>
+      <AuditLogRecordHistory v-if="!isEditing && expenseId" table-name="expense" :record-id="expenseId" />
+    </template>
   </CardSheet>
 </template>
