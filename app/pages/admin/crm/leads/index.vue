@@ -35,6 +35,22 @@ const selectedPriorityFilters = ref<CrmLeadPriority[]>([])
 const showOnlyOpen = ref(false)
 const showOnlyRotting = ref(false)
 
+// Filtro por contacto: llega desde el detalle del contacto como `?partner={id}`.
+const route = useRoute()
+const partnerFilterId = computed(() =>
+  typeof route.query.partner === 'string' && route.query.partner ? route.query.partner : null
+)
+const partnerFilterName = computed(() => {
+  if (!partnerFilterId.value) return ''
+  const lead = leadsRaw.value.find(l => l.partner_id === partnerFilterId.value)
+  return lead?.partner_display_name?.trim() || 'contacto seleccionado'
+})
+// Leads dentro del alcance del contacto (o todos): base de la tabla y de las tarjetas.
+const scopedLeads = computed(() =>
+  partnerFilterId.value ? leadsRaw.value.filter(l => l.partner_id === partnerFilterId.value) : leadsRaw.value
+)
+const clearPartnerFilter = () => navigateTo({ path: route.path, query: { ...route.query, partner: undefined } })
+
 const formatCurrency = (value: number, currency: string = 'MXN'): string =>
   new Intl.NumberFormat('es-MX', { style: 'currency', currency: currency || 'MXN', maximumFractionDigits: 0 }).format(value || 0)
 
@@ -58,7 +74,7 @@ const mapToRow = (raw: CrmLeadView): Record<string, unknown> => ({
 })
 
 const filteredLeads = computed(() => {
-  return leadsRaw.value.filter((l) => {
+  return scopedLeads.value.filter((l) => {
     if (selectedPriorityFilters.value.length > 0
       && !selectedPriorityFilters.value.includes((l.priority ?? 'medium') as CrmLeadPriority)) {
       return false
@@ -110,7 +126,7 @@ const pipelineMetrics = computed(() => {
   let openActivities = 0
   let overdueActivities = 0
 
-  for (const lead of leadsRaw.value) {
+  for (const lead of scopedLeads.value) {
     total += 1
     const amount = Number(lead.amount ?? 0)
 
@@ -292,6 +308,20 @@ const deleteMany = async (selected: Record<string, unknown>[]) => {
             <p class="relative mt-3 truncate text-xs text-slate-500">{{ stat.sublabel }}</p>
           </div>
         </template>
+      </div>
+
+      <div
+        v-if="partnerFilterId"
+        class="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2 text-sm text-indigo-800"
+      >
+        <span>Mostrando los leads de <strong>{{ partnerFilterName }}</strong></span>
+        <button
+          type="button"
+          class="rounded-lg px-2 py-0.5 text-xs font-medium text-indigo-700 hover:bg-indigo-100"
+          @click="clearPartnerFilter"
+        >
+          Quitar filtro
+        </button>
       </div>
 
       <div
