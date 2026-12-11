@@ -1179,7 +1179,8 @@ export const ARTICLES: DocArticle[] = [
       'Actualiza el estado conforme avances: Pendiente → En Proceso → Completada.',
       'Agrega notas o comentarios para documentar el avance, decisiones y obstáculos encontrados.',
       'Al completar la tarea, el porcentaje de avance del proyecto se actualiza automáticamente.',
-      'Si la tarea tiene dependencias, completa primero las tareas previas relacionadas.'
+      'Si la tarea tiene dependencias, completa primero las tareas previas relacionadas.',
+      'En «Horas registradas» anota el tiempo que le dedicas: la suma reemplaza a las «Horas reales» y la barra la compara con lo estimado.'
     ],
     fields: [
       { label: 'Nombre de la Tarea', required: true, type: 'text', description: 'Descripción breve y accionable de lo que hay que hacer.', tip: 'Usa verbos de acción: "Desarrollar módulo de pagos", "Revisar propuesta con cliente XYZ".' },
@@ -1197,6 +1198,55 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Agenda', route: '/admin/agenda' }
     ],
     tags: ['tarea', 'detalle', 'estado', 'responsable', 'avance', 'prioridad']
+  },
+  {
+    id: 'project-timesheets',
+    routePatterns: ['/admin/timesheets'],
+    module: 'tasks',
+    moduleLabel: 'Tareas',
+    moduleEmoji: '✅',
+    title: 'Registro de horas (Mis horas)',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Registra cuántas horas dedicas a cada tarea y compara lo trabajado contra lo estimado.',
+    description: 'Cada registro dice quién trabajó, en qué tarea, qué día y cuántas horas, con una descripción opcional y si el tiempo es facturable. «Mis horas» muestra tu semana de lunes a domingo en una cuadrícula tarea × día con totales por día y por tarea; en el detalle de cada tarea tienes el formulario «Registrar horas» y la lista de registros.',
+    importance: 'Sin registro de horas, las «Horas reales» de una tarea son un número que alguien escribe de memoria al final. Registrando a diario sabes, a mitad del proyecto, si una tarea va a costar más de lo estimado, cuánto tiempo es facturable al cliente y en qué se le va la semana a cada persona.',
+    tips: [
+      'Registra al terminar cada bloque de trabajo o al final del día: es más preciso que reconstruir la semana el viernes.',
+      'Las horas aceptan decimales o formato de reloj: «1.5», «1,5» y «1:30» significan lo mismo. Máximo 24 por registro.',
+      'En «Mis horas» toca una celda de la cuadrícula para llenar el formulario con esa tarea y ese día.',
+      'Cuando una tarea tiene registros, sus «Horas reales» son la suma de los registros y ya no se editan a mano. Las tareas sin registros conservan el valor capturado.',
+      'La barra de horas se pone ámbar al llegar al 80 % de lo estimado y roja al pasarse: es la señal para ajustar la estimación o hablar con el cliente.',
+      'Desmarca «Facturable» en reuniones internas, retrabajos o capacitación: así el total facturable de la semana refleja lo que puedes cobrar.',
+      'Si eres owner o admin, en «Mis horas» elige a otra persona en «Persona» para revisar su semana o registrar horas a su nombre.'
+    ],
+    process: [
+      { step: 1, title: 'Abre «Mis horas»', description: 'En el grupo Proyectos del menú. Verás la semana actual, de lunes a domingo.' },
+      { step: 2, title: 'Elige tarea, fecha y horas', description: 'Busca la tarea por su nombre o el del proyecto, confirma la fecha y escribe las horas.' },
+      { step: 3, title: 'Describe y marca si es facturable', description: 'Una línea basta: «Revisión de diseño con el cliente». Desmarca «Facturable» si no se cobra.' },
+      { step: 4, title: 'Revisa el avance', description: 'En el detalle de la tarea y del proyecto, compara las horas registradas contra las estimadas.' }
+    ],
+    fields: [
+      { label: 'Tarea', required: true, type: 'relation', description: 'Tarea del proyecto en la que trabajaste.', tip: 'En «Mis horas» la lista muestra las tareas activas que no están canceladas.' },
+      { label: 'Fecha', required: true, type: 'date', description: 'Día en que hiciste el trabajo.', tip: 'Puedes registrar días pasados; la semana cambia sola para mostrar el registro.' },
+      { label: 'Horas', required: true, type: 'number', description: 'Tiempo dedicado, mayor a 0 y de hasta 24 horas.', tip: 'Usa «0:45» para tres cuartos de hora.' },
+      { label: 'Descripción', required: false, type: 'text', description: 'Qué hiciste en ese tiempo.', tip: 'Ayuda a explicar las horas al cliente o en la revisión del proyecto.' },
+      { label: 'Facturable', required: false, type: 'boolean', description: 'Si ese tiempo se le puede cobrar al cliente. Viene marcado.', tip: 'El resumen semanal separa horas facturables y no facturables.' }
+    ],
+    faqs: [
+      { question: '¿Quién ve mis horas?', answer: 'Tú ves tus registros. El owner y los administradores de la empresa ven los de todo el equipo; los demás miembros no ven los tuyos.' },
+      { question: '¿Puedo borrar un registro?', answer: 'Puedes quitarlo con el ícono de archivo: deja de sumar en la tarea, pero queda en el historial (y en la exportación de datos).' },
+      { question: '¿Por qué ya no puedo editar las «Horas reales» de una tarea?', answer: 'Porque la tarea tiene horas registradas: desde ese momento las horas reales son la suma de los registros y Flowbit las calcula solo.' },
+      { question: '¿Calcula el costo de las horas o las factura?', answer: 'Todavía no. Por ahora registra tiempo y lo marca como facturable o no; el costo por hora y la facturación de horas no están disponibles.' }
+    ],
+    relatedModules: [
+      { label: 'Mis horas', route: '/admin/timesheets' },
+      { label: 'Tareas', route: '/admin/tasks' },
+      { label: 'Proyectos', route: '/admin/projects' }
+    ],
+    relatedArticles: ['tasks-detail', 'tasks-list', 'projects-create'],
+    tags: ['horas', 'registro de horas', 'timesheet', 'tiempo', 'facturable', 'estimado', 'semana', 'mis horas']
   },
 
   // ─── APROBACIONES ─────────────────────────────────────────────────────────────

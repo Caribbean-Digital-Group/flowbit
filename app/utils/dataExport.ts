@@ -86,6 +86,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'project', file: 'proyectos/proyectos.csv', label: 'Proyectos', group: 'projects' },
   { source: 'project_task', file: 'proyectos/tareas.csv', label: 'Tareas', group: 'projects' },
   { source: 'project_type', file: 'proyectos/tipos_proyecto.csv', label: 'Tipos de proyecto', group: 'projects' },
+  { source: 'project_timesheet', file: 'proyectos/registro_horas.csv', label: 'Registro de horas', group: 'projects' },
   { source: 'valle_mission', file: 'proyectos/misiones_valle_bit.csv', label: 'Misiones de Valle Bit', group: 'projects' },
 
   { source: 'pos_register', file: 'pos/cajas.csv', label: 'Cajas', group: 'pos' },

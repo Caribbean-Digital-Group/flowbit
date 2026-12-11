@@ -216,6 +216,11 @@ flowbit/
 |---|---|---|
 | Proyectos | `/admin/projects` | `useProject`, `useProjectTask`, `useProjectType` |
 | Tareas | `/admin/tasks` | `useProjectTask` |
+| Registro de horas («Mis horas»: semana lun–dom por persona; sección «Horas registradas» en la tarea) | `/admin/timesheets` | `useProjectTimesheet` |
+
+> Registro de horas (`project_timesheet`): `company_id` y `project_id` los toma un trigger de la tarea; cada quien ve y edita lo suyo, owner/admin todo; sin DELETE (se archiva).
+> Con registros, `project_task.actual_hours` es su suma y no se escribe a mano; sin registros conserva el valor capturado.
+> Cálculo puro en `app/utils/timesheet.ts`. Documentación en `docs/timesheets.md`.
 
 ### Aprobaciones
 
@@ -669,7 +674,7 @@ El layout incluye:
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
   3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
-  5. Proyectos (Proyectos, Tareas)
+  5. Proyectos (Proyectos, Tareas, Mis horas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
   7. Sitio web (Ajustes, Páginas, Menús, Blog, Categorías, Etiquetas, Autores, Comentarios, Medios, Galerías, Mensajes, Redirecciones)
   8. Recursos Humanos (Empleados, Departamentos, Asistencias, Reporte de asistencias, Inasistencias, Vacaciones y permisos, Saldos de vacaciones, Tipos de ausencia, Horarios, Días festivos, Kioscos)
