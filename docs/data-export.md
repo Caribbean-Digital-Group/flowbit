@@ -19,14 +19,14 @@ toda su información cuando quiera. La página **Configuración → Exportar dat
 |---|---|
 | `general/` | empresa, contactos (solo contactos de negocio, no miembros del equipo), relaciones contacto–empresa |
 | `crm/` | leads, etapas, actividades, motivos de pérdida |
-| `ventas/` | órdenes (incluidas las archivadas, con `active = false`), líneas de orden, pagos, devoluciones, métodos de pago, gastos y categorías, bitácora de cotizaciones en línea |
-| `inventario/` | productos, categorías, unidades, listas de precio, almacenes, pickings, kardex, existencias |
-| `proyectos/` | proyectos, tareas, tipos, misiones de Valle Bit |
-| `pos/` | cajas, sesiones, pagos y movimientos de efectivo |
-| `aprobaciones/` | solicitudes, líneas, niveles, bitácora, categorías, flujos y aprobadores |
-| `web/` | ajustes de tienda, cupones, envíos; páginas, menús, posts, categorías, etiquetas, autores, comentarios, medios (registros), mensajes, redirecciones |
-| `rrhh/` | empleados (datos laborales), departamentos, horarios, asistencias, inasistencias, ausencias, saldos, festivos |
-| `privado/` | (opcional) datos privados de empleados, salarios, periodos y recibos de nómina |
+| `ventas/` | órdenes (incluidas las archivadas, con `active = false`), líneas de orden, pagos, devoluciones, métodos de pago, gastos, categorías y presupuestos de gasto, ajustes de ventas, bitácora de cotizaciones en línea |
+| `inventario/` | productos, categorías, unidades, listas de precio, almacenes, pickings, kardex, existencias, conteos físicos y sus líneas, ajustes de inventario |
+| `proyectos/` | proyectos, tareas, tipos; misiones, experiencia, guías completadas y ajustes de Valle Bit |
+| `pos/` | cajas, sesiones, pagos, movimientos de efectivo y arqueos |
+| `aprobaciones/` | solicitudes, líneas, niveles, aprobadores, comentarios, adjuntos (registros), bitácora, plantillas, categorías, flujos, aprobadores por nivel, delegaciones, motivos de rechazo y ajustes |
+| `web/` | ajustes de tienda, cupones, envíos; páginas y sus revisiones, menús, posts, sus revisiones y etiquetas, categorías, etiquetas, autores, comentarios, medios (registros), galerías, mensajes, redirecciones |
+| `rrhh/` | empleados (datos laborales), departamentos, horarios y turnos, asistencias, inasistencias, ausencias, saldos, festivos, ajustes |
+| `privado/` | (opcional) datos privados de empleados, salarios, periodos, recibos y sus conceptos, incidencias y configuración fiscal de nómina |
 
 `LEEME.txt` lista cada archivo con su tabla de origen y el número de filas, y
 anota las tablas que no se pudieron leer (por ejemplo, una migración pendiente)
@@ -52,11 +52,35 @@ o que llegaron al tope de filas.
 4. El ZIP se arma en memoria en el navegador y se descarga como
    `flowbit-{empresa}-{AAAA-MM-DD}.zip`.
 
+## Qué no se exporta y por qué
+
+Cada tabla que no sale en el ZIP está en `DATA_EXPORT_EXCLUDED`
+(`app/utils/dataExport.ts`) con su motivo:
+
+| Tipo | Tablas | Motivo |
+|---|---|---|
+| `secret` | `hr_kiosk`, `hr_kiosk_pin`, `notification_smtp_secret` | Tokens, NIP y contraseñas: exportarlos abriría un acceso. |
+| `derived` | `hr_attendance_day`, `stock_quant`, `storefront_analytics_daily(_dim)`, `approval_activity`, `approval_request_serial` | La base los recalcula a partir de tablas que sí se exportan. |
+| `technical` | `hr_kiosk_attempt`, `storefront_event`, `storefront_session`, `storefront_analytics_job_run`, `website_post_view`, `website_reaction` | Analítica cruda de visitantes anónimos o bitácoras internas. |
+| `covered` | `order_line` | Sale por la vista `v_order_lines`. |
+| `global` | `platform_heartbeat`, `valle_avatar` | No pertenecen a una empresa. |
+| `pending` | `approval_manager_category`, `crm_history`, `crm_lead_order`, `partner_category`, `partner_category_rel`, `product_pricelist_item` | Datos de negocio sin `company_id`: el exportador aún no los lee por su tabla padre. |
+
+Las tablas `pending` son una deuda conocida: deben entrar al ZIP en cuanto el
+exportador sepa leer tablas hijas por su padre.
+
 ## Al agregar un módulo
 
 Agrega sus tablas a `DATA_EXPORT_ENTITIES`. Cada entrada necesita `company_id` e
-`id` (o una estrategia especial). Marca `sensitive: true` si guarda datos
+`id`, o una estrategia especial; si la tabla no tiene `id`, indica en `orderBy`
+columnas que juntas sean únicas. Marca `sensitive: true` si guarda datos
 personales que no todos deberían descargar.
+
+Si la tabla no debe salir en el ZIP, agrégala a `DATA_EXPORT_EXCLUDED` con su
+motivo. La prueba `tests/utils/dataExportCoverage.test.ts` recorre
+`supabase/migrations/` y hace fallar `npm test` (y la CI) si una tabla de `public`
+no está en ninguna de las dos listas, si una tabla exportada por empresa no tiene
+`company_id` o si queda una exclusión de una tabla que ya no existe.
 
 ## Límites conocidos
 

@@ -290,7 +290,7 @@ flowbit/
 > tienen «Reenviar notificación» en su menú (owner/admin, RPC `resend_record_notification`, `useNotificationResend`).
 >
 > Exportación completa: catálogo de tablas en `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`), ZIP sin dependencias
-> en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo. Ver `docs/data-export.md`.
+> en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo o a `DATA_EXPORT_EXCLUDED` con su motivo; una prueba recorre las migraciones y falla si alguna queda sin clasificar. Ver `docs/data-export.md`.
 >
 > `/health` reporta el estado de la plataforma (200 ok / 503 base caída) y
 > `/api/health/keepalive` escribe un latido que evita que Supabase Cloud pause
@@ -740,7 +740,7 @@ NOTIFICATIONS_SMTP_HOST= ...           # opcional — servidor de correo de Flow
    - `app/pages/admin/{module}/create.vue` (creación con `CardSheet`)
    - `app/pages/admin/{module}/[id]/index.vue` (detalle/edición con `CardSheet`)
 7. Agregar entrada en el sidebar de `app/layouts/admin.vue` en el grupo correspondiente
-8. Agregar sus tablas a `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`) para que entren en la exportación completa
+8. Agregar sus tablas a `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`) para que entren en la exportación completa, o a `DATA_EXPORT_EXCLUDED` con su motivo (la prueba `dataExportCoverage` falla si una tabla queda sin clasificar)
 
 ---
 
