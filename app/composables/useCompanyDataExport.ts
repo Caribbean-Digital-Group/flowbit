@@ -43,14 +43,17 @@ export const useCompanyDataExport = () => {
       ? 'la tabla no existe en esta base (migración pendiente)'
       : (error.message?.trim() || 'error desconocido')
 
-  const readByCompany = async (source: string, companyId: string): Promise<ReadResult> => {
+  const readByCompany = async (
+    source: string,
+    companyId: string,
+    orderBy: string[] = ['id']
+  ): Promise<ReadResult> => {
     const { data, error, truncated } = await fetchAllRows<Row, { code?: string; message?: string }>(
-      (from, to) => supabase
-        .from(source)
-        .select('*')
-        .eq('company_id', companyId)
-        .order('id')
-        .range(from, to)
+      (from, to) => {
+        let query = supabase.from(source).select('*').eq('company_id', companyId)
+        for (const column of orderBy) query = query.order(column)
+        return query.range(from, to)
+      }
     )
     return { rows: data, truncated, error: error ? describeError(error) : null }
   }
@@ -87,7 +90,7 @@ export const useCompanyDataExport = () => {
   const readEntity = (entity: DataExportEntity, companyId: string): Promise<ReadResult> => {
     if (entity.strategy === 'self') return readCompany(companyId)
     if (entity.strategy === 'partners') return readPartners(companyId)
-    return readByCompany(entity.source, companyId)
+    return readByCompany(entity.source, companyId, entity.orderBy)
   }
 
   const downloadBlob = (bytes: Uint8Array, filename: string) => {

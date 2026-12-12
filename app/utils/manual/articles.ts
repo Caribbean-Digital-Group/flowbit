@@ -2311,7 +2311,7 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Con un clic descargas todos los datos de tu empresa en un ZIP de archivos CSV: tus datos son tuyos.',
-    description: 'Genera un archivo ZIP con un CSV por cada tabla de tu empresa (contactos, productos, órdenes, pagos, inventario, CRM, proyectos, punto de venta y Recursos Humanos) y un LEEME.txt que explica cada archivo y cuántas filas trae. Está en Configuración → Exportar datos.',
+    description: 'Genera un archivo ZIP con un CSV por cada tabla de tu empresa (contactos, productos, órdenes, pagos, gastos y presupuestos, inventario y conteos físicos, CRM, proyectos, punto de venta, aprobaciones, sitio web, Recursos Humanos y, si lo pides, nómina) y un LEEME.txt que explica cada archivo y cuántas filas trae. Está en Configuración → Exportar datos.',
     importance: 'Flowbit es software libre y no te encierra: puedes respaldar tu información, entregarla a tu contador o auditor, o llevarla a otra herramienta cuando quieras, sin pedir permiso ni pagar por ello.',
     tips: [
       'Solo el propietario o un administrador puede exportar todos los datos.',
@@ -2328,7 +2328,8 @@ export const ARTICLES: DocArticle[] = [
     ],
     faqs: [
       { question: '¿Puedo volver a importar estos archivos?', answer: 'Los nombres de columna son los mismos de la base de datos, así que sirven para migrar a otra herramienta o para reimportar contactos y productos con la importación CSV.' },
-      { question: '¿Un miembro del equipo puede llevarse los datos?', answer: 'No. La página solo funciona para propietarios y administradores, y la base de datos aplica las mismas reglas de acceso que en el resto del panel.' }
+      { question: '¿Un miembro del equipo puede llevarse los datos?', answer: 'No. La página solo funciona para propietarios y administradores, y la base de datos aplica las mismas reglas de acceso que en el resto del panel.' },
+      { question: '¿Hay algo que no venga en el ZIP?', answer: 'Solo lo que no conviene o no sirve llevarse: contraseñas y NIP (el NIP de cada empleado en el kiosco, el token del kiosco y la contraseña de tu correo SMTP), los resúmenes que Flowbit recalcula solos (como la existencia por almacén, que sale del kardex) y las visitas anónimas de la tienda y del blog. Los archivos subidos (imágenes, adjuntos) vienen como registros, sin el archivo.' }
     ],
     relatedModules: [
       { label: 'Exportar datos', route: '/admin/data-export' },

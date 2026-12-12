@@ -5,7 +5,10 @@
  * filas a CSV y el README que acompaña al ZIP. La lectura de Supabase está en
  * `useCompanyDataExport` y el ZIP se arma con `app/utils/zip.ts`.
  *
- * Al agregar un módulo con tablas propias, súmalo a `DATA_EXPORT_ENTITIES`.
+ * Al agregar un módulo con tablas propias, súmalo a `DATA_EXPORT_ENTITIES` o,
+ * si no debe salir en el ZIP, a `DATA_EXPORT_EXCLUDED` con su motivo. La prueba
+ * `tests/utils/dataExportCoverage.test.ts` recorre las migraciones y falla si
+ * una tabla de `public` no está en ninguna de las dos listas.
  */
 
 import { buildCsv, CSV_BOM, type CsvCell } from './csv'
@@ -36,6 +39,11 @@ export interface DataExportEntity {
    * `partners` (contactos vía `rel_partner_company`) o `self` (la propia empresa).
    */
   strategy?: 'company' | 'partners' | 'self'
+  /**
+   * Columnas para ordenar al leer por bloques (por omisión `['id']`). Juntas
+   * deben ser únicas, o la paginación puede repetir o saltar filas.
+   */
+  orderBy?: string[]
 }
 
 export const DATA_EXPORT_GROUP_LABELS: Record<DataExportGroup, string> = {
@@ -72,6 +80,8 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'expense', file: 'ventas/gastos.csv', label: 'Gastos', group: 'sales' },
   { source: 'expense_category', file: 'ventas/categorias_gasto.csv', label: 'Categorías de gasto', group: 'sales' },
   { source: 'order_quote_event', file: 'ventas/bitacora_cotizaciones.csv', label: 'Bitácora de cotizaciones en línea', group: 'sales' },
+  { source: 'expense_budget', file: 'ventas/presupuestos_gasto.csv', label: 'Presupuestos de gasto', group: 'sales' },
+  { source: 'sales_settings', file: 'ventas/ajustes_ventas.csv', label: 'Ajustes de ventas (límite de crédito)', group: 'sales' },
 
   { source: 'product', file: 'inventario/productos.csv', label: 'Productos', group: 'inventory' },
   { source: 'product_category', file: 'inventario/categorias_producto.csv', label: 'Categorías de producto', group: 'inventory' },
@@ -82,57 +92,133 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'picking_line', file: 'inventario/lineas_movimiento.csv', label: 'Líneas de movimiento', group: 'inventory' },
   { source: 'stock_move', file: 'inventario/kardex.csv', label: 'Kardex (movimientos de stock)', group: 'inventory' },
   { source: 'v_product_stock', file: 'inventario/existencias.csv', label: 'Existencias por producto', group: 'inventory' },
+  { source: 'stock_count', file: 'inventario/conteos_fisicos.csv', label: 'Conteos físicos', group: 'inventory' },
+  { source: 'stock_count_line', file: 'inventario/lineas_conteo.csv', label: 'Líneas de conteo físico', group: 'inventory' },
+  { source: 'inventory_settings', file: 'inventario/ajustes_inventario.csv', label: 'Ajustes de inventario', group: 'inventory' },
 
   { source: 'project', file: 'proyectos/proyectos.csv', label: 'Proyectos', group: 'projects' },
   { source: 'project_task', file: 'proyectos/tareas.csv', label: 'Tareas', group: 'projects' },
   { source: 'project_type', file: 'proyectos/tipos_proyecto.csv', label: 'Tipos de proyecto', group: 'projects' },
   { source: 'valle_mission', file: 'proyectos/misiones_valle_bit.csv', label: 'Misiones de Valle Bit', group: 'projects' },
+  { source: 'valle_xp_event', file: 'proyectos/experiencia_valle_bit.csv', label: 'Experiencia ganada en Valle Bit', group: 'projects' },
+  { source: 'valle_guide_completion', file: 'proyectos/guias_completadas_valle_bit.csv', label: 'Guías completadas en Valle Bit', group: 'projects' },
+  { source: 'valle_settings', file: 'proyectos/ajustes_valle_bit.csv', label: 'Ajustes de Valle Bit', group: 'projects' },
 
   { source: 'pos_register', file: 'pos/cajas.csv', label: 'Cajas', group: 'pos' },
   { source: 'pos_session', file: 'pos/sesiones.csv', label: 'Sesiones de caja', group: 'pos' },
   { source: 'pos_payment', file: 'pos/pagos.csv', label: 'Pagos del POS', group: 'pos' },
   { source: 'pos_cash_movement', file: 'pos/movimientos_efectivo.csv', label: 'Movimientos de efectivo', group: 'pos' },
+  { source: 'pos_session_count', file: 'pos/arqueos.csv', label: 'Arqueos por método de pago', group: 'pos' },
 
   { source: 'approval_request', file: 'aprobaciones/solicitudes.csv', label: 'Solicitudes de aprobación', group: 'approvals' },
   { source: 'approval_request_line', file: 'aprobaciones/lineas_solicitud.csv', label: 'Líneas de solicitud', group: 'approvals' },
   { source: 'approval_request_step', file: 'aprobaciones/niveles_solicitud.csv', label: 'Niveles de cada solicitud', group: 'approvals' },
   { source: 'approval_request_event', file: 'aprobaciones/bitacora.csv', label: 'Bitácora de aprobaciones', group: 'approvals' },
+  { source: 'approval_request_approver', file: 'aprobaciones/aprobadores_solicitud.csv', label: 'Aprobadores de cada solicitud', group: 'approvals' },
+  { source: 'approval_request_comment', file: 'aprobaciones/comentarios.csv', label: 'Comentarios de solicitudes', group: 'approvals' },
+  { source: 'approval_request_attachment', file: 'aprobaciones/adjuntos.csv', label: 'Adjuntos de solicitudes (registros, sin archivos)', group: 'approvals' },
+  { source: 'approval_request_template', file: 'aprobaciones/plantillas.csv', label: 'Plantillas y solicitudes recurrentes', group: 'approvals' },
   { source: 'approval_category', file: 'aprobaciones/categorias.csv', label: 'Categorías', group: 'approvals' },
   { source: 'approval_flow', file: 'aprobaciones/flujos.csv', label: 'Flujos', group: 'approvals' },
   { source: 'approval_flow_step', file: 'aprobaciones/niveles_flujo.csv', label: 'Niveles de flujo', group: 'approvals' },
+  { source: 'approval_flow_step_approver', file: 'aprobaciones/aprobadores_nivel.csv', label: 'Aprobadores de cada nivel', group: 'approvals' },
   { source: 'approval_manager', file: 'aprobaciones/aprobadores.csv', label: 'Aprobadores', group: 'approvals' },
+  { source: 'approval_delegation', file: 'aprobaciones/delegaciones.csv', label: 'Delegaciones', group: 'approvals' },
+  { source: 'approval_rejection_reason', file: 'aprobaciones/motivos_rechazo.csv', label: 'Motivos de rechazo', group: 'approvals' },
+  { source: 'approval_settings', file: 'aprobaciones/ajustes.csv', label: 'Ajustes de aprobaciones', group: 'approvals' },
 
   { source: 'storefront_settings', file: 'web/tienda_ajustes.csv', label: 'Ajustes de la tienda', group: 'web' },
   { source: 'storefront_coupon', file: 'web/cupones.csv', label: 'Cupones', group: 'web' },
   { source: 'storefront_shipping_method', file: 'web/metodos_envio.csv', label: 'Métodos de envío', group: 'web' },
   { source: 'website_settings', file: 'web/sitio_ajustes.csv', label: 'Ajustes del sitio', group: 'web' },
   { source: 'website_page', file: 'web/paginas.csv', label: 'Páginas', group: 'web' },
+  { source: 'website_page_revision', file: 'web/paginas_revisiones.csv', label: 'Revisiones de páginas', group: 'web' },
   { source: 'website_menu', file: 'web/menus.csv', label: 'Menús', group: 'web' },
   { source: 'website_menu_item', file: 'web/elementos_menu.csv', label: 'Elementos de menú', group: 'web' },
   { source: 'website_post', file: 'web/posts.csv', label: 'Posts del blog', group: 'web' },
+  { source: 'website_post_revision', file: 'web/posts_revisiones.csv', label: 'Revisiones de posts', group: 'web' },
+  { source: 'website_post_tag', file: 'web/posts_etiquetas.csv', label: 'Etiquetas de cada post', group: 'web', orderBy: ['post_id', 'tag_id'] },
   { source: 'website_category', file: 'web/categorias_blog.csv', label: 'Categorías del blog', group: 'web' },
   { source: 'website_tag', file: 'web/etiquetas_blog.csv', label: 'Etiquetas del blog', group: 'web' },
   { source: 'website_author', file: 'web/autores.csv', label: 'Autores', group: 'web' },
   { source: 'website_comment', file: 'web/comentarios.csv', label: 'Comentarios', group: 'web' },
   { source: 'website_media', file: 'web/medios.csv', label: 'Medios (registros, sin archivos)', group: 'web' },
+  { source: 'website_gallery', file: 'web/galerias.csv', label: 'Galerías', group: 'web' },
+  { source: 'website_gallery_item', file: 'web/galerias_imagenes.csv', label: 'Imágenes de galerías', group: 'web' },
   { source: 'website_contact_submission', file: 'web/mensajes_contacto.csv', label: 'Mensajes de contacto', group: 'web' },
   { source: 'website_redirect', file: 'web/redirecciones.csv', label: 'Redirecciones', group: 'web' },
 
   { source: 'employee', file: 'rrhh/empleados.csv', label: 'Empleados (datos laborales)', group: 'hr' },
   { source: 'employee_department', file: 'rrhh/departamentos.csv', label: 'Departamentos', group: 'hr' },
   { source: 'hr_work_schedule', file: 'rrhh/horarios.csv', label: 'Horarios de trabajo', group: 'hr' },
+  { source: 'hr_work_schedule_line', file: 'rrhh/horarios_turnos.csv', label: 'Turnos de cada horario', group: 'hr' },
   { source: 'hr_attendance', file: 'rrhh/asistencias.csv', label: 'Asistencias', group: 'hr' },
   { source: 'hr_absence', file: 'rrhh/inasistencias.csv', label: 'Inasistencias', group: 'hr' },
   { source: 'hr_leave_type', file: 'rrhh/tipos_ausencia.csv', label: 'Tipos de ausencia', group: 'hr' },
   { source: 'hr_leave_request', file: 'rrhh/solicitudes_ausencia.csv', label: 'Vacaciones y permisos', group: 'hr' },
   { source: 'hr_leave_allocation', file: 'rrhh/saldos_vacaciones.csv', label: 'Saldos de vacaciones', group: 'hr' },
   { source: 'hr_holiday', file: 'rrhh/dias_festivos.csv', label: 'Días festivos', group: 'hr' },
+  { source: 'hr_settings', file: 'rrhh/ajustes_rrhh.csv', label: 'Ajustes de asistencia y RR. HH.', group: 'hr' },
 
   { source: 'employee_private', file: 'privado/empleados_privado.csv', label: 'Datos privados de empleados (CURP, NSS, banco)', group: 'payroll', sensitive: true },
   { source: 'hr_salary', file: 'privado/salarios.csv', label: 'Salarios', group: 'payroll', sensitive: true },
   { source: 'payroll_period', file: 'privado/periodos_nomina.csv', label: 'Periodos de nómina', group: 'payroll', sensitive: true },
-  { source: 'payroll_slip', file: 'privado/recibos_nomina.csv', label: 'Recibos de nómina', group: 'payroll', sensitive: true }
+  { source: 'payroll_slip', file: 'privado/recibos_nomina.csv', label: 'Recibos de nómina', group: 'payroll', sensitive: true },
+  { source: 'payroll_slip_line', file: 'privado/recibos_nomina_conceptos.csv', label: 'Conceptos de cada recibo (percepciones y deducciones)', group: 'payroll', sensitive: true },
+  { source: 'payroll_adjustment', file: 'privado/ajustes_nomina.csv', label: 'Incidencias y ajustes de nómina', group: 'payroll', sensitive: true },
+  { source: 'payroll_fiscal_config', file: 'privado/configuracion_fiscal.csv', label: 'Configuración fiscal de nómina (ISR, IMSS, ISN)', group: 'payroll', sensitive: true }
 ]
+
+export type DataExportExclusionKind = 'secret' | 'derived' | 'technical' | 'covered' | 'global' | 'pending'
+
+export interface DataExportExclusion {
+  kind: DataExportExclusionKind
+  /** Motivo en español, visible en `docs/data-export.md`. */
+  reason: string
+}
+
+/**
+ * Tablas de `public` que **no** salen en el ZIP, cada una con su motivo.
+ *
+ * - `secret`: guarda credenciales o tokens; exportarlas abriría un acceso.
+ * - `derived`: la base la recalcula a partir de otras tablas que sí se exportan.
+ * - `technical`: ruido operativo o analítica cruda sin valor para la empresa.
+ * - `covered`: sus datos ya salen por otra entidad (una vista o una estrategia).
+ * - `global`: no pertenece a una empresa (plataforma o datos por usuario).
+ * - `pending`: datos de negocio sin `company_id` que aún no se pueden leer por
+ *   empresa; deben sumarse en cuanto el exportador sepa leerlos por su tabla padre.
+ */
+export const DATA_EXPORT_EXCLUDED: Record<string, DataExportExclusion> = {
+  hr_kiosk: { kind: 'secret', reason: 'Guarda el hash del token que abre el kiosco público de asistencia.' },
+  hr_kiosk_pin: { kind: 'secret', reason: 'NIP de cada empleado para checar en el kiosco.' },
+  notification_smtp_secret: { kind: 'secret', reason: 'Contraseña SMTP cifrada de la empresa.' },
+
+  hr_attendance_day: { kind: 'derived', reason: 'Resumen diario que la base recalcula a partir de las checadas (rrhh/asistencias.csv) y del horario.' },
+  stock_quant: { kind: 'derived', reason: 'Existencia por almacén que la base recalcula con el kardex (inventario/kardex.csv); el resumen sale en existencias.csv.' },
+  storefront_analytics_daily: { kind: 'derived', reason: 'Resumen diario de la analítica de la tienda, recalculado a partir de los eventos.' },
+  storefront_analytics_daily_dim: { kind: 'derived', reason: 'Resumen diario por dispositivo y origen de la analítica de la tienda.' },
+  approval_activity: { kind: 'derived', reason: 'Avisos de la campana y la agenda; la historia completa está en aprobaciones/bitacora.csv.' },
+  approval_request_serial: { kind: 'derived', reason: 'Contador interno del folio de las solicitudes; el folio ya sale en cada solicitud.' },
+
+  hr_kiosk_attempt: { kind: 'technical', reason: 'Registro de intentos de NIP para frenar ataques de fuerza bruta.' },
+  storefront_event: { kind: 'technical', reason: 'Eventos crudos de navegación de visitantes anónimos de la tienda.' },
+  storefront_session: { kind: 'technical', reason: 'Sesiones anónimas de visitantes de la tienda.' },
+  storefront_analytics_job_run: { kind: 'technical', reason: 'Bitácora interna del proceso que arma los resúmenes de analítica (sin company_id).' },
+  website_post_view: { kind: 'technical', reason: 'Visitas anónimas a los posts, con identificador de visitante.' },
+  website_reaction: { kind: 'technical', reason: 'Reacciones anónimas a los posts, con identificador de visitante.' },
+
+  order_line: { kind: 'covered', reason: 'Sale en ventas/lineas_orden.csv a través de la vista v_order_lines, que agrega company_id.' },
+
+  platform_heartbeat: { kind: 'global', reason: 'Latido de la plataforma contra la pausa de Supabase; no pertenece a ninguna empresa.' },
+  valle_avatar: { kind: 'global', reason: 'Avatar de Valle Bit por usuario, compartido entre todas sus empresas.' },
+
+  approval_manager_category: { kind: 'pending', reason: 'Categorías que puede aprobar cada aprobador; no tiene company_id y se lee por approval_manager.' },
+  crm_history: { kind: 'pending', reason: 'Historial de cambios de los leads; no tiene company_id y se lee por crm_lead.' },
+  crm_lead_order: { kind: 'pending', reason: 'Órdenes ligadas a cada lead; no tiene company_id y se lee por crm_lead.' },
+  partner_category: { kind: 'pending', reason: 'Etiquetas de contactos; hoy es un catálogo sin company_id, hay que decidir si pasa a ser por empresa.' },
+  partner_category_rel: { kind: 'pending', reason: 'Etiquetas asignadas a cada contacto; no tiene company_id y se lee por partner.' },
+  product_pricelist_item: { kind: 'pending', reason: 'Reglas de cada lista de precio; no tiene company_id y se lee por product_pricelist.' }
+}
 
 /** Entidades que se exportan según la confirmación de datos sensibles. */
 export const selectExportEntities = (includeSensitive: boolean): DataExportEntity[] =>
