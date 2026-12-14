@@ -125,6 +125,7 @@ flowbit/
 | Órdenes archivadas (ocultas de listados y reportes, se restauran) | `/admin/orders/archived` | `useOrder` |
 | Líneas de orden | `/admin/order-lines` | `useOrderLine` |
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
+| Listas de precios por cliente y por volumen (escalones, vigencia, lista predeterminada; se aplican en órdenes de venta) | `/admin/pricelists` + tarjeta en `/admin/partners/[id]` | `usePricelist` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
 | Cotizaciones en línea (enlace público, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
@@ -136,6 +137,9 @@ flowbit/
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
+>
+> Listas de precios: `product_pricelist` + `product_pricelist_item` (escalones) y `partner_pricelist` (lista del contacto por empresa); escritura solo owner/admin.
+> Resolución pura en `app/utils/pricelist.ts`: lista del cliente → predeterminada → precio del producto. POS y tienda aún no la aplican (`docs/pricelists.md`).
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
 >
@@ -667,7 +671,7 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Listas de precios, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
