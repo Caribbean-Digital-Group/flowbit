@@ -903,6 +903,47 @@ export const ARTICLES: DocArticle[] = [
     tags: ['presupuesto', 'gastos', 'control', 'tope', 'categorías', 'aviso', 'ejercido']
   },
   {
+    id: 'pricelists',
+    routePatterns: ['/admin/pricelists', '/admin/pricelists/create', '/admin/pricelists/:id'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Listas de precios por cliente y por volumen',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Da a cada cliente su precio y premia las compras grandes con escalones por volumen, sin cambiar el precio a mano en cada orden.',
+    description: 'Una lista de precios guarda, por producto, el precio que aplica desde cierta cantidad (por ejemplo: 1 a 9 piezas a $100, desde 10 a $90 y desde 50 a $80). La asignas a un cliente desde su ficha en Contactos, o marcas una como predeterminada para todos los clientes sin lista. Al capturar una orden de venta, la línea toma el precio de la lista en cuanto eliges el producto y lo ajusta si cambias la cantidad.',
+    importance: 'Distribuidores, mayoristas y negocios con clientes frecuentes suelen tener precios distintos para cada tipo de cliente. Sin listas, cada vendedor recuerda o calcula el precio a mano y se cuelan errores y descuentos de más. Con la lista, el precio correcto sale solo y queda igual para todo el equipo.',
+    tips: [
+      'El precio de la línea sigue este orden: lista asignada al cliente, luego la lista predeterminada de la empresa y, si ninguna tiene el producto, el precio de venta del producto.',
+      'Cada renglón es un escalón: el precio aplica desde la cantidad mínima. Si la orden lleva 25 piezas y tienes escalones desde 1, 10 y 50, se usa el de 10.',
+      'La lista sugiere, no obliga: si cambias el precio o el descuento a mano en la línea, Flowbit ya no lo sobrescribe al cambiar la cantidad.',
+      'Usa la vigencia para promociones: un escalón con fechas solo aplica en órdenes cuya fecha cae dentro de ese rango.',
+      'Solo el owner y los administradores crean listas, capturan precios y las asignan a clientes. El resto del equipo las ve aplicadas en sus órdenes.',
+      'Las listas aplican en órdenes de venta del panel. El punto de venta y la tienda en línea siguen usando el precio del producto.'
+    ],
+    process: [
+      { step: 1, title: 'Crea la lista', description: 'En Ventas / Compras › Listas de precios, pulsa «Nueva lista» y ponle un nombre como «Mayoreo».' },
+      { step: 2, title: 'Captura los precios', description: 'Dentro de la lista, pulsa «Editar precios», agrega un renglón por producto y cantidad mínima, y guarda.' },
+      { step: 3, title: 'Asígnala', description: 'Abre al cliente en Contactos y elige la lista en la tarjeta «Lista de precios». O marca la lista como predeterminada.' },
+      { step: 4, title: 'Vende', description: 'Crea una orden de venta para ese cliente: al agregar el producto, el precio sale de su lista y debajo verás de qué lista vino.' }
+    ],
+    faqs: [
+      { question: '¿Qué pasa con las órdenes que ya capturé?', answer: 'Nada. La lista solo sugiere el precio al agregar o editar una línea; las líneas guardadas conservan su precio.' },
+      { question: '¿Puedo dar un descuento en lugar de un precio fijo?', answer: 'Sí. Cada renglón tiene precio y % de descuento; la línea de la orden toma los dos. Si solo quieres descuento, deja el precio base y captura el porcentaje.' },
+      { question: '¿Un cliente puede tener dos listas?', answer: 'No. Cada cliente tiene una lista por empresa. Si quieres combinar precios, agrégalos a la misma lista.' },
+      { question: '¿Y si archivo una lista?', answer: 'Deja de aplicarse en órdenes nuevas y sus clientes vuelven a la predeterminada. Puedes restaurarla cuando quieras.' }
+    ],
+    relatedModules: [
+      { label: 'Listas de precios', route: '/admin/pricelists' },
+      { label: 'Contactos', route: '/admin/partners' },
+      { label: 'Órdenes', route: '/admin/orders' }
+    ],
+    relatedArticles: ['orders-create', 'partners-detail', 'products-list'],
+    tags: ['lista de precios', 'mayoreo', 'precio por cliente', 'descuento por volumen', 'escalones', 'tarifa']
+  },
+  {
     id: 'receivables-aging',
     routePatterns: ['/admin/reports/receivables', '/admin/reports/receivables/:partnerId'],
     module: 'orders',
