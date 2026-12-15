@@ -322,7 +322,8 @@ export const ARTICLES: DocArticle[] = [
       'El stock actual refleja los movimientos procesados mediante pickings completados.',
       'Si el stock es incorrecto, verifica que todos los pickings relacionados estén en estado "Completado".',
       'Puedes editar el precio de lista sin afectar órdenes ya confirmadas.',
-      'El código de barras puede actualizarse si cambias de proveedor o presentación del producto.'
+      'El código de barras puede actualizarse si cambias de proveedor o presentación del producto.',
+      'En la sección «Proveedores» registra a quién le compras el producto, con su costo, días de entrega, cantidad mínima y SKU. Marca uno como preferido para que «Por reabastecer» lo sugiera primero.'
     ],
     relatedModules: [
       { label: 'Lista de Productos', route: '/admin/products' },
@@ -3922,14 +3923,16 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Qué productos pedir, cuánto y a qué proveedor, con las órdenes de compra listas en borrador en un clic.',
-    description: 'Lista los productos cuyo disponible (existencia menos lo reservado para entregas) está por debajo del mínimo, calcula cuánto pedir para volver al máximo y agrupa todo por proveedor habitual para crear las órdenes de compra.',
+    description: 'Lista los productos cuyo disponible (existencia menos lo reservado para entregas) está por debajo del mínimo, calcula cuánto pedir para volver al máximo y agrupa todo por el proveedor elegido en cada producto (el preferido o el más barato) para crear las órdenes de compra.',
     importance: 'Saber que algo se está agotando no basta: hay que decidir cuánto pedir y a quién. Esta vista hace esa cuenta por ti y te deja las órdenes de compra en borrador, así reabasteces en minutos y no al día siguiente de quedarte sin producto.',
     tips: [
       'Solo aparecen productos con stock mínimo capturado. Si falta alguno, define su mínimo en la ficha del producto.',
       'El disponible descuenta lo reservado: una entrega preparada que aún no sale ya cuenta como vendida.',
       'La cantidad sugerida repone hasta el stock máximo. Sin máximo, repone hasta el doble del mínimo.',
-      'Asigna el proveedor habitual en cada producto: los productos sin proveedor se muestran aparte y no entran en ninguna orden.',
-      'Las órdenes se crean en borrador con el costo del producto como precio. Revísalas y ajusta precios antes de confirmarlas.',
+      'Registra los proveedores en la sección «Proveedores» de cada producto: los productos sin proveedor se muestran aparte y no entran en ninguna orden.',
+      'Si un producto tiene varios proveedores, se sugiere el preferido o, si no hay, el de menor costo. Cámbialo en el selector de la línea y el producto pasa a la orden de ese proveedor.',
+      'El costo y la cantidad mínima de compra salen del proveedor elegido; si no capturaste su costo, se usa el del producto.',
+      'Las órdenes se crean en borrador. Revisa precios y cantidades antes de confirmarlas.',
       'Usa «Marcar todos» o «Quitar todos» por proveedor para decidir qué pedir hoy y qué dejar para después.'
     ],
     process: [
@@ -3954,7 +3957,11 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Por qué un producto no aparece en ninguna orden?',
-        answer: 'Porque no tiene proveedor habitual. Ábrelo con el enlace «Asignar», captura su proveedor y vuelve a esta vista.'
+        answer: 'Porque no tiene proveedor. Ábrelo con el enlace «Asignar», agrega su proveedor en la sección «Proveedores» y vuelve a esta vista.'
+      },
+      {
+        question: '¿Cómo comparo proveedores de un mismo producto?',
+        answer: 'En la ficha del producto, sección «Proveedores», captura el costo, los días de entrega, la cantidad mínima y el SKU de cada uno. Aquí verás el selector con costo y entrega de cada proveedor para decidir a quién comprar.'
       }
     ],
     relatedModules: [
@@ -3963,7 +3970,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Productos', route: '/admin/products' }
     ],
     relatedArticles: ['inventory-report', 'orders-detail', 'products-detail'],
-    tags: ['reabastecimiento', 'compras', 'orden de compra', 'proveedor', 'stock mínimo', 'inventario', 'surtir']
+    tags: ['reabastecimiento', 'compras', 'orden de compra', 'proveedor', 'varios proveedores', 'costo de proveedor', 'stock mínimo', 'inventario', 'surtir']
   },
   {
     id: 'inventory-count',

@@ -365,6 +365,9 @@ watch([productId, selectedCompanyId], () => {
       <ProductForm v-model="formData" :readonly="!isEditing" :product-id="productId" />
     </CardSheet>
 
+    <!-- Proveedores del producto (TRY-118) -->
+    <ProductSuppliersCard v-if="productId" :company-id="selectedCompanyId" :product-id="productId" />
+
     <!-- Movimientos de inventario (libro de trazabilidad) -->
     <div class="overflow-hidden rounded-2xl bg-white shadow-lg shadow-slate-200/50">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
