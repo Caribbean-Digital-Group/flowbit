@@ -6552,6 +6552,86 @@ export type Database = {
           },
         ]
       }
+      product_supplier: {
+        Row: {
+          active: boolean | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          id: string
+          is_preferred: boolean
+          lead_time_days: number
+          min_quantity: number
+          notes: string | null
+          partner_id: string
+          product_id: string
+          supplier_sku: string | null
+          unit_cost: number | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string
+          id?: string
+          is_preferred?: boolean
+          lead_time_days?: number
+          min_quantity?: number
+          notes?: string | null
+          partner_id: string
+          product_id: string
+          supplier_sku?: string | null
+          unit_cost?: number | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string
+          id?: string
+          is_preferred?: boolean
+          lead_time_days?: number
+          min_quantity?: number
+          notes?: string | null
+          partner_id?: string
+          product_id?: string
+          supplier_sku?: string | null
+          unit_cost?: number | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_supplier_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "product"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       product_uom: {
         Row: {
           category: string | null

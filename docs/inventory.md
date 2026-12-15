@@ -105,10 +105,11 @@ borrador, una por proveedor habitual.
 | Entra a la lista | Disponible `<` mínimo |
 | Cantidad sugerida | `stock_max − disponible`; sin máximo válido (`≤ mínimo`), `2 × stock_min − disponible` |
 | Urgencia | Negativo → agotado → bajo mínimo |
-| Agrupación | Por `product.default_supplier_id`; los productos sin proveedor se muestran aparte y no generan orden |
-| Orden creada | `create_order(..., 'purchase', proveedor)` + `add_order_line` por producto, precio = `cost_price`; queda en **borrador** |
+| Proveedor sugerido | El preferido de `product_supplier`; sin preferido, el de menor costo (a igual costo, el que entrega antes). Sin filas en `product_supplier`, `product.default_supplier_id` como antes |
+| Agrupación | Por el proveedor elegido en cada línea (se cambia con el selector); los productos sin proveedor se muestran aparte y no generan orden |
+| Orden creada | `create_order(..., 'purchase', proveedor)` + `add_order_line` por producto, precio = costo del proveedor (o `cost_price` si no tiene) y cantidad = `max(sugerida, cantidad mínima del proveedor)`; queda en **borrador** |
 
-No requiere migración: usa vistas y RPC existentes. La lógica es pura y está
+La lógica es pura y está
 probada en `app/utils/restock.ts` / `tests/utils/restock.test.ts`. El dashboard
 muestra un aviso con el número de productos por reabastecer.
 
@@ -117,6 +118,38 @@ Limitaciones conocidas (seguimiento en Linear):
 - El cálculo es por empresa, no por almacén: una sucursal puede estar vacía
   mientras otra tiene de sobra. En ese caso conviene un traspaso, no una compra.
 - La campana de notificaciones aún no incluye este aviso.
+
+## Proveedores por producto
+
+Un producto puede comprarse a varios proveedores (TRY-118). La sección
+«Proveedores» del detalle del producto (`/admin/products/[id]`) los administra y
+«Por reabastecer» los usa para sugerir a quién comprar.
+
+| Campo (`product_supplier`) | Uso |
+|---|---|
+| `partner_id` | Contacto proveedor; uno por producto entre los activos (índice único parcial) |
+| `unit_cost`, `currency` | Costo con ese proveedor; vacío = usa `product.cost_price` |
+| `supplier_sku` | Código del producto en el catálogo del proveedor |
+| `lead_time_days` | Días de entrega; se muestra al elegir proveedor |
+| `min_quantity` | Cantidad mínima de compra; la orden sugerida no pide menos |
+| `is_preferred` | Uno solo por producto. Marcar otro desmarca al anterior (trigger) |
+
+Reglas de la base:
+
+- El trigger `product_supplier_before_write` valida que el producto sea de la
+  misma empresa, impide mover la fila a otro producto y mantiene un solo preferido.
+  Archivar (`active = false`) quita la marca de preferido.
+- El trigger `product_supplier_sync_product` copia el preferido a
+  `product.default_supplier_id`, `supplier_sku` y `lead_time`, así las pantallas
+  que ya leían esos campos siguen igual. Si se quita el preferido sin reemplazo,
+  `default_supplier_id` queda vacío.
+- La migración `20261215120000_create_product_supplier.sql` convierte el proveedor
+  habitual de cada producto en su proveedor preferido, con el costo del producto.
+- RLS: el equipo de la empresa lee y escribe, igual que en `product`. No hay
+  `DELETE`: se archiva.
+
+Pendiente (fase 2, en Linear): actualizar el último costo del proveedor al
+confirmar una orden de compra y aceptar proveedores en la importación CSV.
 
 ## API de base de datos
 

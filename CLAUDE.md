@@ -201,7 +201,7 @@ flowbit/
 | Tablero de inventario | `/admin/inventory` | `useInventory` |
 | Por reabastecer (OC sugeridas) | `/admin/inventory/restock` | `useRestock` |
 | Conteo físico (sesiones de conteo y ajuste en un paso) | `/admin/inventory/counts`, `/admin/inventory/counts/[id]` | `useStockCount` |
-| Productos | `/admin/products` | `useProduct` |
+| Productos (con varios proveedores por producto: costo, SKU, entrega, mínimo y preferido) | `/admin/products` | `useProduct`, `useProductSupplier` |
 | Almacenes | `/admin/warehouses` | `useWarehouse` |
 | Movimientos (Pickings) | `/admin/pickings` | `usePicking`, `usePickingLine` |
 | Líneas de picking | `/admin/picking-lines` | `usePickingLine` |
