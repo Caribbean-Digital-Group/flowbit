@@ -370,6 +370,7 @@ pages/admin/{module}/
 - `const` sobre `let`, nunca `var`
 - Sin `console.log` en código productivo; solo `console.error` en manejo de errores
 - Fechas de calendario («hoy», fecha de una orden o de un cobro): `localDateKey()` de `app/utils/dates.ts`. Nunca `new Date().toISOString().slice(0, 10)`: da la fecha UTC y en México cambia a las 18:00
+- Mostrar una columna `DATE` (`order_date`, `due_date`, `start_date`…): `formatCalendarDate()` o `parseCalendarDate()` de `app/utils/dates.ts`. Nunca `new Date('2026-12-16')`: se lee como medianoche UTC y en México se muestra el día anterior
 
 ### Componentes Vue
 

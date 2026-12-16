@@ -657,7 +657,7 @@ const buildPrintableHtml = () => {
   const badgeStyle = stateBadgeStyle[formData.value.order_state] || stateBadgeStyle.draft
 
   const fmtDate = (d: string | null) =>
-    d ? new Date(d).toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
+    formatCalendarDate(d, { year: 'numeric', month: 'long', day: 'numeric' })
 
   const orderDate = fmtDate(formData.value.order_date)
   const deliveryDate = fmtDate(formData.value.delivery_date)
@@ -950,7 +950,7 @@ const buildTicketHtml = () => {
   const companyDesc = co?.description || ''
 
   const fmtDate = (d: string | null) =>
-    d ? new Date(d).toLocaleDateString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—'
+    formatCalendarDate(d, { year: 'numeric', month: '2-digit', day: '2-digit' })
 
   const logoInitial = (companyName[0] || 'F').toUpperCase()
   const logoHtml = co?.logo_url
