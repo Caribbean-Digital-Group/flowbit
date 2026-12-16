@@ -180,12 +180,7 @@ const formatDatetime = (value: string | null): string => {
   } catch { return value }
 }
 
-const formatDate = (value: string | null): string => {
-  if (!value) return '—'
-  try {
-    return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(new Date(value))
-  } catch { return value }
-}
+const formatDate = (value: string | null): string => formatCalendarDate(value)
 
 // ──────────────────────────────
 // LOAD

@@ -54,11 +54,9 @@ const statusDotClass: Record<GanttTaskStatus, string> = {
   cancelled: 'bg-slate-400'
 }
 
-const parseDate = (value: string | null | undefined): Date | null => {
-  if (!value) return null
-  const date = new Date(value)
-  return Number.isFinite(date.getTime()) ? date : null
-}
+// `start_date` / `due_date` son columnas DATE: se leen en hora local para que la barra
+// no quede un día antes de la línea de «hoy».
+const parseDate = (value: string | null | undefined): Date | null => parseCalendarDate(value)
 
 const startOfDay = (date: Date): Date => {
   const copy = new Date(date)
