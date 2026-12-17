@@ -15,9 +15,33 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `approval_decided` | Solicitud pasa a `approved` o `rejected` | trigger en `approval_request` |
 | `expense_created` | Alta de un gasto (no cancelado) | trigger en `expense` |
 | `expense_paid` | Un gasto existente cambia a `paid` | trigger en `expense` |
+| `quote_accepted` | El cliente acepta una cotización en `/q/[token]` (la orden queda confirmada) | trigger en `order_quote_event` (TRY-124) |
+| `quote_rejected` | El cliente rechaza una cotización, con su motivo | trigger en `order_quote_event` (TRY-124) |
+| `quote_expiring` | A una cotización compartida, en borrador y sin respuesta le quedan 3 días o menos | `enqueue_expiring_quote_notifications`, desde el despacho programado (TRY-124) |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
 
 Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver «Reenviar una notificación»).
+
+### Cotizaciones (grupo «Ventas», TRY-124)
+
+- **Aceptada / rechazada:** el trigger `notify_order_quote_event_email` lee la bitácora de
+  solo inserción `order_quote_event`. Toma el `company_id` de la orden, no del evento.
+  `dedupe_key = order_quote_event:<id>`.
+- **Por vencer:** no hay un evento en la base que lo dispare, así que el lote del cron
+  (`/api/notifications/dispatch` sin `id`) llama primero al RPC de servicio
+  `enqueue_expiring_quote_notifications(p_days)` con `QUOTE_EXPIRY_NOTICE_DAYS` (3, en
+  `app/utils/quote.ts`). Solo revisa empresas con el evento activo, hasta 200 cotizaciones
+  por corrida. `dedupe_key = quote_expiring:<orden>:<vigencia>`: se avisa **una vez** por
+  cotización y vigencia; si el equipo la vuelve a compartir con otra fecha, se avisa de nuevo.
+  Si el RPC falla, el despacho sigue enviando lo demás.
+- **Campana:** «Cotizaciones respondidas» ya existía (TRY-29). «Cotizaciones por vencer» se
+  calcula al vuelo (`useOrderQuote().getExpiringQuotes`) con la misma ventana; desaparece
+  al responder, revocar, confirmar o extender la vigencia.
+- **Por defecto:** `quote_accepted` entra en los eventos de las empresas que configuren sus
+  avisos desde ahora. Las que ya tenían configuración los activan en `/admin/notifications`.
+- **Destinatarios:** los mismos de la empresa, como el resto de eventos. No se envía nada al cliente.
+- «Por vencer» usa `CURRENT_DATE` de la base (UTC), igual que el estado «vencida» de
+  `_quote_effective_status`. La zona horaria por empresa queda en TRY-69.
 
 Fuera, a propósito:
 
@@ -32,7 +56,7 @@ Privacidad: las solicitudes de **categorías confidenciales** y los permisos de 
 ## Arquitectura
 
 ```
-order_payment / approval_request / expense
+order_payment / approval_request / expense / order_quote_event
         │ trigger AFTER (traga sus errores: nunca rompe la operación)
         ▼
 _enqueue_notification ──► notification_outbox (pending)

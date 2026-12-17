@@ -8,7 +8,9 @@ import {
   DEFAULT_ENABLED_EVENTS,
   formToSettingsColumns,
   isValidEmail,
+  NOTIFICATION_EVENT_GROUP_LABELS,
   NOTIFICATION_EVENT_KEYS,
+  NOTIFICATION_EVENTS,
   parseEmailList,
   parseNotificationPayload,
   settingsRowToForm,
@@ -106,7 +108,8 @@ describe('formulario ↔ columnas', () => {
 
   it('el catálogo coincide con el CHECK de la migración', () => {
     expect(NOTIFICATION_EVENT_KEYS).toEqual([
-      'payment_received', 'payment_sent', 'approval_submitted', 'approval_decided', 'expense_created', 'expense_paid'
+      'payment_received', 'payment_sent', 'approval_submitted', 'approval_decided', 'expense_created', 'expense_paid',
+      'quote_accepted', 'quote_rejected', 'quote_expiring'
     ])
   })
 })
@@ -232,5 +235,43 @@ describe('buildNotificationEmail', () => {
     const email = buildNotificationEmail({ ...input, payload: { ...input.payload, amount: null, path: null } })
     expect(email.html).not.toContain('Ver en Flowbit</a>')
     expect(email.html).not.toContain('$1,500.00')
+  })
+})
+
+describe('eventos de cotizaciones (TRY-124)', () => {
+  it('agrupa aceptada, rechazada y por vencer en «Ventas»', () => {
+    const sales = NOTIFICATION_EVENTS.filter(e => e.group === 'sales').map(e => e.key)
+    expect(sales).toEqual(['quote_accepted', 'quote_rejected', 'quote_expiring'])
+    expect(NOTIFICATION_EVENT_GROUP_LABELS.sales).toBe('Ventas')
+  })
+
+  it('activa por defecto solo la cotización aceptada (igual que el DEFAULT de la tabla)', () => {
+    expect(DEFAULT_ENABLED_EVENTS).toContain('quote_accepted')
+    expect(DEFAULT_ENABLED_EVENTS).not.toContain('quote_rejected')
+    expect(DEFAULT_ENABLED_EVENTS).not.toContain('quote_expiring')
+  })
+
+  it('conserva los eventos de cotizaciones al leer la configuración guardada', () => {
+    const form = settingsRowToForm({
+      enabled: true,
+      recipient_emails: [],
+      enabled_events: ['quote_accepted', 'quote_expiring', 'evento_viejo'],
+      delivery_mode: 'platform',
+      smtp_host: null,
+      smtp_port: null,
+      smtp_security: 'starttls',
+      smtp_username: null,
+      smtp_from_email: null,
+      smtp_from_name: null,
+      reply_to: null
+    })
+    expect(form.events).toEqual(['quote_accepted', 'quote_expiring'])
+  })
+
+  it('Bit firma los avisos de cotizaciones con el nombre de la empresa', () => {
+    for (const key of ['quote_accepted', 'quote_rejected', 'quote_expiring'] as const) {
+      expect(NOTIFICATION_EVENT_KEYS).toContain(key)
+      expect(BIT_EMAIL_INTROS[key]('Acme')).toContain('Acme')
+    }
   })
 })

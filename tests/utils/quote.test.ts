@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  QUOTE_EXPIRY_NOTICE_DAYS,
   QUOTE_NAME_MAX,
   QUOTE_NOTE_MAX,
   buildQuoteUrl,
@@ -9,8 +10,11 @@ import {
   effectiveQuoteStatus,
   formatQuoteMoney,
   isQuoteExpired,
+  isQuoteExpiringSoon,
   isQuoteStoredStatus,
   isQuoteToken,
+  quoteDaysLeft,
+  quoteExpiryLabel,
   validateQuoteResponse
 } from '../../app/utils/quote'
 
@@ -144,5 +148,42 @@ describe('formatQuoteMoney', () => {
     expect(formatQuoteMoney(1234.5, 'MXN')).toContain('1,234.50')
     expect(formatQuoteMoney(null, null)).toContain('0.00')
     expect(formatQuoteMoney(10, 'XX')).toContain('10.00')
+  })
+})
+
+describe('cotizaciones por vencer (TRY-124)', () => {
+  it('cuenta los días de calendario que quedan, con hoy = 0', () => {
+    expect(quoteDaysLeft('2026-11-15', NOW)).toBe(0)
+    expect(quoteDaysLeft('2026-11-16', NOW)).toBe(1)
+    expect(quoteDaysLeft('2026-11-18', NOW)).toBe(3)
+    expect(quoteDaysLeft('2026-12-15', NOW)).toBe(30)
+  })
+
+  it('no cuenta días si la cotización ya venció o no tiene vigencia', () => {
+    expect(quoteDaysLeft('2026-11-14', NOW)).toBeNull()
+    expect(quoteDaysLeft(null, NOW)).toBeNull()
+    expect(quoteDaysLeft('no-es-fecha', NOW)).toBeNull()
+  })
+
+  it('usa la fecha local aunque en UTC ya sea el día siguiente', () => {
+    // 15 de noviembre a las 23:30 local: el último día sigue siendo hoy.
+    const lateNight = new Date(2026, 10, 15, 23, 30, 0)
+    expect(quoteDaysLeft('2026-11-15', lateNight)).toBe(0)
+  })
+
+  it('entra al aviso con la anticipación configurada, sin pasarse', () => {
+    expect(QUOTE_EXPIRY_NOTICE_DAYS).toBe(3)
+    expect(isQuoteExpiringSoon('2026-11-15', NOW)).toBe(true)
+    expect(isQuoteExpiringSoon('2026-11-18', NOW)).toBe(true)
+    expect(isQuoteExpiringSoon('2026-11-19', NOW)).toBe(false)
+    expect(isQuoteExpiringSoon('2026-11-14', NOW)).toBe(false)
+    expect(isQuoteExpiringSoon(null, NOW)).toBe(false)
+    expect(isQuoteExpiringSoon('2026-11-20', NOW, 7)).toBe(true)
+  })
+
+  it('describe el plazo en español', () => {
+    expect(quoteExpiryLabel(0)).toBe('Vence hoy')
+    expect(quoteExpiryLabel(1)).toBe('Vence mañana')
+    expect(quoteExpiryLabel(3)).toBe('Vence en 3 días')
   })
 })
