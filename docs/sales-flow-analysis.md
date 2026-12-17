@@ -514,14 +514,18 @@ como perdido: el vendedor decide si renegocia o lo cierra con un motivo del cat�
 - Página pública `app/pages/q/[token].vue` (layout `public`, `noindex`), lista
   para imprimir o guardar en PDF.
 - Campana del panel: sección «Cotizaciones respondidas» con las respuestas que
-  nadie ha abierto (`useOrderQuote().getUnseenQuoteResponses`).
+  nadie ha abierto (`useOrderQuote().getUnseenQuoteResponses`) y «Cotizaciones por
+  vencer» con las compartidas sin respuesta a 3 días o menos de su vigencia
+  (`getExpiringQuotes`, TRY-124).
+- Correo al equipo (opcional, `/admin/notifications`, grupo «Ventas»): cotización
+  aceptada, rechazada y por vencer. Ver `docs/notifications.md` (TRY-124).
 - Manual: artículo `orders-quote-share`.
 
 ### Pendiente
 
 - Tipos: tras `npm run db:push && npm run db:types` se pueden quitar los casts
   `as never` de `useOrderQuote`.
-- Correo opcional al cliente y al vendedor: TRY-35. Portal del cliente: TRY-40.
+- Correo al equipo: hecho en TRY-124. Correo al cliente (enviar el enlace desde Flowbit): pendiente. Portal del cliente: TRY-40.
 
 ---
 

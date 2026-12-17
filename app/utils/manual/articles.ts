@@ -593,13 +593,15 @@ export const ARTICLES: DocArticle[] = [
       'El botón «WhatsApp» abre el mensaje listo para enviar con el enlace.',
       'Si cambias precios o líneas después de compartir, el cliente verá la versión nueva al recargar: el enlace siempre muestra la orden actual.',
       '«Revocar enlace» invalida el enlace enviado. Si vuelves a compartir se genera uno nuevo.',
-      'El historial muestra cuándo se compartió, cuándo la abrió el cliente por primera vez y qué respondió.'
+      'El historial muestra cuándo se compartió, cuándo la abrió el cliente por primera vez y qué respondió.',
+      'Tres días antes de que venza una cotización sin respuesta, la campana la muestra en «Cotizaciones por vencer», con si el cliente ya la abrió. Es tu señal para escribirle o extender la vigencia.',
+      '¿Quieres enterarte por correo? En Sistema → Notificaciones activa «Cotización aceptada», «Cotización rechazada» y «Cotización por vencer» en el grupo «Ventas».'
     ],
     process: [
       { step: 1, title: 'Arma la cotización', description: 'Crea una orden de venta (o «Crear cotización» desde un lead) y agrega las líneas.' },
       { step: 2, title: 'Comparte el enlace', description: 'Elige la vigencia y copia el enlace o envíalo por WhatsApp.' },
       { step: 3, title: 'El cliente responde', description: 'Acepta (la orden se confirma) o rechaza indicando el motivo.' },
-      { step: 4, title: 'Recibe el aviso', description: 'La respuesta aparece en la campana; al abrir la orden se marca como vista.' },
+      { step: 4, title: 'Recibe el aviso', description: 'La respuesta aparece en la campana (y por correo si lo activaste); al abrir la orden se marca como vista.' },
       { step: 5, title: 'Surte y cobra', description: 'Sigue con «Preparar entrega» y «Registrar cobro» como en cualquier orden.' }
     ],
     faqs: [
@@ -617,7 +619,7 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Se envía algún correo?',
-        answer: 'Todavía no. El aviso llega a la campana del panel. Tú decides por qué medio mandas el enlace.'
+        answer: 'Al cliente no: tú decides por qué medio le mandas el enlace. A tu equipo sí, si lo activas en Sistema → Notificaciones: un correo cuando el cliente acepta o rechaza, y otro, una sola vez, cuando a la cotización le quedan 3 días o menos sin respuesta. Sin activarlo, los avisos llegan solo a la campana.'
       }
     ],
     relatedModules: [
@@ -626,7 +628,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Leads', route: '/admin/crm/leads' }
     ],
     relatedArticles: ['orders-detail', 'orders-create', 'crm-leads-detail'],
-    tags: ['cotización', 'presupuesto', 'enlace', 'compartir', 'aceptar', 'whatsapp', 'cliente', 'vigencia', 'propuesta']
+    tags: ['cotización', 'presupuesto', 'enlace', 'compartir', 'aceptar', 'whatsapp', 'cliente', 'vigencia', 'propuesta', 'por vencer', 'aviso', 'correo']
   },
 
   {
@@ -2347,8 +2349,8 @@ export const ARTICLES: DocArticle[] = [
     viewType: 'config',
     level: 'basico',
     isNew: true,
-    summary: 'Recibe un correo cada vez que entra un cobro, llega una solicitud de aprobación o se registra un gasto, con un botón que abre el registro en Flowbit.',
-    description: 'Activa avisos por correo para tu empresa y elige qué eventos los generan: cobros de clientes, pagos a proveedores, solicitudes de aprobación enviadas o resueltas, gastos registrados y gastos pagados. Los correos llegan al correo de la empresa o a la lista de destinatarios que definas, y cada uno trae el botón «Ver en Flowbit» que abre la orden, la solicitud o el gasto. Está en Sistema → Notificaciones.',
+    summary: 'Recibe un correo cada vez que entra un cobro, un cliente responde una cotización, llega una solicitud de aprobación o se registra un gasto, con un botón que abre el registro en Flowbit.',
+    description: 'Activa avisos por correo para tu empresa y elige qué eventos los generan: cotizaciones aceptadas, rechazadas o por vencer, cobros de clientes, pagos a proveedores, solicitudes de aprobación enviadas o resueltas, gastos registrados y gastos pagados. Los correos llegan al correo de la empresa o a la lista de destinatarios que definas, y cada uno trae el botón «Ver en Flowbit» que abre la orden, la solicitud o el gasto. Está en Sistema → Notificaciones.',
     importance: 'No todos en la empresa entran al panel a diario. Con los avisos por correo el dueño se entera de cada cobro sin abrir Flowbit, un aprobador ve la solicitud en su bandeja aunque no revise la campana, y los gastos no pasan desapercibidos.',
     tips: [
       'Lo más fácil es dejar el «Servidor de Flowbit»: no hay que configurar nada y las respuestas a los avisos llegan al correo de tu empresa.',
@@ -2357,6 +2359,7 @@ export const ARTICLES: DocArticle[] = [
       'Deja vacía la lista de destinatarios para usar el correo de la empresa (Configuración de Empresa). Si escribes correos, solo llegan a esos.',
       'Usa «Enviar correo de prueba» después de configurar: si algo falla, el mensaje dice qué revisar (usuario, contraseña, puerto o cifrado).',
       'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
+      'En «Ventas», «Cotización aceptada» te avisa que una venta quedó confirmada y toca surtir y cobrar. «Cotización por vencer» llega una sola vez, cuando a una cotización compartida sin respuesta le quedan 3 días o menos.',
       'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
       'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».',
       'Los avisos los firma Bit, el mismo asistente del manual: cada correo trae un saludo según lo que pasó, el resumen del registro y el botón para abrirlo.',
@@ -2382,7 +2385,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Configuración', route: '/admin/settings' }
     ],
     relatedArticles: ['settings'],
-    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos', 'reenviar', 'bit']
+    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos', 'reenviar', 'bit', 'cotizaciones', 'ventas']
   },
 
   // ─── MULTIEMPRESA ─────────────────────────────────────────────────────────────
