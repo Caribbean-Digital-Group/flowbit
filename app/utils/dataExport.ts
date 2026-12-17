@@ -105,6 +105,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'storefront_settings', file: 'web/tienda_ajustes.csv', label: 'Ajustes de la tienda', group: 'web' },
   { source: 'storefront_coupon', file: 'web/cupones.csv', label: 'Cupones', group: 'web' },
   { source: 'storefront_shipping_method', file: 'web/metodos_envio.csv', label: 'Métodos de envío', group: 'web' },
+  { source: 'storefront_payment_event', file: 'web/tienda_pagos_en_linea.csv', label: 'Bitácora de pagos en línea (Stripe)', group: 'web' },
   { source: 'website_settings', file: 'web/sitio_ajustes.csv', label: 'Ajustes del sitio', group: 'web' },
   { source: 'website_page', file: 'web/paginas.csv', label: 'Páginas', group: 'web' },
   { source: 'website_menu', file: 'web/menus.csv', label: 'Menús', group: 'web' },

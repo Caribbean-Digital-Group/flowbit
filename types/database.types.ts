@@ -7765,6 +7765,96 @@ export type Database = {
           },
         ]
       }
+      storefront_payment_event: {
+        Row: {
+          active: boolean | null
+          amount: number | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          currency: string | null
+          event_type: string
+          id: string
+          order_id: string | null
+          order_ref: string | null
+          reason: string | null
+          result: string
+          session_id: string | null
+          source: string
+          stripe_event_id: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          amount?: number | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string | null
+          event_type: string
+          id?: string
+          order_id?: string | null
+          order_ref?: string | null
+          reason?: string | null
+          result: string
+          session_id?: string | null
+          source: string
+          stripe_event_id?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          amount?: number | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string | null
+          event_type?: string
+          id?: string
+          order_id?: string | null
+          order_ref?: string | null
+          reason?: string | null
+          result?: string
+          session_id?: string | null
+          source?: string
+          stripe_event_id?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storefront_payment_event_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "storefront_payment_event_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "storefront_payment_event_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_order_attribution"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "storefront_payment_event_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       storefront_session: {
         Row: {
           anonymous_id: string | null
@@ -14152,6 +14242,21 @@ export type Database = {
           p_warehouse_id?: string
         }
         Returns: string
+      }
+      record_storefront_payment_event: {
+        Args: {
+          p_amount?: number
+          p_company_id: string
+          p_currency?: string
+          p_event_type: string
+          p_order_id?: string
+          p_reason?: string
+          p_result: string
+          p_session_id?: string
+          p_source: string
+          p_stripe_event_id?: string
+        }
+        Returns: Json
       }
       record_storefront_stripe_session: {
         Args: { p_company_id: string; p_order_id: string; p_session_id: string }
