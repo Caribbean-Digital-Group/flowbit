@@ -1,4 +1,7 @@
 import type { H3Event } from 'h3'
+import type { PaymentEventResult, PaymentEventSource } from '../../app/utils/storefrontPaymentEvents'
+
+export const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Utilidades del backend para la integración de Stripe en el storefront.
@@ -42,7 +45,8 @@ export interface StripeStoreConfig {
 export const callStorefrontServiceRpc = async <T>(
   event: H3Event,
   fn: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  timeout = 8000
 ): Promise<T | null> => {
   const config = useRuntimeConfig(event)
   const supabaseUrl = config.public.supabaseUrl
@@ -62,11 +66,62 @@ export const callStorefrontServiceRpc = async <T>(
         'Content-Type': 'application/json'
       },
       body: args,
-      timeout: 8000
+      timeout
     })
   } catch (error) {
     console.error(`Error calling ${fn}:`, error)
     return null
+  }
+}
+
+/** Evento para la bitácora de pagos en línea (TRY-72). Sin payload ni datos de tarjeta. */
+export interface StorefrontPaymentEventEntry {
+  companyId: string
+  source: PaymentEventSource
+  eventType: string
+  result: PaymentEventResult
+  reason?: string | null
+  stripeEventId?: string | null
+  sessionId?: string | null
+  orderId?: string | null
+  amount?: number | null
+  currency?: string | null
+}
+
+/** Argumentos de `record_storefront_payment_event` a partir de un evento. */
+export const toPaymentEventRpcArgs = (entry: StorefrontPaymentEventEntry): Record<string, unknown> => ({
+  p_company_id: entry.companyId,
+  p_source: entry.source,
+  p_event_type: entry.eventType,
+  p_result: entry.result,
+  p_reason: entry.reason ?? null,
+  p_stripe_event_id: entry.stripeEventId ?? null,
+  p_session_id: entry.sessionId ?? null,
+  p_order_id: entry.orderId && UUID_REGEX.test(entry.orderId) ? entry.orderId : null,
+  p_amount: typeof entry.amount === 'number' && Number.isFinite(entry.amount) ? entry.amount : null,
+  p_currency: entry.currency ? entry.currency.toUpperCase() : null
+})
+
+/**
+ * Registra un evento en la bitácora de pagos en línea. Nunca lanza: un fallo
+ * aquí no debe cambiar la respuesta a Stripe ni al cliente (solo console.error).
+ */
+export const logStorefrontPaymentEvent = async (
+  event: H3Event,
+  entry: StorefrontPaymentEventEntry
+): Promise<void> => {
+  try {
+    const response = await callStorefrontServiceRpc<{ status: string }>(
+      event,
+      'record_storefront_payment_event',
+      toPaymentEventRpcArgs(entry),
+      3000
+    )
+    if (response && response.status !== 'ok' && response.status !== 'throttled') {
+      console.error('Storefront payment event was not recorded:', response.status)
+    }
+  } catch (error) {
+    console.error('Error recording storefront payment event:', error)
   }
 }
 
