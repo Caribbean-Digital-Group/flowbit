@@ -131,6 +131,7 @@ flowbit/
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
 | Presupuestos de gasto (categoría × mes, avance y aviso al 80 %/100 % en la campana) | `/admin/expense-budgets` | `useExpenseBudget` |
 | Estado de resultados | `/admin/reports/profit-loss` | `useSalesReport`, `useExpense`, `useExpenseCategory` |
+| Flujo de efectivo proyectado (cobros y pagos esperados por semana, saldo estimado; solo owner/admin, sin tablas propias) | `/admin/reports/cash-flow` | `useCashFlow` |
 | Cuentas por cobrar / por pagar (antigüedad, estado de cuenta, badge «Vencido» en contacto, listado de contactos, POS y venta; aviso de límite de crédito y bloqueo opcional por empresa al confirmar, en `/admin/settings`) | `/admin/reports/receivables` (`?kind=purchase` = proveedores), `/admin/reports/receivables/[partnerId]` | `useReceivables`, `useSalesSettings` |
 
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
@@ -667,7 +668,7 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Flujo de efectivo, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
