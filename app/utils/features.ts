@@ -174,6 +174,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Categorías de gasto', description: 'Define las tuyas (renta, servicios, publicidad…) con un color para identificarlas.' },
       { title: 'Estado de resultados', description: 'Ingresos cobrados, compras pagadas, gastos y resultado por mes, con desglose por categoría.' },
       { title: 'Presupuestos por categoría', description: 'Define un tope mensual por categoría, ve el porcentaje usado y recibe un aviso al llegar al 80 % y al 100 %.' },
+      { title: 'Flujo de efectivo proyectado', description: 'Cobros y pagos esperados de las próximas semanas, con el saldo estimado y aviso de la primera semana en rojo.' },
       { title: 'Filtros y exportación', description: 'Filtra por estado, categoría y fechas, y exporta los gastos o el estado de resultados a CSV.' },
       { title: 'Gastos por proyecto', description: 'Liga un gasto a un proyecto para saber cuánto te costó.' }
     ],

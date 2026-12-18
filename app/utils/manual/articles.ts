@@ -966,6 +966,49 @@ export const ARTICLES: DocArticle[] = [
     relatedArticles: ['sales-report', 'orders-detail', 'partners-list'],
     tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes', 'límite de crédito', 'bloqueo']
   },
+  {
+    id: 'cash-flow-forecast',
+    routePatterns: ['/admin/reports/cash-flow'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Flujo de efectivo proyectado',
+    viewType: 'analytics',
+    level: 'intermedio',
+    isNew: true,
+    summary: '¿Te alcanza el dinero las próximas semanas? Cobros y pagos esperados, semana por semana, con el saldo que te quedaría.',
+    description: 'Proyección de las próximas 4, 8, 12 o 26 semanas a partir de lo que ya registraste: lo que te deben tus clientes en la fecha en que vence, lo que debes a proveedores, los gastos aprobados que aún no pagas y las nóminas calculadas o aprobadas por pagar. Escribes cuánto dinero tienes hoy y Flowbit calcula el saldo al cierre de cada semana, marca en rojo las semanas en que no alcanza y muestra aparte lo que ya venció.',
+    importance: 'Un negocio puede tener utilidad y aun así quedarse sin efectivo: basta una venta grande a 60 días y una quincena en medio. El estado de resultados te dice qué pasó; el flujo proyectado te avisa con semanas de anticipación para que adelantes cobros, negocies plazos o pospongas un gasto antes de que sea urgente.',
+    tips: [
+      'Escribe el saldo inicial sumando bancos y caja. No se guarda en Flowbit, solo se recuerda en tu navegador.',
+      'Captura la «Fecha de pago» en tus órdenes de venta y de compra: es la fecha en que el reporte espera el cobro o el pago. Sin ella se usa la fecha de confirmación.',
+      'Lo vencido aparece aparte y no se suma a ninguna semana, porque no sabes cuándo lo vas a cobrar. Trabájalo desde Cuentas por cobrar.',
+      'Solo cuentan los gastos en estado «Aprobado»: los borradores todavía no son un compromiso y los pagados ya salieron.',
+      'La nómina entra por su neto a pagar en la fecha de pago del periodo. Las cuotas del IMSS e INFONAVIT no se incluyen todavía.',
+      'Pulsa una semana para ver cada cobro y pago con enlace a su orden, gasto o nómina.',
+      'Exporta el CSV y compártelo con tu contador o tu banco cuando pidas una línea de crédito.'
+    ],
+    process: [
+      { step: 1, title: 'Escribe tu saldo de hoy', description: 'Suma lo que tienes en bancos y caja y escríbelo en «Saldo inicial».' },
+      { step: 2, title: 'Elige el horizonte', description: '12 semanas es un buen punto de partida; usa 4 para el día a día y 26 para planear.' },
+      { step: 3, title: 'Busca la primera semana en rojo', description: 'El aviso superior te dice cuándo el saldo quedaría negativo.' },
+      { step: 4, title: 'Actúa con tiempo', description: 'Abre las partidas de esa semana: llama a los clientes, mueve el pago a un proveedor o pospone un gasto aprobado.' }
+    ],
+    faqs: [
+      { question: '¿Por qué una venta no aparece?', answer: 'Solo cuentan las órdenes confirmadas con saldo pendiente. Los borradores, las canceladas, las archivadas, las pagadas y las condonadas no se proyectan.' },
+      { question: '¿Usa los presupuestos de gasto?', answer: 'Todavía no. Sumar el presupuesto y además los gastos aprobados contaría dos veces lo mismo. Por ahora el reporte usa solo lo que ya está aprobado.' },
+      { question: '¿Quién puede verlo?', answer: 'Solo el owner y los administradores de la empresa.' },
+      { question: '¿Qué pasa con las órdenes en otra moneda?', answer: 'Se convierten a la moneda de la empresa con el tipo de cambio de la orden, igual que en Cuentas por cobrar.' }
+    ],
+    relatedModules: [
+      { label: 'Cuentas por cobrar', route: '/admin/reports/receivables' },
+      { label: 'Gastos', route: '/admin/expenses' },
+      { label: 'Nómina', route: '/admin/payroll' },
+      { label: 'Estado de resultados', route: '/admin/reports/profit-loss' }
+    ],
+    relatedArticles: ['receivables-aging', 'profit-loss-report', 'expenses-list'],
+    tags: ['flujo de efectivo', 'liquidez', 'caja', 'proyección', 'cobros', 'pagos', 'tesorería', 'semanas']
+  },
 
   // ─── PICKINGS ─────────────────────────────────────────────────────────────────
   {
