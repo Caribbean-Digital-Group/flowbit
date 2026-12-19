@@ -721,3 +721,29 @@ puede convertir el límite de crédito en una regla.
     informa; no frena la venta.
   - Si el RPC falla, simplemente no se muestra el badge.
 
+
+---
+
+## 14. Términos y condiciones predeterminados (TRY-129)
+
+`order.terms` existe desde la primera migración de órdenes y se muestra en la orden impresa y en
+la cotización en línea (`/q/[token]`). Antes había que escribirlo en cada orden; ahora la empresa
+guarda un texto para ventas y otro para compras.
+
+### Modelo
+
+- `sales_settings.default_sale_terms` y `sales_settings.default_purchase_terms` (`TEXT`, opcionales,
+  máximo 20 000 caracteres por `CHECK`). Migración `20261219120000_add_default_terms_to_sales_settings`.
+- Sin políticas nuevas: `sales_settings` la lee todo el equipo y solo owner/admin la escriben (§13).
+
+### Comportamiento
+
+- **Configuración** (`/admin/settings`, owner/admin): tarjeta «Órdenes: términos y condiciones
+  predeterminados» (`Sales/DefaultTermsSetting.vue`, `useSalesSettings().setDefaultTerms`).
+- **Nueva orden** (`/admin/orders/create`): al cargar, el campo «Términos y condiciones» se llena
+  con el texto del tipo de orden. Si el usuario cambia de venta a compra, el texto cambia mientras
+  siga siendo el precargado. Lo que el usuario escribe nunca se reemplaza (`prefillTerms` en
+  `app/utils/orderTerms.ts`, probado en `tests/utils/orderTerms.test.ts`).
+- **Duplicar orden** (`?from=`): conserva los términos de la orden original; no se precarga.
+- **Sin cambios:** órdenes existentes, POS, tienda en línea, órdenes de compra sugeridas desde
+  «Por reabastecer» y cotizaciones ya compartidas. La precarga ocurre solo en el formulario del panel.
