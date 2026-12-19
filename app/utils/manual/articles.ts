@@ -500,7 +500,9 @@ export const ARTICLES: DocArticle[] = [
       'El método de pago determina las condiciones de cobro o pago que deben respetarse.',
       'Las líneas de producto se pueden agregar, modificar o eliminar solo mientras la orden esté en Borrador.',
       'Verifica los precios antes de confirmar: no podrás cambiarlos después de la confirmación.',
-      'Usa el campo "Notas" para instrucciones especiales de entrega o condiciones particulares.'
+      'Usa el campo "Notas" para instrucciones especiales de entrega o condiciones particulares.',
+      'Los «Términos y condiciones» se llenan solos con el texto predeterminado de tu empresa (Configuración → Órdenes: términos y condiciones). Si cambias de venta a compra, cambian al texto de compras; lo que escribas tú no se reemplaza.',
+      'Al duplicar una orden se conservan los términos de la orden original, no los predeterminados.'
     ],
     fields: [
       { label: 'Socio', required: true, type: 'relation', description: 'Cliente o proveedor vinculado a esta orden.', tip: 'Busca por nombre o email; el socio debe estar registrado previamente en el catálogo.' },
@@ -508,7 +510,8 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Fecha de Entrega', required: false, type: 'date', description: 'Fecha comprometida de entrega al cliente.', tip: 'Usa esta fecha para programar el picking y coordinar con el almacén.' },
       { label: 'Método de Pago', required: false, type: 'select', description: 'Forma de pago acordada con el socio.', tip: 'Si no existe el método, créalo primero en el módulo de Métodos de Pago.' },
       { label: 'Moneda', required: false, type: 'select', description: 'Divisa en que se expresa la orden.', tip: 'Por defecto es MXN; cámbiala para clientes internacionales.' },
-      { label: 'Notas', required: false, type: 'textarea', description: 'Instrucciones especiales, referencias o condiciones particulares de esta orden.', tip: 'Documenta todo lo que el almacén y el socio necesitan saber para procesar correctamente.' }
+      { label: 'Notas', required: false, type: 'textarea', description: 'Instrucciones especiales, referencias o condiciones particulares de esta orden.', tip: 'Documenta todo lo que el almacén y el socio necesitan saber para procesar correctamente.' },
+      { label: 'Términos y condiciones', required: false, type: 'textarea', description: 'Condiciones que ve el cliente o proveedor en la orden impresa y en la cotización en línea: vigencia, anticipo, garantía, devoluciones o reglas de entrega.', tip: 'Llega precargado con el texto predeterminado de tu empresa. Edítalo solo si esta orden tiene condiciones especiales.' }
     ],
     relatedModules: [
       { label: 'Lista de Órdenes', route: '/admin/orders' },
@@ -2291,14 +2294,15 @@ export const ARTICLES: DocArticle[] = [
       'Si tienes varias empresas, aquí se edita la empresa en uso (la que muestra el selector del encabezado). Cambia de empresa para configurar otra.',
       'Configura la moneda predeterminada para que se use en nuevas órdenes y solicitudes.',
       'La zona horaria afecta las fechas y horarios en notificaciones y reportes.',
-      'Los datos fiscales (RFC, dirección fiscal) son necesarios para emitir documentos oficiales.'
+      'Los datos fiscales (RFC, dirección fiscal) son necesarios para emitir documentos oficiales.',
+      'En «Órdenes: términos y condiciones predeterminados» (owner o admin) escribe un texto para ventas y otro para compras. Se precargan en cada orden nueva del panel y salen en la orden impresa y en la cotización en línea. No cambian las órdenes que ya existen.'
     ],
     relatedModules: [
       { label: 'Equipo', route: '/admin/team' },
       { label: 'Mis empresas', route: '/admin/companies' },
       { label: 'Exportar datos', route: '/admin/data-export' }
     ],
-    tags: ['configuración', 'empresa', 'ajustes', 'preferencias', 'fiscal', 'RFC']
+    tags: ['configuración', 'empresa', 'ajustes', 'preferencias', 'fiscal', 'RFC', 'términos y condiciones']
   },
   {
     id: 'data-export',

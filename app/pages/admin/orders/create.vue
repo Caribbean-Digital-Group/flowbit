@@ -15,6 +15,7 @@ import {
   type DuplicateSourceLine,
   type DuplicateSourceOrder
 } from '~/utils/orderDuplicate'
+import { defaultTermsFor, prefillTerms, type DefaultOrderTerms } from '~/utils/orderTerms'
 
 definePageMeta({
   layout: 'admin'
@@ -44,6 +45,7 @@ const { getPartnersByCompany } = usePartner()
 const { getProjectsByCompany } = useProject()
 const { getAllByCompany: getPaymentMethodsByCompany } = usePaymentMethod()
 const { getWarehousesByCompany } = useWarehouse()
+const { getDefaultTerms } = useSalesSettings()
 
 const formData = ref<OrderFormData>(createEmptyOrderForm())
 const orderLines = ref<OrderLine[]>([])
@@ -259,9 +261,31 @@ watch(duplicatePriceMode, () => {
   if (duplicateSourceName.value) applyDuplicateLines()
 })
 
+// Términos y condiciones predeterminados de la empresa (TRY-129): se precargan
+// según venta o compra y siguen al tipo de orden mientras el usuario no escriba
+// los suyos. Al duplicar se conservan los de la orden original.
+const defaultTerms = ref<DefaultOrderTerms>({ sale: '', purchase: '' })
+const lastPrefilledTerms = ref('')
+
+const applyDefaultTerms = () => {
+  if (duplicateFromId.value) return
+  const next = defaultTermsFor(defaultTerms.value, formData.value.order_type)
+  formData.value.terms = prefillTerms(formData.value.terms, lastPrefilledTerms.value, next)
+  lastPrefilledTerms.value = next
+}
+
+const loadDefaultTerms = async () => {
+  const companyId = selectedCompanyId.value
+  defaultTerms.value = companyId ? await getDefaultTerms(companyId) : { sale: '', purchase: '' }
+  applyDefaultTerms()
+}
+
+watch(() => formData.value.order_type, applyDefaultTerms)
+
 watch([selectedCompanyId, duplicateFromId], async () => {
   await loadPartners()
   await loadDuplicateSource()
+  await loadDefaultTerms()
 }, { immediate: true })
 
 const handleBack = () => {
