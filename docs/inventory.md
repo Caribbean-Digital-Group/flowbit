@@ -292,3 +292,49 @@ miembro sin permiso para aplicar, doble aplicación rechazada y cancelación.
 
 - Aprobación con el motor de Aprobaciones cuando el valor de la diferencia
   supere un monto (opcional, ver TRY-42).
+
+## Etiquetas de productos
+
+Hoja imprimible con código de barras, nombre y precio de venta para el anaquel
+y el escáner del POS (TRY-131). No requiere migración ni dependencias: todo se
+genera en el navegador.
+
+### Regla del código
+
+- Se imprime `product.barcode`; si está vacío, `product.sku`. Sin ninguno de
+  los dos, el producto se omite y el modal lo avisa.
+- 13 dígitos con dígito verificador válido → **EAN-13**. Cualquier otro valor
+  → **Code 128** (ASCII imprimible, con el juego C para series de dígitos). El
+  escáner devuelve exactamente el valor guardado, así que el POS lo encuentra
+  con `getProductByBarcode` sin conversión.
+- Valores con acentos, ñ o saltos de línea no se pueden codificar: se omiten
+  con el motivo «invalid_code».
+
+### Formatos
+
+| Id | Hoja | Etiqueta |
+|---|---|---|
+| `letter-3x10` | Carta, 30 por hoja (tipo 5160) | 66.7 × 25.4 mm |
+| `a4-3x8` | A4, 24 por hoja | 70 × 37 mm |
+| `thermal-50x25` | Rollo térmico, una por página | 50 × 25 mm |
+
+Tope de 1000 etiquetas por impresión (`MAX_LABELS_PER_PRINT`). El último
+formato usado se recuerda por navegador (`localStorage`, clave
+`flowbit:label-format`); si el almacenamiento no está disponible se usa el
+predeterminado.
+
+### Archivos
+
+| Archivo | Rol |
+|---|---|
+| `app/utils/barcode.ts` | EAN-13 y Code 128 puros; `barcodeSvg` dibuja el SVG |
+| `app/utils/productLabels.ts` | Formatos, `planLabels` (copias, omitidos, tope) y `buildLabelSheetHtml` (texto escapado con `escapeHtml`) |
+| `app/components/Product/LabelsModal.vue` | Formato, copias por producto, avisos e impresión |
+| `app/pages/admin/products/index.vue` | Acción masiva «Imprimir etiquetas» |
+| `app/pages/admin/products/[id]/index.vue` | Opción «Imprimir etiquetas» en el menú del detalle |
+| `tests/utils/barcode.test.ts`, `tests/utils/productLabels.test.ts` | Ida y vuelta de Code 128 con un decodificador, EAN-13, escape y paginación |
+
+### Pendiente
+
+- Imprimir desde una recepción de compra con la cantidad recibida (tarea
+  aparte en Linear).

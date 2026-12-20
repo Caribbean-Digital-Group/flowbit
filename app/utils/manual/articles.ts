@@ -260,7 +260,8 @@ export const ARTICLES: DocArticle[] = [
       'Activa el control de stock para recibir alertas cuando el inventario esté bajo.',
       'Usa categorías para organizar el catálogo (Electrónicos, Ropa, Servicios, etc.).',
       'El código de barras es necesario para usar el escáner QR en el módulo de pickings.',
-      'Para migrar desde otro sistema usa «Importar CSV»: descarga la plantilla, llénala y súbela. Se revisa todo antes de guardar y se te indica la fila de cada error.'
+      'Para migrar desde otro sistema usa «Importar CSV»: descarga la plantilla, llénala y súbela. Se revisa todo antes de guardar y se te indica la fila de cada error.',
+      'Selecciona productos y usa «Imprimir etiquetas» para sacar etiquetas con código de barras, nombre y precio.'
     ],
     process: [
       { step: 1, title: 'Crear producto en catálogo', description: 'Registra el producto con SKU, nombre, precio y unidad de medida.' },
@@ -329,6 +330,61 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Pickings', route: '/admin/pickings' }
     ],
     tags: ['producto', 'detalle', 'stock', 'inventario', 'precio']
+  },
+  {
+    id: 'products-labels',
+    routePatterns: [],
+    module: 'products',
+    moduleLabel: 'Productos',
+    moduleEmoji: '📦',
+    title: 'Imprimir etiquetas de productos',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Imprime etiquetas con código de barras, nombre y precio para tu anaquel y tu punto de venta, sin otra herramienta.',
+    description: 'Desde el listado de productos eliges uno o varios, indicas cuántas copias quieres de cada uno y Flowbit arma una hoja lista para imprimir. Cada etiqueta lleva el código de barras, el nombre y el precio de venta.',
+    importance: 'Con la mercancía etiquetada, el escáner del punto de venta lee el producto al instante y no tienes que buscarlo a mano. Sirve para productos sin código de fabricante, para reetiquetar precios y para identificar anaqueles.',
+    tips: [
+      'En «Productos», marca las casillas de los productos y usa «Imprimir etiquetas» en la barra que aparece arriba. En el detalle de un producto, la opción está en el menú de los tres puntos.',
+      'Se imprime el código de barras del producto. Si no tiene, se usa su SKU. Si no tiene ninguno de los dos, Flowbit te avisa y lo deja fuera.',
+      'Un código de 13 dígitos válido (el de los empaques) se imprime como EAN-13. Cualquier otro valor se imprime como Code 128, que leen todos los escáneres del POS.',
+      'Los acentos y la ñ no caben en un código de barras: usa letras sin acento, números y guiones en el SKU (por ejemplo, CAF-500).',
+      'Entre más corto el código, más anchas salen las barras y mejor las lee el escáner. En la etiqueta térmica de 50 mm procura códigos de 12 caracteres o menos.',
+      'En el diálogo de impresión del navegador elige escala 100 % y márgenes «Ninguno». Si cambias la escala, las etiquetas no coinciden con la hoja precortada.',
+      'Haz primero una prueba en papel normal y ponla encima de la hoja de etiquetas a contraluz para comprobar que cuadra.',
+      'Flowbit recuerda el último formato que usaste en ese navegador.'
+    ],
+    process: [
+      { step: 1, title: 'Selecciona los productos', description: 'Marca las casillas en el listado de productos o abre el detalle de uno.' },
+      { step: 2, title: 'Elige formato y copias', description: 'Hoja carta 3 × 10, A4 3 × 8 o rollo térmico de 50 × 25 mm, y cuántas etiquetas de cada producto.' },
+      { step: 3, title: 'Revisa los avisos', description: 'Si algún producto no tiene código, agrégale un código de barras o un SKU.' },
+      { step: 4, title: 'Imprime', description: 'Se abre una ventana con la hoja y el diálogo de impresión.' },
+      { step: 5, title: 'Escanea en el POS', description: 'Pega la etiqueta y prueba el escáner en la terminal: el producto entra al carrito.' }
+    ],
+    faqs: [
+      {
+        question: '¿Qué impresora necesito?',
+        answer: 'Cualquiera. Con una impresora normal usa hojas de etiquetas precortadas carta o A4. Con una impresora térmica de etiquetas usa el formato de rollo 50 × 25 mm.'
+      },
+      {
+        question: '¿Puedo inventar el código de barras?',
+        answer: 'Sí, para uso interno. Usa el SKU o un código propio sin acentos. Si vas a vender en cadenas comerciales, ellas suelen pedir un código EAN registrado ante GS1.'
+      },
+      {
+        question: '¿El precio de la etiqueta se actualiza solo?',
+        answer: 'No. La etiqueta muestra el precio de venta al momento de imprimirla. Si cambias el precio, vuelve a imprimirla.'
+      },
+      {
+        question: '¿Cuántas etiquetas puedo imprimir a la vez?',
+        answer: 'Hasta 1000 por impresión. Si necesitas más, imprime por partes.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Productos', route: '/admin/products' },
+      { label: 'Terminal POS', route: '/pos' }
+    ],
+    relatedArticles: ['products-list', 'products-create'],
+    tags: ['etiquetas', 'código de barras', 'imprimir', 'EAN-13', 'Code 128', 'SKU', 'precio', 'anaquel', 'POS', 'escáner']
   },
 
   // ─── ALMACENES ────────────────────────────────────────────────────────────────
