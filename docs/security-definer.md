@@ -26,6 +26,26 @@ Así nacieron TRY-63 (órdenes en otra empresa) y TRY-64 (escalada a owner).
 5. **Las funciones internas** (las que solo llaman otras funciones) no se conceden a
    `authenticated`: así no se pueden invocar sueltas desde el navegador.
 
+## Quién pertenece a una empresa
+
+`rel_partner_company` guarda dos tipos de relación en `relationship_type`:
+
+| Valor | Quién es | ¿Entra al panel? |
+|---|---|---|
+| `team` | Owner, admin o miembro del equipo | Sí |
+| `partner` | Contacto de negocio: cliente o proveedor | No, aunque tenga cuenta en Flowbit |
+
+Desde TRY-138 (`20261209190000_enforce_tenant_isolation.sql`), los helpers
+`user_belongs_to_company`, `is_company_member`, `is_company_admin`, `is_company_owner_user` y los
+de aprobaciones solo cuentan relaciones `team`.
+
+- En RLS y RPC usa siempre esos helpers. Si consultas `rel_partner_company` directamente para
+  decidir permisos, filtra `relationship_type = 'team'`.
+- En `partner`, cada quien ve su propio registro y los contactos de sus empresas.
+- `scripts/ci/check-tenant-isolation.sql` lo prueba con cuatro personas (owner, miembro, contacto
+  con cuenta y usuario ajeno). Corre al final de `npm run db:check`. Si agregas una regla de acceso
+  delicada, suma ahí su caso.
+
 ## Funciones públicas a propósito
 
 Están en `scripts/ci/anon-functions-allowlist.txt`, agrupadas:
@@ -71,4 +91,5 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/flowbit_check npm run d
 ```
 
 Aplica toda la cadena de migraciones y al final imprime
-`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca`.
+`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca` y
+`✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos`.
