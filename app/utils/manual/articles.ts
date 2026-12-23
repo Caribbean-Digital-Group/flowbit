@@ -2189,6 +2189,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Una gestión correcta del equipo garantiza que cada persona tenga el acceso apropiado y que la información sensible esté protegida. Los roles determinan las capacidades de cada miembro.',
     tips: [
       'Invita a colaboradores por email; recibirán una notificación para aceptar la invitación.',
+      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, verá la invitación en cuanto se registre y confirme ese correo.',
       'Los roles determinan los permisos: Owner > Admin > Member > Viewer.',
       'El Owner tiene control total incluyendo facturación; limita el número de Owners.',
       'Los Viewer solo pueden consultar; no pueden crear ni modificar información.',
@@ -2219,6 +2220,7 @@ export const ARTICLES: DocArticle[] = [
     tips: [
       'Puedes pertenecer a múltiples empresas con un solo login de Flowbit.',
       'Acepta solo invitaciones de empresas que reconozcas y en las que debas colaborar.',
+      'Las invitaciones llegan al correo con el que inicias sesión, no al que escribas en tu perfil. Si no ves una, pide que la envíen a ese correo.',
       'Al aceptar, la empresa aparece en tu selector de empresa del header (esquina superior).',
       'Rechazar una invitación no afecta tu cuenta ni tus otras empresas.'
     ],
