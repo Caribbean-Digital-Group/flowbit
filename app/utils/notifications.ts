@@ -13,6 +13,7 @@
  */
 
 import { escapeHtml } from './html'
+import { QUOTE_EXPIRY_NOTICE_DAYS } from './quote'
 
 export type NotificationEventType =
   | 'payment_received'
@@ -21,10 +22,13 @@ export type NotificationEventType =
   | 'approval_decided'
   | 'expense_created'
   | 'expense_paid'
+  | 'quote_accepted'
+  | 'quote_rejected'
+  | 'quote_expiring'
 
 export type NotificationOutboxEvent = NotificationEventType | 'test'
 
-export type NotificationEventGroup = 'payments' | 'approvals' | 'expenses'
+export type NotificationEventGroup = 'sales' | 'payments' | 'approvals' | 'expenses'
 
 export interface NotificationEventDefinition {
   key: NotificationEventType
@@ -34,6 +38,7 @@ export interface NotificationEventDefinition {
 }
 
 export const NOTIFICATION_EVENT_GROUP_LABELS: Record<NotificationEventGroup, string> = {
+  sales: 'Ventas',
   payments: 'Pagos',
   approvals: 'Aprobaciones',
   expenses: 'Gastos'
@@ -75,6 +80,24 @@ export const NOTIFICATION_EVENTS: NotificationEventDefinition[] = [
     group: 'expenses',
     label: 'Gasto pagado',
     description: 'Cuando un gasto existente cambia a estado «Pagado».'
+  },
+  {
+    key: 'quote_accepted',
+    group: 'sales',
+    label: 'Cotización aceptada',
+    description: 'Cuando un cliente acepta una cotización en línea. La orden queda confirmada: toca surtir y cobrar.'
+  },
+  {
+    key: 'quote_rejected',
+    group: 'sales',
+    label: 'Cotización rechazada',
+    description: 'Cuando un cliente rechaza una cotización en línea, con el motivo que escribió.'
+  },
+  {
+    key: 'quote_expiring',
+    group: 'sales',
+    label: 'Cotización por vencer',
+    description: `Una sola vez, cuando a una cotización compartida sin respuesta le quedan ${QUOTE_EXPIRY_NOTICE_DAYS} días o menos de vigencia.`
   }
 ]
 
@@ -85,7 +108,8 @@ export const DEFAULT_ENABLED_EVENTS: NotificationEventType[] = [
   'payment_received',
   'approval_submitted',
   'approval_decided',
-  'expense_created'
+  'expense_created',
+  'quote_accepted'
 ]
 
 export const isNotificationEventType = (value: string): value is NotificationEventType =>
@@ -313,6 +337,9 @@ export const BIT_EMAIL_INTROS: Record<NotificationOutboxEvent, (company: string)
   approval_decided: company => `Una solicitud de ${company} ya tiene respuesta. Así quedó:`,
   expense_created: company => `Se registró un gasto nuevo en ${company}. Te cuento los detalles:`,
   expense_paid: company => `Un gasto de ${company} quedó pagado. Aquí está el resumen:`,
+  quote_accepted: company => `¡Venta cerrada! Un cliente aceptó una cotización de ${company}. Estos son los datos:`,
+  quote_rejected: company => `Un cliente respondió que no a una cotización de ${company}. Te dejo su motivo para dar seguimiento:`,
+  quote_expiring: company => `Una cotización de ${company} está por vencer y el cliente aún no responde. Buen momento para escribirle:`,
   test: company => `¡Hola! Soy Bit, tu asistente en Flowbit. A partir de ahora te aviso por aquí lo importante de ${company}.`
 }
 

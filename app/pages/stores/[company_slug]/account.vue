@@ -201,7 +201,7 @@ useHead(() => ({
             <div>
               <p class="text-sm font-semibold sf-text-strong group-hover:underline">{{ order.order_ref }}</p>
               <p class="text-xs sf-subtle mt-0.5">
-                {{ new Date(order.order_date).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) }}
+                {{ formatCalendarDate(order.order_date, { day: 'numeric', month: 'long', year: 'numeric' }) }}
                 · {{ order.line_count }} artículo{{ order.line_count === 1 ? '' : 's' }}
               </p>
             </div>

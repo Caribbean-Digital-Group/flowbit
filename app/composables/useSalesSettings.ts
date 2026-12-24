@@ -1,18 +1,16 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { SalesSettingsDatabase, SalesSettingsRow } from '~/types/salesSettings.types'
+import type { Tables, TablesUpdate } from '~/types/database.types'
+import { readDefaultTerms, validateDefaultTerms, type DefaultOrderTerms } from '~/utils/orderTerms'
 
 /**
- * Ajustes de ventas por empresa (`sales_settings`, TRY-45). Hoy solo el
- * bloqueo opcional por límite de crédito. Sin fila = valores por defecto
+ * Ajustes de ventas por empresa (`sales_settings`): bloqueo opcional por
+ * límite de crédito (TRY-45) y términos predeterminados de órdenes (TRY-129). Sin fila = valores por defecto
  * (bloqueo apagado). La lee todo el equipo; solo owner/admin la escriben (RLS).
- *
- * El cast del cliente es temporal hasta regenerar database.types.ts.
  */
 export const useSalesSettings = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<SalesSettingsDatabase>
+  const supabase = useSupabase()
 
   /** Ajustes de la empresa, o `null` si no hay fila o la consulta falla. */
-  const getByCompany = async (companyId: string): Promise<SalesSettingsRow | null> => {
+  const getByCompany = async (companyId: string): Promise<Tables<'sales_settings'> | null> => {
     if (!companyId) return null
     const { data, error } = await supabase
       .from('sales_settings')
@@ -31,17 +29,17 @@ export const useSalesSettings = () => {
     Boolean((await getByCompany(companyId))?.block_over_credit_limit)
 
   /**
-   * Activa o apaga el bloqueo. Crea la fila si no existe. Devuelve un mensaje
-   * de error en español, o `null` si se guardó.
+   * Guarda campos de `sales_settings` y crea la fila si no existe. Devuelve un
+   * mensaje de error en español, o `null` si se guardó.
    */
-  const setCreditLimitBlock = async (companyId: string, enabled: boolean): Promise<string | null> => {
+  const saveSettings = async (companyId: string, patch: TablesUpdate<'sales_settings'>): Promise<string | null> => {
     if (!companyId) return 'Selecciona una empresa.'
     const user = await useSupabaseUser()
     const existing = await getByCompany(companyId)
     const { error } = existing
       ? await supabase
           .from('sales_settings')
-          .update({ block_over_credit_limit: enabled, updated_by: user?.id ?? null })
+          .update({ ...patch, updated_by: user?.id ?? null })
           .eq('id', existing.id)
           .eq('company_id', companyId)
           .select('id')
@@ -49,8 +47,8 @@ export const useSalesSettings = () => {
       : await supabase
           .from('sales_settings')
           .insert({
+            ...patch,
             company_id: companyId,
-            block_over_credit_limit: enabled,
             created_by: user?.id ?? null,
             updated_by: user?.id ?? null
           })
@@ -60,13 +58,33 @@ export const useSalesSettings = () => {
       console.error('Error saving sales settings:', error)
       // 42501: RLS rechazó el INSERT; PGRST116: el UPDATE no tocó filas (RLS).
       if (error.code === '42501' || error.code === 'PGRST116') return 'Solo el owner o un admin pueden cambiar este ajuste.'
-      if (error.code === '42P01' || error.code === 'PGRST205') {
+      // 42703 / PGRST204: falta una columna (migración de TRY-129 sin aplicar).
+      if (error.code === '42P01' || error.code === 'PGRST205' || error.code === '42703' || error.code === 'PGRST204') {
         return 'La base de datos aún no tiene este ajuste. Aplica las migraciones pendientes con «npm run db:push».'
       }
+      if (error.code === '23514') return 'El texto es demasiado largo.'
       return 'No se pudo guardar el ajuste. Intenta de nuevo.'
     }
     return null
   }
 
-  return { getByCompany, isCreditLimitBlockEnabled, setCreditLimitBlock }
+  /** Activa o apaga el bloqueo por límite de crédito. */
+  const setCreditLimitBlock = (companyId: string, enabled: boolean): Promise<string | null> =>
+    saveSettings(companyId, { block_over_credit_limit: enabled })
+
+  /** Textos predeterminados de venta y compra (TRY-129). Ambos opcionales; vacío = sin texto. */
+  const getDefaultTerms = async (companyId: string): Promise<DefaultOrderTerms> =>
+    readDefaultTerms(await getByCompany(companyId))
+
+  /** Guarda los textos predeterminados. Recorta espacios; un texto vacío se guarda como `null`. */
+  const setDefaultTerms = (companyId: string, terms: DefaultOrderTerms): Promise<string | null> => {
+    const invalid = validateDefaultTerms(terms.sale) ?? validateDefaultTerms(terms.purchase)
+    if (invalid) return Promise.resolve(invalid)
+    return saveSettings(companyId, {
+      default_sale_terms: terms.sale.trim() || null,
+      default_purchase_terms: terms.purchase.trim() || null
+    })
+  }
+
+  return { getByCompany, isCreditLimitBlockEnabled, setCreditLimitBlock, getDefaultTerms, setDefaultTerms }
 }

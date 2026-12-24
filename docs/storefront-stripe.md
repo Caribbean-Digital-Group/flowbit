@@ -104,16 +104,91 @@ la tienda sigue operando con los métodos de pago manuales.
   (`server/utils/storefrontStripe.ts`, probado en
   `tests/server/storefrontStripe.test.ts`).
 
+## Bitácora de pagos en línea (TRY-72)
+
+Para que el comercio sepa si su webhook funciona, `/admin/storefront` tiene la
+sección **«Pagos en línea»** (solo owner/admin) con los últimos 50 eventos de
+Stripe de la tienda, un filtro por resultado y un indicador de salud del
+webhook.
+
+### Qué se registra
+
+Tabla `storefront_payment_event` (estructura estándar, `company_id`, RLS):
+
+| Columna | Contenido |
+|---|---|
+| `source` | `webhook` (endpoint de Stripe) o `status` (verificación al regresar del pago) |
+| `event_type` | Tipo de evento de Stripe (`checkout.session.completed`…), `status_check` o `unverified` (firma no verificada) |
+| `stripe_event_id`, `session_id` | `evt_…` y `cs_…` |
+| `order_id`, `order_ref` | Orden de **esa** empresa (el RPC no enlaza órdenes ajenas) |
+| `amount`, `currency` | Monto que reportó Stripe |
+| `result` | `applied`, `already_paid`, `ignored` o `error` |
+| `reason` | Motivo corto y estable (`invalid_signature`, `webhook_secret_missing`, `unhandled_event_type`, `not_paid`, `missing_order`, `order_not_in_store`, `rpc_unavailable`, `stripe_api_error` o el `code` del RPC, como `currency_mismatch`) |
+
+**No** se guarda el payload de Stripe ni ningún dato de tarjeta.
+
+Cuándo se escribe:
+
+- **Webhook:** cada evento de una tienda conocida. Con firma inválida o sin
+  signing secret se registra solo el motivo (`event_type = 'unverified'`),
+  sin leer nada del payload. Eventos de otros tipos quedan como `ignored`.
+  Tras `mark_storefront_order_paid`, el resultado sale de
+  `paymentEventFromMarkPaid` (`app/utils/storefrontPaymentEvents.ts`).
+- **`status`:** cuando la sesión ya está cobrada y se intenta aplicar el pago,
+  o cuando no se pudo consultar Stripe. Las consultas de una sesión aún sin
+  pagar no se registran (serían ruido de la página de confirmación).
+
+### Escritura y seguridad
+
+- Único camino de escritura: RPC `record_storefront_payment_event`
+  (`SECURITY DEFINER`, `EXECUTE` solo para `service_role`). `authenticated`
+  solo tiene `SELECT`, con la política `is_company_admin(company_id)`.
+- El servidor lo llama con `logStorefrontPaymentEvent`
+  (`server/utils/storefrontStripe.ts`, timeout de 3 s), que **nunca lanza**:
+  un fallo de la bitácora solo deja un `console.error` y no cambia la
+  respuesta a Stripe ni al cliente.
+- Eventos no verificados (sin sesión ni orden) se limitan a uno por minuto,
+  motivo y origen, para que un tercero no pueda inundar la bitácora de una
+  tienda enviando firmas falsas.
+
+### Retención: 90 días
+
+El mismo RPC borra los eventos de más de 90 días **de esa empresa** en cada
+alta (índice `company_id, created_at`). Se eligió así por ser lo más simple y
+robusto: no depende de la función programada ni de `pg_cron`, y una tienda
+sin eventos nuevos no acumula filas nuevas. Una empresa que deja de recibir
+eventos conserva sus últimos registros hasta el siguiente evento.
+
+### Indicador del panel
+
+`webhookHealth` (`app/utils/storefrontPaymentEvents.ts`, probado en
+`tests/utils/storefrontPaymentEvents.test.ts`) usa lo **guardado** en
+`storefront_settings`, no el borrador del formulario:
+
+| Estado | Cuándo | Aviso |
+|---|---|---|
+| `off` | Stripe apagado o sin secret key | ninguno |
+| `not_configured` | Stripe activo sin signing secret | «Webhook sin configurar» |
+| `stale` | Stripe activo y ningún evento del webhook en 7 días | «Webhook sin eventos en 7 días» |
+| `failing` | El último evento del webhook terminó en `error` | «El último evento del webhook falló» |
+| `ok` | Evento reciente sin error | «Webhook funcionando» |
+
+La tabla entra en la exportación completa (`DATA_EXPORT_ENTITIES`,
+`web/tienda_pagos_en_linea.csv`). Guía para el comercio en el manual:
+artículo `storefront-payment-events`.
+
 ## Archivos
 
 | Capa | Archivos |
 |---|---|
-| Migración | `supabase/migrations/20260717120000_add_stripe_to_storefront.sql` |
+| Migración | `supabase/migrations/20260717120000_add_stripe_to_storefront.sql`, `supabase/migrations/20261217130000_create_storefront_payment_event.sql` (bitácora) |
 | Endpoints | `server/api/storefront/stripe/{session,status,webhook}.post.ts` |
 | Utils server | `server/utils/storefrontStripe.ts` |
+| Bitácora (pura) | `app/utils/storefrontPaymentEvents.ts` |
+| Bitácora (panel) | `app/components/Storefront/PaymentEvents.vue`, `app/composables/useStorefrontPaymentEvent.ts` |
 | Checkout | `app/pages/stores/[company_slug]/checkout/index.vue` |
 | Confirmación | `app/pages/stores/[company_slug]/checkout/confirmation/[order_ref].vue` |
-| Admin | `app/pages/admin/storefront/index.vue` (sección Stripe) |
+| Admin | `app/pages/admin/storefront/index.vue` (secciones Stripe y «Pagos en línea») |
 | SDK | `stripe` (npm, solo servidor) |
 
 ## Pruebas

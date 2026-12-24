@@ -6,6 +6,7 @@ import {
   parseNotificationPayload,
   type NotificationOutboxEvent
 } from '../../app/utils/notifications'
+import { QUOTE_EXPIRY_NOTICE_DAYS } from '../../app/utils/quote'
 import { callStorefrontServiceRpc } from './storefrontStripe'
 import { resolvePublicBaseUrl } from './publicBaseUrl'
 import { decryptSecret, isUsableEncryptionKey } from './secretBox'
@@ -22,6 +23,8 @@ import {
 /**
  * Despacho de la cola `notification_outbox` (TRY-35).
  *
+ * 0. Solo en el lote del cron: `enqueue_expiring_quote_notifications` encola
+ *    las cotizaciones por vencer (TRY-124), una vez por cotización y vigencia.
  * 1. `claim_notification_batch` (service_role) toma los avisos listos y los
  *    marca `sending`, con la configuración de envío de cada empresa.
  * 2. Por aviso: se decide servidor (Flowbit o SMTP propio), se arma el correo
@@ -92,6 +95,16 @@ export const dispatchNotifications = async (
   options: { limit?: number; onlyId?: string | null } = {}
 ): Promise<DispatchResult[] | null> => {
   const env = readNotificationEnv(event)
+
+  // Lote del cron: antes de enviar, encola las cotizaciones por vencer (TRY-124).
+  // Es idempotente (dedupe_key por cotización y vigencia); si falla, el envío sigue.
+  if (!options.onlyId) {
+    const queued = await callStorefrontServiceRpc<number>(event, 'enqueue_expiring_quote_notifications', {
+      p_days: QUOTE_EXPIRY_NOTICE_DAYS
+    })
+    if (queued === null) console.error('No se pudieron encolar los avisos de cotizaciones por vencer')
+  }
+
   const rows = await callStorefrontServiceRpc<ClaimedNotification[]>(event, 'claim_notification_batch', {
     p_limit: options.limit ?? 20,
     p_only_id: options.onlyId ?? null
