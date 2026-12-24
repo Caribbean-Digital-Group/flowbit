@@ -4928,6 +4928,65 @@ export type Database = {
           },
         ]
       }
+      partner_pricelist: {
+        Row: {
+          active: boolean | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          id: string
+          partner_id: string
+          pricelist_id: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          partner_id: string
+          pricelist_id: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          partner_id?: string
+          pricelist_id?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_pricelist_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_pricelist_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_pricelist_pricelist_id_fkey"
+            columns: ["pricelist_id"]
+            isOneToOne: false
+            referencedRelation: "product_pricelist"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_method: {
         Row: {
           active: boolean | null
@@ -6430,6 +6489,7 @@ export type Database = {
           code: string | null
           company_id: string
           created_at: string | null
+          created_by: string | null
           currency: string | null
           end_date: string | null
           id: string
@@ -6438,12 +6498,14 @@ export type Database = {
           name: string
           start_date: string | null
           updated_at: string | null
+          updated_by: string | null
         }
         ComputedFields: never
         Insert: {
           code?: string | null
           company_id: string
           created_at?: string | null
+          created_by?: string | null
           currency?: string | null
           end_date?: string | null
           id?: string
@@ -6452,11 +6514,13 @@ export type Database = {
           name: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Update: {
           code?: string | null
           company_id?: string
           created_at?: string | null
+          created_by?: string | null
           currency?: string | null
           end_date?: string | null
           id?: string
@@ -6465,6 +6529,7 @@ export type Database = {
           name?: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -6479,6 +6544,7 @@ export type Database = {
       product_pricelist_item: {
         Row: {
           created_at: string | null
+          created_by: string | null
           discount_percent: number | null
           end_date: string | null
           id: string
@@ -6488,10 +6554,12 @@ export type Database = {
           product_id: string
           start_date: string | null
           updated_at: string | null
+          updated_by: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          created_by?: string | null
           discount_percent?: number | null
           end_date?: string | null
           id?: string
@@ -6501,9 +6569,11 @@ export type Database = {
           product_id: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Update: {
           created_at?: string | null
+          created_by?: string | null
           discount_percent?: number | null
           end_date?: string | null
           id?: string
@@ -6513,6 +6583,7 @@ export type Database = {
           product_id?: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Relationships: [
           {
