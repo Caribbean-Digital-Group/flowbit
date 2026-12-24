@@ -1070,7 +1070,8 @@ export const ARTICLES: DocArticle[] = [
       'Las tareas del proyecto definen el trabajo específico a realizar por el equipo.',
       'El porcentaje de avance se calcula automáticamente en base a tareas completadas.',
       'Vincula el proyecto a un socio (cliente) para mejor trazabilidad comercial.',
-      'Usa los tipos de proyecto para clasificar: Desarrollo, Consultoría, Mantenimiento, Implementación.'
+      'Usa los tipos de proyecto para clasificar: Desarrollo, Consultoría, Mantenimiento, Implementación.',
+      '¿Repites el mismo trabajo con cada cliente? Abre un proyecto parecido y elige «Usar como plantilla» en su menú: se copian sus tareas con las fechas ajustadas.'
     ],
     process: [
       { step: 1, title: 'Crear Proyecto', description: 'Define nombre, tipo, cliente, fechas y responsable del proyecto.' },
@@ -1100,9 +1101,13 @@ export const ARTICLES: DocArticle[] = [
       'El nombre del proyecto debe ser claro y único para facilitar su identificación en listados.',
       'Define las fechas de inicio y fin desde el principio, aunque sean estimadas; se pueden ajustar.',
       'El tipo de proyecto ayuda a clasificar y filtrar en reportes por categoría de servicio.',
-      'Asigna un socio (cliente) para vincular el proyecto a la relación comercial correcta.'
+      'Asigna un socio (cliente) para vincular el proyecto a la relación comercial correcta.',
+      'Con «Partir de un proyecto existente» copias las tareas de otro proyecto en lugar de capturarlas una por una.',
+      'Al cambiar la fecha de inicio, las fechas de las tareas copiadas se recorren los mismos días. Son días naturales: revisa que ninguna entrega caiga en fin de semana.',
+      'Arma un proyecto modelo con tu proceso ideal (por ejemplo, «Instalación estándar») y úsalo como punto de partida de los demás.'
     ],
     fields: [
+      { label: 'Partir de un proyecto existente', required: false, type: 'relation', description: 'Proyecto del que se copian los datos generales y las tareas con su descripción, prioridad, horas y costo estimados.', tip: 'Abre «tareas por crear» para revisar nombres, responsables y vencimientos antes de guardar.' },
       { label: 'Nombre del Proyecto', required: true, type: 'text', description: 'Nombre identificador del proyecto.', tip: 'Usa un nombre descriptivo: "Implementación ERP Empresa XYZ Q3-2024".' },
       { label: 'Tipo de Proyecto', required: false, type: 'select', description: 'Categoría del proyecto: Desarrollo, Consultoría, Mantenimiento, Implementación, etc.', tip: 'Los tipos se configuran en el catálogo de Tipos de Proyecto; crea los que necesites.' },
       { label: 'Socio / Cliente', required: false, type: 'relation', description: 'Socio para quien se realiza el proyecto (cliente).', tip: 'Vincula el proyecto al cliente para relacionarlo con órdenes y actividades CRM.' },
@@ -1111,12 +1116,17 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Fecha de Fin', required: false, type: 'date', description: 'Fecha planificada de entrega o cierre del proyecto.', tip: 'Esta fecha se usa como límite en la vista de Gantt; defínela con el cliente desde el inicio.' },
       { label: 'Descripción / Alcance', required: false, type: 'textarea', description: 'Alcance, objetivos, entregables y restricciones del proyecto.', tip: 'Documenta aquí los detalles del alcance: qué incluye, qué no incluye y criterios de aceptación.' }
     ],
+    faqs: [
+      { question: '¿Qué no se copia al partir de otro proyecto?', answer: 'El avance, las horas y los costos reales, las notas, las órdenes vinculadas, el enlace público y las tareas canceladas o archivadas. Todas las tareas nuevas quedan sin iniciar.' },
+      { question: '¿Quién queda como responsable de las tareas copiadas?', answer: 'La misma persona que en el original. Si desmarcas «Conservar el responsable de cada tarea», o esa persona ya no está entre tus contactos, queda el responsable del proyecto nuevo.' },
+      { question: '¿Cambia algo en el proyecto original?', answer: 'No. La copia es independiente: puedes editarla o archivarla sin afectar al original.' }
+    ],
     relatedModules: [
       { label: 'Lista de Proyectos', route: '/admin/projects' },
       { label: 'Tareas', route: '/admin/tasks' },
       { label: 'Socios', route: '/admin/partners' }
     ],
-    tags: ['proyecto', 'crear', 'nuevo', 'planificación', 'alcance', 'cliente']
+    tags: ['proyecto', 'crear', 'nuevo', 'planificación', 'alcance', 'cliente', 'plantilla', 'duplicar', 'copiar']
   },
   {
     id: 'projects-detail',
@@ -1132,6 +1142,7 @@ export const ARTICLES: DocArticle[] = [
       'La vista de Gantt muestra las tareas en un cronograma visual para identificar retrasos.',
       'Cambia el estado del proyecto desde el menú de opciones (Activo, Pausado, Completado).',
       'El avance se recalcula automáticamente al completar tareas; no necesitas actualizarlo manualmente.',
+      'Con «Usar como plantilla» en el menú de opciones creas un proyecto nuevo con las mismas tareas y fechas ajustadas.',
       'Agrega notas o comentarios para documentar decisiones importantes del proyecto.'
     ],
     relatedModules: [

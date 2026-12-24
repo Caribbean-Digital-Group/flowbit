@@ -448,6 +448,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Tipos de proyecto', description: 'Clasifica tus proyectos y filtra el portafolio por tipo y estado.' },
       { title: 'Tareas con prioridad', description: 'Asigna, prioriza y vincula tareas a proyectos.' },
       { title: 'Diagrama de Gantt', description: 'Visualiza fechas y duración de las tareas en el tiempo.' },
+      { title: 'Proyectos como plantilla', description: 'Crea un proyecto a partir de otro: copia sus tareas y ajusta las fechas al nuevo inicio.' },
       { title: 'KPIs de avance', description: 'Porcentaje de avance y tareas por estado en cada proyecto.' },
       { title: 'Enlace público', description: 'Vista compartible del proyecto para tus clientes.' },
       { title: 'Agenda', description: 'Tareas y actividades del equipo en un calendario común.' }

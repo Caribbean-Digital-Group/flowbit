@@ -166,6 +166,66 @@ export const useProjectTask = () => {
     return data
   }
 
+  /**
+   * Tareas activas de un proyecto para copiarlas a otro. A diferencia de
+   * `getTasksByProject`, devuelve `null` si la lectura falla: así un error no se
+   * confunde con un proyecto sin tareas.
+   */
+  const getTasksForTemplate = async (
+    projectId: string,
+    companyId: string
+  ): Promise<ProjectTask[] | null> => {
+    if (!projectId || !companyId) return null
+
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase
+        .from('project_task')
+        .select('*')
+        .eq('project_id', projectId)
+        .eq('company_id', companyId)
+        .eq('active', true)
+        .order('order_index')
+        .order('created_at')
+        .order('id')
+        .range(from, to)
+    )
+
+    if (error) {
+      console.error('Error fetching tasks for template:', error)
+      return null
+    }
+
+    return data
+  }
+
+  /** Crea varias tareas en un solo INSERT: entran todas o ninguna. */
+  const createTasks = async (
+    companyId: string,
+    projectId: string,
+    tasks: Omit<ProjectTaskInsert, 'company_id' | 'project_id'>[]
+  ): Promise<boolean> => {
+    if (!companyId || !projectId) return false
+    if (tasks.length === 0) return true
+    const user = await useSupabaseUser()
+
+    const { error } = await supabase
+      .from('project_task')
+      .insert(tasks.map(task => ({
+        ...task,
+        project_id: projectId,
+        company_id: companyId,
+        created_by: user?.id,
+        updated_by: user?.id
+      })))
+
+    if (error) {
+      console.error('Error creating tasks:', error)
+      return false
+    }
+
+    return true
+  }
+
   const createTask = async (
     companyId: string,
     payload: Omit<ProjectTaskInsert, 'company_id'>
@@ -301,11 +361,13 @@ export const useProjectTask = () => {
 
   return {
     getTasksByProject,
+    getTasksForTemplate,
     getTasksByCompany,
     getAssignedTasksForPartner,
     getTaskViewById,
     getTaskById,
     createTask,
+    createTasks,
     updateTask,
     archiveTask,
     deleteTask,
