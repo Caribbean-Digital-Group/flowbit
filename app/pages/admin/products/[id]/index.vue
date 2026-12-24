@@ -73,7 +73,29 @@ const statusVariants: Record<string, 'success' | 'warning' | 'danger' | 'primary
   coming_soon: 'primary'
 }
 
+const showLabels = ref(false)
+
+/** Datos para la etiqueta; se leen del producto guardado, no del formulario en edición. */
+const labelProducts = computed(() => {
+  const current = product.value
+  if (!current) return []
+  return [{
+    id: current.id,
+    name: current.display_name?.trim() || current.name,
+    barcode: current.barcode,
+    sku: current.sku,
+    sale_price: current.sale_price,
+    currency: current.currency
+  }]
+})
+
 const menuOptions: MenuOption[] = [
+  {
+    id: 'print-labels',
+    label: 'Imprimir etiquetas',
+    icon: 'M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12',
+    action: () => { showLabels.value = true }
+  },
   {
     id: 'archive',
     label: 'Archivar',
@@ -489,5 +511,10 @@ watch([productId, selectedCompanyId], () => {
     </div>
 
     <AuditLogRecordHistory v-if="productId" table-name="product" :record-id="productId" />
+
+    <ProductLabelsModal
+      v-model="showLabels"
+      :products="labelProducts"
+    />
   </div>
 </template>

@@ -6,6 +6,7 @@ definePageMeta({
 import { storeToRefs } from 'pinia'
 import type { Column } from '~/components/Datatable.vue'
 import type { Tables } from '~/types/database.types'
+import type { LabelProduct } from '~/utils/productLabels'
 
 type ProductRow = Tables<'product'>
 
@@ -59,6 +60,10 @@ const { getProductsByCompany, archiveProduct } = useProduct()
 const products = ref<Record<string, unknown>[]>([])
 const isLoadingProducts = ref(false)
 const showImport = ref(false)
+/** Datos de etiqueta de cada producto cargado (código, nombre y precio). */
+const labelSource = ref<LabelProduct[]>([])
+const showLabels = ref(false)
+const labelProducts = ref<LabelProduct[]>([])
 const existingSkus = computed(() =>
   products.value.map(p => p.sku).filter((s): s is string => typeof s === 'string' && s !== '')
 )
@@ -78,6 +83,15 @@ function mapProductToTableRow(raw: ProductRow): Record<string, unknown> {
   }
 }
 
+const toLabelProduct = (raw: ProductRow): LabelProduct => ({
+  id: raw.id,
+  name: raw.display_name?.trim() || raw.name,
+  barcode: raw.barcode,
+  sku: raw.sku,
+  sale_price: raw.sale_price,
+  currency: raw.currency
+})
+
 const loadProducts = async () => {
   const companyId = selectedCompanyId.value
   if (!companyId) {
@@ -88,6 +102,7 @@ const loadProducts = async () => {
   isLoadingProducts.value = true
   try {
     const list = await getProductsByCompany(companyId)
+    labelSource.value = list.map(toLabelProduct)
     products.value = list.map(mapProductToTableRow)
   } finally {
     isLoadingProducts.value = false
@@ -115,6 +130,13 @@ const remove = async (row: Record<string, any>) => {
   if (ok) {
     await loadProducts()
   }
+}
+
+
+const printLabels = (selected: Record<string, unknown>[]) => {
+  const ids = new Set(selected.map(row => String(row.id)))
+  labelProducts.value = labelSource.value.filter(p => ids.has(p.id))
+  showLabels.value = labelProducts.value.length > 0
 }
 
 const deleteMany = async (selected: Record<string, any>[]) => {
@@ -200,6 +222,14 @@ const deleteMany = async (selected: Record<string, any>[]) => {
 
       <!-- Acciones en lote -->
       <template #bulkActions="{ selected }">
+        <BtnApp variant="secondary" size="sm" @click="printLabels(selected)">
+          <template #iconLeft>
+            <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12" />
+            </svg>
+          </template>
+          Imprimir etiquetas
+        </BtnApp>
         <BtnDelete @click="deleteMany(selected)" />
       </template>
     </Datatable>
@@ -209,6 +239,11 @@ const deleteMany = async (selected: Record<string, any>[]) => {
       :company-id="selectedCompanyId"
       :existing-skus="existingSkus"
       @imported="loadProducts"
+    />
+
+    <ProductLabelsModal
+      v-model="showLabels"
+      :products="labelProducts"
     />
   </div>
 </template>
