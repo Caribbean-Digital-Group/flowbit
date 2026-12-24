@@ -11,6 +11,37 @@
 export const localDateKey = (date: Date = new Date()): string =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
 
+const DATE_KEY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+
+/**
+ * Lee una fecha de calendario (columna `DATE`, `YYYY-MM-DD`) como medianoche
+ * **local**. `new Date('2026-12-16')` la toma como medianoche UTC y en México
+ * se muestra el 15. Un timestamp completo (`created_at`, `paid_at`) se lee tal cual.
+ * Devuelve `null` si el valor está vacío o no es una fecha válida.
+ */
+export const parseCalendarDate = (value: string | Date | null | undefined): Date | null => {
+  if (!value) return null
+  if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value
+  const match = DATE_KEY_PATTERN.exec(value)
+  const date = match
+    ? new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+    : new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date
+}
+
+/**
+ * Formatea en `es-MX` una fecha de calendario o un timestamp sin correr el día.
+ * Por defecto `dateStyle: 'medium'` («16 dic 2026»); `fallback` cuando no hay fecha.
+ */
+export const formatCalendarDate = (
+  value: string | Date | null | undefined,
+  options: Intl.DateTimeFormatOptions = { dateStyle: 'medium' },
+  fallback = '—'
+): string => {
+  const date = parseCalendarDate(value)
+  return date ? new Intl.DateTimeFormat('es-MX', options).format(date) : fallback
+}
+
 /** `YYYY-MM-DD` del primer día del mes `monthOffset` meses antes o después del de `date`. */
 export const localMonthStartKey = (monthOffset = 0, date: Date = new Date()): string =>
   localDateKey(new Date(date.getFullYear(), date.getMonth() + monthOffset, 1))
