@@ -254,6 +254,12 @@ watch(selectedCompanyId, () => {
       :company-id="selectedCompanyId"
     />
 
+    <!-- Órdenes: términos y condiciones predeterminados (owner/admin, TRY-129) -->
+    <SalesDefaultTermsSetting
+      v-if="selectedCompanyId && authStore.isSelectedCompanyAdmin"
+      :company-id="selectedCompanyId"
+    />
+
     <!-- Valle Bit: solo el owner decide si el equipo ve el ranking -->
     <ValleRankingSetting
       v-if="selectedCompanyId && authStore.isSelectedCompanyOwner"

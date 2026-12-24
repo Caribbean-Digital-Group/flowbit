@@ -7199,6 +7199,8 @@ export type Database = {
           company_id: string
           created_at: string | null
           created_by: string | null
+          default_purchase_terms: string | null
+          default_sale_terms: string | null
           id: string
           updated_at: string | null
           updated_by: string | null
@@ -7210,6 +7212,8 @@ export type Database = {
           company_id: string
           created_at?: string | null
           created_by?: string | null
+          default_purchase_terms?: string | null
+          default_sale_terms?: string | null
           id?: string
           updated_at?: string | null
           updated_by?: string | null
@@ -7220,6 +7224,8 @@ export type Database = {
           company_id?: string
           created_at?: string | null
           created_by?: string | null
+          default_purchase_terms?: string | null
+          default_sale_terms?: string | null
           id?: string
           updated_at?: string | null
           updated_by?: string | null
