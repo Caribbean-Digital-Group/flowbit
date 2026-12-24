@@ -125,6 +125,7 @@ flowbit/
 | Órdenes archivadas (ocultas de listados y reportes, se restauran) | `/admin/orders/archived` | `useOrder` |
 | Líneas de orden | `/admin/order-lines` | `useOrderLine` |
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
+| Listas de precios por cliente y por volumen (escalones, vigencia, lista predeterminada; se aplican en órdenes de venta) | `/admin/pricelists` + tarjeta en `/admin/partners/[id]` | `usePricelist` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
 | Cotizaciones en línea (enlace público, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
@@ -136,6 +137,11 @@ flowbit/
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
+> Usa los tipos generados sin casts; `types/sales.types.ts` solo estrecha canal, estados y el JSON de los RPC
+> (las vistas se normalizan con los `to…View` de `app/utils/salesRows.ts`).
+>
+> Listas de precios: `product_pricelist` + `product_pricelist_item` (escalones) y `partner_pricelist` (lista del contacto por empresa); escritura solo owner/admin.
+> Resolución pura en `app/utils/pricelist.ts`: lista del cliente → predeterminada → precio del producto. POS y tienda aún no la aplican (`docs/pricelists.md`).
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
 >
@@ -216,6 +222,11 @@ flowbit/
 |---|---|---|
 | Proyectos | `/admin/projects` | `useProject`, `useProjectTask`, `useProjectType` |
 | Tareas | `/admin/tasks` | `useProjectTask` |
+| Registro de horas («Mis horas»: semana lun–dom por persona; sección «Horas registradas» en la tarea) | `/admin/timesheets` | `useProjectTimesheet` |
+
+> Registro de horas (`project_timesheet`): `company_id` y `project_id` los toma un trigger de la tarea; cada quien ve y edita lo suyo, owner/admin todo; sin DELETE (se archiva).
+> Con registros, `project_task.actual_hours` es su suma y no se escribe a mano; sin registros conserva el valor capturado.
+> Cálculo puro en `app/utils/timesheet.ts`. Documentación en `docs/timesheets.md`.
 
 ### Aprobaciones
 
@@ -278,6 +289,7 @@ flowbit/
 | Proyecto público | `/public/projects/[id]` | `usePublicProject` |
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Exportar datos de la empresa (ZIP de CSV, solo owner/admin) | `/admin/data-export` | `useCompanyDataExport` |
+| Bitácora de auditoría (quién cambió qué y cuándo, solo owner/admin; «Historial de cambios» en orden, producto y gasto) | `/admin/audit-log` | `useAuditLog` |
 | Notificaciones por correo (pagos, aprobaciones, gastos; servidor de Flowbit o SMTP propio, solo owner/admin) | `/admin/notifications` | `useNotificationSettings` |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
 
@@ -289,8 +301,12 @@ flowbit/
 > Bit firma los correos (avatar `public/email/bit.png`, saludo por evento en `BIT_EMAIL_INTROS`). Órdenes, solicitudes y gastos
 > tienen «Reenviar notificación» en su menú (owner/admin, RPC `resend_record_notification`, `useNotificationResend`).
 >
+> Bitácora de auditoría: el trigger genérico `audit_row_change()` escribe `audit_log` (solo campos cambiados; columnas
+> protegidas sin valor; nunca rompe la operación). Nadie la escribe desde el cliente. Al auditar una tabla nueva, agrega su
+> trigger y su entrada en `AUDITED_TABLES` (`app/utils/auditLog.ts`). Ver `docs/audit-log.md`.
+>
 > Exportación completa: catálogo de tablas en `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`), ZIP sin dependencias
-> en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo. Ver `docs/data-export.md`.
+> en `app/utils/zip.ts`. Al crear un módulo con tablas propias, agrégalas al catálogo o a `DATA_EXPORT_EXCLUDED` con su motivo; una prueba recorre las migraciones y falla si alguna queda sin clasificar. Ver `docs/data-export.md`.
 >
 > `/health` reporta el estado de la plataforma (200 ok / 503 base caída) y
 > `/api/health/keepalive` escribe un latido que evita que Supabase Cloud pause
@@ -616,6 +632,8 @@ GRANT EXECUTE ON FUNCTION public.do_something(UUID, ...) TO authenticated;
 - Desde TRY-65, las funciones nuevas nacen sin `EXECUTE` para `PUBLIC` ni `anon`. El `REVOKE` se escribe igual, para que quede explícito.
 - Una RPC pública (por token, slug o `is_public`) lleva `GRANT EXECUTE ... TO anon` y una línea en `scripts/ci/anon-functions-allowlist.txt`. Si no, la CI falla (`scripts/ci/check-anon-functions.sh`).
 - Las funciones internas, que solo llaman otras funciones, no se conceden a `authenticated`.
+- Pertenecer a una empresa es tener una relación `relationship_type = 'team'` en `rel_partner_company`; `'partner'` es un contacto (cliente o proveedor) sin acceso, aunque tenga cuenta. Usa los helpers (`user_belongs_to_company`, `is_company_admin`…) y no consultes la tabla directamente para dar permisos. Lo prueba `scripts/ci/check-tenant-isolation.sql` en `npm run db:check`.
+- La identidad de una persona es su correo verificado (`auth.users.email` con `email_confirmed_at`), nunca `partner.email`, que es editable. El contacto y la empresa personal nacen al confirmar el correo (`handle_new_user`).
 - Detalles y lista de funciones públicas: `docs/security-definer.md`.
 
 ### Después de migrar
@@ -667,14 +685,14 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Cuentas por cobrar, Líneas de orden, Listas de precios, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
-  5. Proyectos (Proyectos, Tareas)
+  5. Proyectos (Proyectos, Tareas, Mis horas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
   7. Sitio web (Ajustes, Páginas, Menús, Blog, Categorías, Etiquetas, Autores, Comentarios, Medios, Galerías, Mensajes, Redirecciones)
   8. Recursos Humanos (Empleados, Departamentos, Asistencias, Reporte de asistencias, Inasistencias, Vacaciones y permisos, Saldos de vacaciones, Tipos de ausencia, Horarios, Días festivos, Kioscos)
   9. Nómina (Periodos de nómina, Salarios, Mis recibos, Configuración fiscal)
-  10. Sistema (Equipo, Mis empresas, Manual, Configuración, Notificaciones, Exportar datos)
+  10. Sistema (Equipo, Mis empresas, Manual, Configuración, Notificaciones, Exportar datos, Bitácora de auditoría)
   - Además, entre Ventas/Compras e Inventario: **Tienda en línea** (Ajustes de tienda, Cupones, Métodos de envío, Analítica) y **Punto de Venta** (Terminal POS, Cajas, Sesiones de caja)
 - **Header sticky** con:
   - Botón hamburguesa (mobile)
@@ -740,7 +758,7 @@ NOTIFICATIONS_SMTP_HOST= ...           # opcional — servidor de correo de Flow
    - `app/pages/admin/{module}/create.vue` (creación con `CardSheet`)
    - `app/pages/admin/{module}/[id]/index.vue` (detalle/edición con `CardSheet`)
 7. Agregar entrada en el sidebar de `app/layouts/admin.vue` en el grupo correspondiente
-8. Agregar sus tablas a `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`) para que entren en la exportación completa
+8. Agregar sus tablas a `DATA_EXPORT_ENTITIES` (`app/utils/dataExport.ts`) para que entren en la exportación completa, o a `DATA_EXPORT_EXCLUDED` con su motivo (la prueba `dataExportCoverage` falla si una tabla queda sin clasificar)
 
 ---
 

@@ -487,5 +487,7 @@ watch([productId, selectedCompanyId], () => {
         </table>
       </div>
     </div>
+
+    <AuditLogRecordHistory v-if="productId" table-name="product" :record-id="productId" />
   </div>
 </template>

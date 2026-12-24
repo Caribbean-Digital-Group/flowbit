@@ -904,6 +904,47 @@ export const ARTICLES: DocArticle[] = [
     tags: ['presupuesto', 'gastos', 'control', 'tope', 'categorías', 'aviso', 'ejercido']
   },
   {
+    id: 'pricelists',
+    routePatterns: ['/admin/pricelists', '/admin/pricelists/create', '/admin/pricelists/:id'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Listas de precios por cliente y por volumen',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Da a cada cliente su precio y premia las compras grandes con escalones por volumen, sin cambiar el precio a mano en cada orden.',
+    description: 'Una lista de precios guarda, por producto, el precio que aplica desde cierta cantidad (por ejemplo: 1 a 9 piezas a $100, desde 10 a $90 y desde 50 a $80). La asignas a un cliente desde su ficha en Contactos, o marcas una como predeterminada para todos los clientes sin lista. Al capturar una orden de venta, la línea toma el precio de la lista en cuanto eliges el producto y lo ajusta si cambias la cantidad.',
+    importance: 'Distribuidores, mayoristas y negocios con clientes frecuentes suelen tener precios distintos para cada tipo de cliente. Sin listas, cada vendedor recuerda o calcula el precio a mano y se cuelan errores y descuentos de más. Con la lista, el precio correcto sale solo y queda igual para todo el equipo.',
+    tips: [
+      'El precio de la línea sigue este orden: lista asignada al cliente, luego la lista predeterminada de la empresa y, si ninguna tiene el producto, el precio de venta del producto.',
+      'Cada renglón es un escalón: el precio aplica desde la cantidad mínima. Si la orden lleva 25 piezas y tienes escalones desde 1, 10 y 50, se usa el de 10.',
+      'La lista sugiere, no obliga: si cambias el precio o el descuento a mano en la línea, Flowbit ya no lo sobrescribe al cambiar la cantidad.',
+      'Usa la vigencia para promociones: un escalón con fechas solo aplica en órdenes cuya fecha cae dentro de ese rango.',
+      'Solo el owner y los administradores crean listas, capturan precios y las asignan a clientes. El resto del equipo las ve aplicadas en sus órdenes.',
+      'Las listas aplican en órdenes de venta del panel. El punto de venta y la tienda en línea siguen usando el precio del producto.'
+    ],
+    process: [
+      { step: 1, title: 'Crea la lista', description: 'En Ventas / Compras › Listas de precios, pulsa «Nueva lista» y ponle un nombre como «Mayoreo».' },
+      { step: 2, title: 'Captura los precios', description: 'Dentro de la lista, pulsa «Editar precios», agrega un renglón por producto y cantidad mínima, y guarda.' },
+      { step: 3, title: 'Asígnala', description: 'Abre al cliente en Contactos y elige la lista en la tarjeta «Lista de precios». O marca la lista como predeterminada.' },
+      { step: 4, title: 'Vende', description: 'Crea una orden de venta para ese cliente: al agregar el producto, el precio sale de su lista y debajo verás de qué lista vino.' }
+    ],
+    faqs: [
+      { question: '¿Qué pasa con las órdenes que ya capturé?', answer: 'Nada. La lista solo sugiere el precio al agregar o editar una línea; las líneas guardadas conservan su precio.' },
+      { question: '¿Puedo dar un descuento en lugar de un precio fijo?', answer: 'Sí. Cada renglón tiene precio y % de descuento; la línea de la orden toma los dos. Si solo quieres descuento, deja el precio base y captura el porcentaje.' },
+      { question: '¿Un cliente puede tener dos listas?', answer: 'No. Cada cliente tiene una lista por empresa. Si quieres combinar precios, agrégalos a la misma lista.' },
+      { question: '¿Y si archivo una lista?', answer: 'Deja de aplicarse en órdenes nuevas y sus clientes vuelven a la predeterminada. Puedes restaurarla cuando quieras.' }
+    ],
+    relatedModules: [
+      { label: 'Listas de precios', route: '/admin/pricelists' },
+      { label: 'Contactos', route: '/admin/partners' },
+      { label: 'Órdenes', route: '/admin/orders' }
+    ],
+    relatedArticles: ['orders-create', 'partners-detail', 'products-list'],
+    tags: ['lista de precios', 'mayoreo', 'precio por cliente', 'descuento por volumen', 'escalones', 'tarifa']
+  },
+  {
     id: 'receivables-aging',
     routePatterns: ['/admin/reports/receivables', '/admin/reports/receivables/:partnerId'],
     module: 'orders',
@@ -1180,7 +1221,8 @@ export const ARTICLES: DocArticle[] = [
       'Actualiza el estado conforme avances: Pendiente → En Proceso → Completada.',
       'Agrega notas o comentarios para documentar el avance, decisiones y obstáculos encontrados.',
       'Al completar la tarea, el porcentaje de avance del proyecto se actualiza automáticamente.',
-      'Si la tarea tiene dependencias, completa primero las tareas previas relacionadas.'
+      'Si la tarea tiene dependencias, completa primero las tareas previas relacionadas.',
+      'En «Horas registradas» anota el tiempo que le dedicas: la suma reemplaza a las «Horas reales» y la barra la compara con lo estimado.'
     ],
     fields: [
       { label: 'Nombre de la Tarea', required: true, type: 'text', description: 'Descripción breve y accionable de lo que hay que hacer.', tip: 'Usa verbos de acción: "Desarrollar módulo de pagos", "Revisar propuesta con cliente XYZ".' },
@@ -1198,6 +1240,55 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Agenda', route: '/admin/agenda' }
     ],
     tags: ['tarea', 'detalle', 'estado', 'responsable', 'avance', 'prioridad']
+  },
+  {
+    id: 'project-timesheets',
+    routePatterns: ['/admin/timesheets'],
+    module: 'tasks',
+    moduleLabel: 'Tareas',
+    moduleEmoji: '✅',
+    title: 'Registro de horas (Mis horas)',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Registra cuántas horas dedicas a cada tarea y compara lo trabajado contra lo estimado.',
+    description: 'Cada registro dice quién trabajó, en qué tarea, qué día y cuántas horas, con una descripción opcional y si el tiempo es facturable. «Mis horas» muestra tu semana de lunes a domingo en una cuadrícula tarea × día con totales por día y por tarea; en el detalle de cada tarea tienes el formulario «Registrar horas» y la lista de registros.',
+    importance: 'Sin registro de horas, las «Horas reales» de una tarea son un número que alguien escribe de memoria al final. Registrando a diario sabes, a mitad del proyecto, si una tarea va a costar más de lo estimado, cuánto tiempo es facturable al cliente y en qué se le va la semana a cada persona.',
+    tips: [
+      'Registra al terminar cada bloque de trabajo o al final del día: es más preciso que reconstruir la semana el viernes.',
+      'Las horas aceptan decimales o formato de reloj: «1.5», «1,5» y «1:30» significan lo mismo. Máximo 24 por registro.',
+      'En «Mis horas» toca una celda de la cuadrícula para llenar el formulario con esa tarea y ese día.',
+      'Cuando una tarea tiene registros, sus «Horas reales» son la suma de los registros y ya no se editan a mano. Las tareas sin registros conservan el valor capturado.',
+      'La barra de horas se pone ámbar al llegar al 80 % de lo estimado y roja al pasarse: es la señal para ajustar la estimación o hablar con el cliente.',
+      'Desmarca «Facturable» en reuniones internas, retrabajos o capacitación: así el total facturable de la semana refleja lo que puedes cobrar.',
+      'Si eres owner o admin, en «Mis horas» elige a otra persona en «Persona» para revisar su semana o registrar horas a su nombre.'
+    ],
+    process: [
+      { step: 1, title: 'Abre «Mis horas»', description: 'En el grupo Proyectos del menú. Verás la semana actual, de lunes a domingo.' },
+      { step: 2, title: 'Elige tarea, fecha y horas', description: 'Busca la tarea por su nombre o el del proyecto, confirma la fecha y escribe las horas.' },
+      { step: 3, title: 'Describe y marca si es facturable', description: 'Una línea basta: «Revisión de diseño con el cliente». Desmarca «Facturable» si no se cobra.' },
+      { step: 4, title: 'Revisa el avance', description: 'En el detalle de la tarea y del proyecto, compara las horas registradas contra las estimadas.' }
+    ],
+    fields: [
+      { label: 'Tarea', required: true, type: 'relation', description: 'Tarea del proyecto en la que trabajaste.', tip: 'En «Mis horas» la lista muestra las tareas activas que no están canceladas.' },
+      { label: 'Fecha', required: true, type: 'date', description: 'Día en que hiciste el trabajo.', tip: 'Puedes registrar días pasados; la semana cambia sola para mostrar el registro.' },
+      { label: 'Horas', required: true, type: 'number', description: 'Tiempo dedicado, mayor a 0 y de hasta 24 horas.', tip: 'Usa «0:45» para tres cuartos de hora.' },
+      { label: 'Descripción', required: false, type: 'text', description: 'Qué hiciste en ese tiempo.', tip: 'Ayuda a explicar las horas al cliente o en la revisión del proyecto.' },
+      { label: 'Facturable', required: false, type: 'boolean', description: 'Si ese tiempo se le puede cobrar al cliente. Viene marcado.', tip: 'El resumen semanal separa horas facturables y no facturables.' }
+    ],
+    faqs: [
+      { question: '¿Quién ve mis horas?', answer: 'Tú ves tus registros. El owner y los administradores de la empresa ven los de todo el equipo; los demás miembros no ven los tuyos.' },
+      { question: '¿Puedo borrar un registro?', answer: 'Puedes quitarlo con el ícono de archivo: deja de sumar en la tarea, pero queda en el historial (y en la exportación de datos).' },
+      { question: '¿Por qué ya no puedo editar las «Horas reales» de una tarea?', answer: 'Porque la tarea tiene horas registradas: desde ese momento las horas reales son la suma de los registros y Flowbit las calcula solo.' },
+      { question: '¿Calcula el costo de las horas o las factura?', answer: 'Todavía no. Por ahora registra tiempo y lo marca como facturable o no; el costo por hora y la facturación de horas no están disponibles.' }
+    ],
+    relatedModules: [
+      { label: 'Mis horas', route: '/admin/timesheets' },
+      { label: 'Tareas', route: '/admin/tasks' },
+      { label: 'Proyectos', route: '/admin/projects' }
+    ],
+    relatedArticles: ['tasks-detail', 'tasks-list', 'projects-create'],
+    tags: ['horas', 'registro de horas', 'timesheet', 'tiempo', 'facturable', 'estimado', 'semana', 'mis horas']
   },
 
   // ─── APROBACIONES ─────────────────────────────────────────────────────────────
@@ -2190,6 +2281,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Una gestión correcta del equipo garantiza que cada persona tenga el acceso apropiado y que la información sensible esté protegida. Los roles determinan las capacidades de cada miembro.',
     tips: [
       'Invita a colaboradores por email; recibirán una notificación para aceptar la invitación.',
+      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, verá la invitación en cuanto se registre y confirme ese correo.',
       'Los roles determinan los permisos: Owner > Admin > Member > Viewer.',
       'El Owner tiene control total incluyendo facturación; limita el número de Owners.',
       'Los Viewer solo pueden consultar; no pueden crear ni modificar información.',
@@ -2220,6 +2312,7 @@ export const ARTICLES: DocArticle[] = [
     tips: [
       'Puedes pertenecer a múltiples empresas con un solo login de Flowbit.',
       'Acepta solo invitaciones de empresas que reconozcas y en las que debas colaborar.',
+      'Las invitaciones llegan al correo con el que inicias sesión, no al que escribas en tu perfil. Si no ves una, pide que la envíen a ese correo.',
       'Al aceptar, la empresa aparece en tu selector de empresa del header (esquina superior).',
       'Rechazar una invitación no afecta tu cuenta ni tus otras empresas.'
     ],
@@ -2312,7 +2405,7 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Con un clic descargas todos los datos de tu empresa en un ZIP de archivos CSV: tus datos son tuyos.',
-    description: 'Genera un archivo ZIP con un CSV por cada tabla de tu empresa (contactos, productos, órdenes, pagos, inventario, CRM, proyectos, punto de venta y Recursos Humanos) y un LEEME.txt que explica cada archivo y cuántas filas trae. Está en Configuración → Exportar datos.',
+    description: 'Genera un archivo ZIP con un CSV por cada tabla de tu empresa (contactos, productos, órdenes, pagos, gastos y presupuestos, inventario y conteos físicos, CRM, proyectos, punto de venta, aprobaciones, sitio web, Recursos Humanos y, si lo pides, nómina) y un LEEME.txt que explica cada archivo y cuántas filas trae. Está en Configuración → Exportar datos.',
     importance: 'Flowbit es software libre y no te encierra: puedes respaldar tu información, entregarla a tu contador o auditor, o llevarla a otra herramienta cuando quieras, sin pedir permiso ni pagar por ello.',
     tips: [
       'Solo el propietario o un administrador puede exportar todos los datos.',
@@ -2329,7 +2422,8 @@ export const ARTICLES: DocArticle[] = [
     ],
     faqs: [
       { question: '¿Puedo volver a importar estos archivos?', answer: 'Los nombres de columna son los mismos de la base de datos, así que sirven para migrar a otra herramienta o para reimportar contactos y productos con la importación CSV.' },
-      { question: '¿Un miembro del equipo puede llevarse los datos?', answer: 'No. La página solo funciona para propietarios y administradores, y la base de datos aplica las mismas reglas de acceso que en el resto del panel.' }
+      { question: '¿Un miembro del equipo puede llevarse los datos?', answer: 'No. La página solo funciona para propietarios y administradores, y la base de datos aplica las mismas reglas de acceso que en el resto del panel.' },
+      { question: '¿Hay algo que no venga en el ZIP?', answer: 'Solo lo que no conviene o no sirve llevarse: contraseñas y NIP (el NIP de cada empleado en el kiosco, el token del kiosco y la contraseña de tu correo SMTP), los resúmenes que Flowbit recalcula solos (como la existencia por almacén, que sale del kardex) y las visitas anónimas de la tienda y del blog. Los archivos subidos (imágenes, adjuntos) vienen como registros, sin el archivo.' }
     ],
     relatedModules: [
       { label: 'Exportar datos', route: '/admin/data-export' },
@@ -2337,6 +2431,47 @@ export const ARTICLES: DocArticle[] = [
     ],
     relatedArticles: ['settings'],
     tags: ['exportar', 'respaldo', 'backup', 'zip', 'csv', 'portabilidad', 'migrar', 'datos', 'descargar']
+  },
+  {
+    id: 'audit-log',
+    routePatterns: ['/admin/audit-log'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Bitácora de auditoría: quién cambió qué y cuándo',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Flowbit guarda quién creó, cambió o borró cada orden, pago, producto, gasto y nómina, con el valor de antes y el de después.',
+    description: 'La bitácora registra sola cada alta, cambio y borrado en órdenes, pagos de órdenes, productos, gastos, salarios, periodos de nómina y datos privados de empleados. De cada cambio guarda quién lo hizo, cuándo y qué campos cambiaron (antes → después). La consultas completa en Sistema → Bitácora de auditoría, y la de un solo registro en la sección «Historial de cambios» al final de la orden, el producto o el gasto.',
+    importance: 'Cuando un precio, un pago o un salario no cuadra, la pregunta siempre es «¿quién lo cambió?». Con la bitácora la respuesta está a dos clics, sin depender de la memoria del equipo. También es la evidencia que piden un contador o un auditor.',
+    tips: [
+      'Solo el propietario y los administradores ven la bitácora. Un miembro del equipo no la ve ni puede borrarla: nadie la edita desde el panel.',
+      'La CURP, el NSS, la CLABE, la cuenta bancaria, la fecha de nacimiento y las notas de RR. HH. se registran como «cambió (dato protegido)», nunca con su valor.',
+      'Un cambio marcado como «automático» lo hizo el sistema: un pago con tarjeta de la tienda en línea, una tarea programada o un recálculo de la base.',
+      'Los cambios de existencias y de costo promedio no aparecen aquí: el libro de movimientos de inventario ya los registra con su origen.',
+      'Archivar y restaurar se muestran con esas palabras. Así distingues un registro archivado de uno borrado.',
+      'Filtra por tipo de registro y por fechas para encontrar rápido un cambio. La vista muestra los 200 más recientes del filtro.',
+      'La bitácora empieza a contar desde que se activa: los cambios anteriores no aparecen.'
+    ],
+    process: [
+      { step: 1, title: 'Abre la bitácora', description: 'Ve a Sistema → Bitácora de auditoría, o búscala con Ctrl+K.' },
+      { step: 2, title: 'Filtra', description: 'Elige el tipo de registro (orden, producto, gasto…), la acción y el rango de fechas.' },
+      { step: 3, title: 'Revisa el cambio', description: 'Cada renglón dice quién, qué hizo y cuándo, con los campos que cambiaron. Presiona el nombre del registro para abrirlo.' },
+      { step: 4, title: 'Historial de un registro', description: 'Dentro de una orden, un producto o un gasto, abre «Historial de cambios» al final de la página para ver solo los suyos.' }
+    ],
+    faqs: [
+      { question: '¿Puedo borrar o corregir un renglón de la bitácora?', answer: 'No. La bitácora no se edita desde el panel ni desde la API: así sirve como evidencia. Si un dato quedó mal, corrígelo en el registro y la bitácora guardará también esa corrección.' },
+      { question: '¿Hace más lento guardar una orden?', answer: 'No de forma perceptible: cada cambio agrega un renglón pequeño, solo con los campos que cambiaron. Y si la bitácora fallara, la orden se guarda de todos modos.' },
+      { question: '¿Se incluye en la exportación de datos?', answer: 'Sí, en Exportar datos, junto con los datos privados de nómina, porque puede contener salarios. Solo se descarga si marcas esa casilla.' }
+    ],
+    relatedModules: [
+      { label: 'Bitácora de auditoría', route: '/admin/audit-log' },
+      { label: 'Exportar datos', route: '/admin/data-export' },
+      { label: 'Equipo', route: '/admin/team' }
+    ],
+    relatedArticles: ['data-export', 'settings'],
+    tags: ['auditoría', 'bitácora', 'historial', 'cambios', 'quién cambió', 'seguridad', 'trazabilidad', 'log']
   },
   {
     id: 'email-notifications',
@@ -3992,7 +4127,9 @@ export const ARTICLES: DocArticle[] = [
       'Haz conteos cíclicos por categoría: una categoría por semana es más fácil que cerrar la tienda un día para contar todo.',
       'Varias personas pueden capturar en el mismo conteo desde su celular. Solo un owner o admin lo aplica.',
       'Marca «Tratar los productos sin contar como 0» solo si recorriste todo el almacén. Si no, los productos sin capturar quedan igual.',
-      'Revisa el filtro «Con diferencia» antes de aplicar: una diferencia grande suele ser un error de conteo, no de inventario.'
+      'Revisa el filtro «Con diferencia» antes de aplicar: una diferencia grande suele ser un error de conteo, no de inventario.',
+      '¿Cuentas en papel? Imprime la «Hoja de conteo»: sale sin la existencia esperada para que nadie cuente «hacia el número». Anota y captura después.',
+      'Al terminar, imprime el «Reporte de diferencias» y fírmalo con quien autorizó: queda como respaldo de mermas para tu contador o auditoría.'
     ],
     process: [
       { step: 1, title: 'Inicia', description: 'Elige almacén y, si quieres, una categoría.' },
@@ -4049,6 +4186,10 @@ export const ARTICLES: DocArticle[] = [
       {
         question: '¿Por qué un faltante dice «Se ajustará hasta 0»?',
         answer: 'Porque salió mercancía durante el conteo y hoy hay menos de lo que faltaría descontar. El sistema nunca deja un almacén en negativo: ajusta solo hasta cero.'
+      },
+      {
+        question: '¿Por qué la hoja de conteo no muestra cuánto debería haber?',
+        answer: 'Para no influir en quien cuenta: si ve el número esperado, tiende a confirmarlo sin contar bien. Si de verdad lo necesitas, marca «Incluir existencia esperada» antes de imprimir.'
       },
       {
         question: '¿Puedo deshacer un conteo aplicado?',

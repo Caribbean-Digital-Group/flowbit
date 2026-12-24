@@ -308,10 +308,24 @@ directa: todo cambio pasa por estos RPC.
 | Ruta | Contenido |
 |---|---|
 | `/admin/inventory/counts` | Listado de conteos y formulario para iniciar uno |
-| `/admin/inventory/counts/[id]` | Captura (buscador que acepta lector de códigos, «✓ Igual»), filtros «Sin contar» / «Con diferencia», resumen en unidades y pesos, aplicar o cancelar |
+| `/admin/inventory/counts/[id]` | Captura (buscador que acepta lector de códigos, «✓ Igual»), filtros «Sin contar» / «Con diferencia», resumen en unidades y pesos, hoja de conteo y reporte de diferencias imprimibles, aplicar o cancelar |
 
 El cálculo que se muestra antes de aplicar está en `app/utils/stockCount.ts`
 (probado en `tests/utils/stockCount.test.ts`) y replica la regla de la base.
+
+### Documentos imprimibles (TRY-117)
+
+Desde el detalle del conteo, cualquier miembro puede sacar:
+
+| Documento | Contenido |
+|---|---|
+| Hoja de conteo | Productos ordenados por nombre, con SKU y código de barras, columnas en blanco para lo contado y observaciones, y firmas «Contó» / «Revisó». **A ciegas por defecto**: no muestra la existencia esperada para no influir en quien cuenta. La casilla «Incluir existencia esperada» la agrega |
+| Reporte de diferencias | Solo sobrantes y faltantes, ordenados por valor, con unidades, valor al costo congelado, efecto neto y firmas. Si el conteo ya se aplicó, agrega el ajuste registrado (que puede diferir por el recorte a cero) |
+| Diferencias (CSV) | Las mismas filas del reporte, con el serializador seguro de `app/utils/csv.ts` |
+
+El armado es puro en `app/utils/stockCountSheet.ts` (probado en
+`tests/utils/stockCountSheet.test.ts`). Todo texto de usuario pasa por
+`escapeHtml`, porque el documento se abre en una URL `blob:` del mismo origen.
 
 ### Verificación
 
@@ -324,4 +338,4 @@ miembro sin permiso para aplicar, doble aplicación rechazada y cancelación.
 ### Pendiente
 
 - Aprobación con el motor de Aprobaciones cuando el valor de la diferencia
-  supere un monto (opcional, ver TRY-42).
+  supere un monto (opcional, ver TRY-49).

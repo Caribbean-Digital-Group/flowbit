@@ -1512,6 +1512,8 @@ const formatDate = (dateString: string | null): string => {
         :readonly="isArchived"
         @changed="loadOrder"
       />
+
+      <AuditLogRecordHistory v-if="!isEditing && orderId" table-name="order" :record-id="orderId" />
     </CardSheet>
 
   </div>

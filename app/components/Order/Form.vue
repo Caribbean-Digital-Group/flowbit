@@ -1192,6 +1192,8 @@ const formatCurrency = (value: number): string => {
                   :order-type="formData.order_type"
                   :catalog-tax-fallback="formData.tax_rate"
                   :price-includes-tax="formData.tax_included"
+                  :partner-id="formData.partner_id"
+                  :price-date="formData.order_date"
                 />
               </div>
 
