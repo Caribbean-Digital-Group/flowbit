@@ -619,6 +619,7 @@ GRANT EXECUTE ON FUNCTION public.do_something(UUID, ...) TO authenticated;
 - Una RPC pública (por token, slug o `is_public`) lleva `GRANT EXECUTE ... TO anon` y una línea en `scripts/ci/anon-functions-allowlist.txt`. Si no, la CI falla (`scripts/ci/check-anon-functions.sh`).
 - Las funciones internas, que solo llaman otras funciones, no se conceden a `authenticated`.
 - Pertenecer a una empresa es tener una relación `relationship_type = 'team'` en `rel_partner_company`; `'partner'` es un contacto (cliente o proveedor) sin acceso, aunque tenga cuenta. Usa los helpers (`user_belongs_to_company`, `is_company_admin`…) y no consultes la tabla directamente para dar permisos. Lo prueba `scripts/ci/check-tenant-isolation.sql` en `npm run db:check`.
+- La identidad de una persona es su correo verificado (`auth.users.email` con `email_confirmed_at`), nunca `partner.email`, que es editable. El contacto y la empresa personal nacen al confirmar el correo (`handle_new_user`).
 - Detalles y lista de funciones públicas: `docs/security-definer.md`.
 
 ### Después de migrar
