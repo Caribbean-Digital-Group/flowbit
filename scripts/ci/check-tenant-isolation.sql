@@ -1,4 +1,4 @@
--- Prueba de aislamiento entre empresas (TRY-138). La corre check-migrations.sh
+-- Prueba de aislamiento entre empresas (TRY-138) y de identidad por correo (TRY-139). La corre check-migrations.sh
 -- sobre la base ya migrada, con el rol `authenticated` y RLS activo.
 -- Todo ocurre en una transacción que se revierte: no deja datos.
 \set ON_ERROR_STOP on
@@ -42,7 +42,8 @@ GRANT EXECUTE ON FUNCTION pg_temp.login(UUID), pg_temp.expect(BOOLEAN, TEXT), pg
 \set outsider '00000000-0000-4000-8000-0000000000b1'
 \set contact  '00000000-0000-4000-8000-0000000000c1'
 
-INSERT INTO auth.users (id, email) VALUES (:'owner', 'owner@example.test'), (:'member', 'member@example.test');
+INSERT INTO auth.users (id, email, email_confirmed_at)
+VALUES (:'owner', 'owner@example.test', now()), (:'member', 'member@example.test', now());
 SELECT r.company_id AS company, r.partner_id AS owner_partner
 FROM public.rel_partner_company r JOIN public.partner p ON p.id = r.partner_id
 WHERE p.user_id = :'owner' \gset
@@ -62,7 +63,8 @@ SELECT pg_temp.login(:'member');
 SELECT public.respond_to_invitation(:'invitation', true) \g /dev/null
 
 RESET ROLE;
-INSERT INTO auth.users (id, email) VALUES (:'outsider', 'outsider@example.test'), (:'contact', 'contact@example.test');
+INSERT INTO auth.users (id, email, email_confirmed_at)
+VALUES (:'outsider', 'outsider@example.test', now()), (:'contact', 'contact@example.test', now());
 SET LOCAL ROLE authenticated;
 
 -- El equipo conserva su acceso.
@@ -101,5 +103,92 @@ SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT pub
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un contacto ve proyectos');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'un contacto cambia proyectos');
 
+-- ── Identidad por correo verificado (TRY-139) ───────────────────────────────
+\set pending  '00000000-0000-4000-8000-0000000000d1'
+\set newcomer '00000000-0000-4000-8000-0000000000d2'
+
+-- Un correo sin confirmar no toma el contacto; al confirmarlo, sí.
+SELECT pg_temp.login(:'owner');
+SELECT (public.create_partner_for_company(:'company', '{"name":"Por confirmar","email":"pending@example.test"}')).id AS pending_partner \gset
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{}', true) \g /dev/null
+INSERT INTO auth.users (id, email) VALUES (:'pending', 'Pending@example.test');
+SELECT pg_temp.expect((SELECT user_id IS NULL FROM public.partner WHERE id = :'pending_partner'), 'un correo sin confirmar tomó un contacto existente');
+
+-- La invitación enviada antes de confirmar espera a la persona.
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login(:'owner');
+SELECT public.invite_partner_by_email(:'company', 'pending@example.test', 'member') AS pending_invitation \gset
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{}', true) \g /dev/null
+UPDATE auth.users SET email_confirmed_at = now() WHERE id = :'pending';
+SELECT pg_temp.expect((SELECT user_id = :'pending' FROM public.partner WHERE id = :'pending_partner'), 'al confirmar el correo no se enlazó el contacto');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.rel_partner_company r JOIN public.company c ON c.id = r.company_id
+    WHERE r.partner_id = :'pending_partner' AND r.role = 'owner' AND r.relationship_type = 'team' AND c.is_personal), 'al confirmar no se creó la empresa personal');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login(:'pending');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.get_my_invitations() WHERE relationship_id = :'pending_invitation'), 'la persona no ve la invitación previa a confirmar');
+
+-- Repetir la confirmación no duplica nada.
+RESET ROLE;
+SELECT set_config('request.jwt.claims', '{}', true) \g /dev/null
+UPDATE auth.users SET email_confirmed_at = NULL WHERE id = :'pending';
+UPDATE auth.users SET email_confirmed_at = now() WHERE id = :'pending';
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.company WHERE created_by = :'pending'), 'confirmar dos veces duplicó la empresa personal');
+
+-- Registro sin contacto previo: contacto y empresa personal, como siempre.
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (:'newcomer', 'newcomer@example.test', now());
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner p JOIN public.rel_partner_company r ON r.partner_id = p.id
+    WHERE p.user_id = :'newcomer' AND r.role = 'owner' AND r.is_default), 'el registro normal no creó contacto y empresa');
+
+-- Escribir el correo de otra persona en el propio perfil no da su identidad.
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login(:'outsider');
+UPDATE public.partner SET email = 'victim@example.test' WHERE user_id = :'outsider';
+SELECT pg_temp.login(:'owner');
+SELECT public.invite_partner_by_email(:'company', 'victim@example.test', 'admin') AS victim_invitation \gset
+SELECT pg_temp.login(:'outsider');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.get_my_invitations()), 'un correo sin verificar recibió la invitación de otra persona');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.respond_to_invitation(%L, true)', :'victim_invitation')), 'un usuario aceptó la invitación de otra persona');
+
+-- Quien ya tiene cuenta recibe la invitación por su correo de acceso, aunque edite el de su perfil.
+SELECT pg_temp.login(:'owner');
+SELECT public.invite_partner_by_email(:'company', 'outsider@example.test', 'member') AS outsider_invitation \gset
+SELECT pg_temp.login(:'outsider');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.get_my_invitations() WHERE relationship_id = :'outsider_invitation'), 'la invitación no llegó al correo verificado');
+
+-- Una invitación no usa el contacto de otra empresa.
+SELECT pg_temp.login(:'newcomer');
+SELECT r.company_id AS other_company FROM public.rel_partner_company r JOIN public.partner p ON p.id = r.partner_id
+WHERE p.user_id = :'newcomer' \gset
+SELECT (public.create_partner_for_company(:'other_company', '{"name":"Ajeno","email":"shared@example.test"}')).id AS other_contact \gset
+SELECT pg_temp.login(:'owner');
+SELECT public.invite_partner_by_email(:'company', 'shared@example.test', 'member') AS shared_invitation \gset
+RESET ROLE;
+SELECT pg_temp.expect((SELECT partner_id <> :'other_contact' FROM public.rel_partner_company WHERE id = :'shared_invitation'), 'la invitación quedó en el contacto de otra empresa');
+
+-- Al registrarse, se enlaza un solo contacto y conserva las invitaciones de los demás.
+\set shared '00000000-0000-4000-8000-0000000000d3'
+SELECT set_config('request.jwt.claims', '{}', true) \g /dev/null
+INSERT INTO auth.users (id, email, email_confirmed_at) VALUES (:'shared', 'shared@example.test', now());
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login(:'shared');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.get_my_invitations() WHERE relationship_id = :'shared_invitation'), 'se perdió una invitación al registrarse');
+
+-- El historial de la tienda también usa el correo verificado.
+RESET ROLE;
+UPDATE public.company SET slug = 'tienda-prueba' WHERE id = :'company';
+INSERT INTO public.storefront_settings (company_id, is_active) VALUES (:'company', true)
+ON CONFLICT (company_id) DO UPDATE SET is_active = true;
+INSERT INTO public.order (company_id, partner_id, order_type, origin, customer_email)
+VALUES (:'company', :'contact_partner', 'sale', 'storefront', 'victim@example.test'),
+       (:'company', :'contact_partner', 'sale', 'storefront', 'member@example.test');
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login(:'outsider');
+SELECT pg_temp.expect(jsonb_array_length(public.get_storefront_my_orders('tienda-prueba') -> 'orders') = 0, 'un usuario ve los pedidos de otra persona');
+SELECT pg_temp.login(:'member');
+SELECT pg_temp.expect(jsonb_array_length(public.get_storefront_my_orders('tienda-prueba') -> 'orders') = 1, 'el cliente no ve sus propios pedidos');
+
+RESET ROLE;
 ROLLBACK;
 \echo '✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos'
