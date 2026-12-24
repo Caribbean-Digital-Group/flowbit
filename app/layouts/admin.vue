@@ -40,6 +40,15 @@ onMounted(() => {
   }
 })
 
+// Asistente Bit (TRY-134): su componente trae todo el manual (~270 KB), así que no viaja
+// en el bloque del layout. Se monta cuando el navegador queda libre, después del primer pintado.
+const isAssistantReady = ref(false)
+onMounted(() => {
+  const mountAssistant = () => { isAssistantReady.value = true }
+  if ('requestIdleCallback' in window) window.requestIdleCallback(mountAssistant, { timeout: 3000 })
+  else setTimeout(mountAssistant, 1500)
+})
+
 // Cerrar mobile menu al cambiar de ruta
 const route = useRoute()
 watch(() => route.path, () => {
@@ -1957,8 +1966,8 @@ const handleLogout = async () => {
         <slot />
       </main>
 
-      <!-- Asistente flotante -->
-      <ManualFloatingAssistant />
+      <!-- Asistente flotante: diferido, ver isAssistantReady -->
+      <LazyManualFloatingAssistant v-if="isAssistantReady" />
       <CommandPalette v-model:open="isCommandPaletteOpen" :groups="menuGroups" />
     </div>
   </div>
