@@ -4,8 +4,15 @@ import {
   callStorefrontServiceRpc,
   isValidStorefrontSlug,
   fromStripeAmount,
+  logStorefrontPaymentEvent,
+  type MarkStorefrontOrderPaidResult,
   type StripeOrderContext
 } from '../../../utils/storefrontStripe'
+import {
+  PAYMENT_EVENT_REASONS,
+  STATUS_CHECK_EVENT_TYPE,
+  paymentEventFromMarkPaid
+} from '../../../../app/utils/storefrontPaymentEvents'
 
 /**
  * Verifica en Stripe el estado de pago de una orden del storefront y, si la
@@ -16,6 +23,10 @@ import {
  * webhook no esté configurado o aún no haya llegado. La verdad siempre se
  * consulta directamente a la API de Stripe con la secret key de la tienda;
  * el cliente no puede forzar un estado.
+ *
+ * Bitácora (TRY-72): se registra en `storefront_payment_event` cada vez que
+ * este respaldo intenta aplicar un pago o no puede consultar Stripe. Las
+ * consultas de una sesión aún sin pagar no se registran (serían ruido).
  */
 
 interface StatusBody {
@@ -77,7 +88,9 @@ export default defineEventHandler(async (event) => {
       return { status: 'ok', payment_status: order.payment_status }
     }
 
-    const result = await callStorefrontServiceRpc<{ status: string; payment_status?: string }>(
+    const amount = fromStripeAmount(session.amount_total ?? 0, session.currency ?? order.currency)
+    const currency = (session.currency ?? order.currency).toUpperCase()
+    const result = await callStorefrontServiceRpc<MarkStorefrontOrderPaidResult>(
       event,
       'mark_storefront_order_paid',
       {
@@ -85,10 +98,21 @@ export default defineEventHandler(async (event) => {
         p_order_id: order.id,
         p_session_id: session.id,
         p_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : null,
-        p_amount: fromStripeAmount(session.amount_total ?? 0, session.currency ?? order.currency),
-        p_currency: (session.currency ?? order.currency).toUpperCase()
+        p_amount: amount,
+        p_currency: currency
       }
     )
+
+    await logStorefrontPaymentEvent(event, {
+      companyId: order.company_id,
+      source: 'status',
+      eventType: STATUS_CHECK_EVENT_TYPE,
+      sessionId: session.id,
+      orderId: order.id,
+      amount,
+      currency,
+      ...paymentEventFromMarkPaid(result)
+    })
 
     return {
       status: 'ok',
@@ -96,6 +120,15 @@ export default defineEventHandler(async (event) => {
     }
   } catch (error) {
     console.error('Error verifying Stripe session status:', error)
+    await logStorefrontPaymentEvent(event, {
+      companyId: order.company_id,
+      source: 'status',
+      eventType: STATUS_CHECK_EVENT_TYPE,
+      sessionId: order.stripe_session_id,
+      orderId: order.id,
+      result: 'error',
+      reason: PAYMENT_EVENT_REASONS.stripeApiError
+    })
     setResponseStatus(event, 502)
     return { status: 'error' }
   }

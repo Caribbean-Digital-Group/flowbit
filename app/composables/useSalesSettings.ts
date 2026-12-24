@@ -1,19 +1,16 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { SalesSettingsDatabase, SalesSettingsRow, SalesSettingsUpdate } from '~/types/salesSettings.types'
+import type { Tables, TablesUpdate } from '~/types/database.types'
 import { readDefaultTerms, validateDefaultTerms, type DefaultOrderTerms } from '~/utils/orderTerms'
 
 /**
  * Ajustes de ventas por empresa (`sales_settings`): bloqueo opcional por
  * límite de crédito (TRY-45) y términos predeterminados de órdenes (TRY-129). Sin fila = valores por defecto
  * (bloqueo apagado). La lee todo el equipo; solo owner/admin la escriben (RLS).
- *
- * El cast del cliente es temporal hasta regenerar database.types.ts.
  */
 export const useSalesSettings = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<SalesSettingsDatabase>
+  const supabase = useSupabase()
 
   /** Ajustes de la empresa, o `null` si no hay fila o la consulta falla. */
-  const getByCompany = async (companyId: string): Promise<SalesSettingsRow | null> => {
+  const getByCompany = async (companyId: string): Promise<Tables<'sales_settings'> | null> => {
     if (!companyId) return null
     const { data, error } = await supabase
       .from('sales_settings')
@@ -35,7 +32,7 @@ export const useSalesSettings = () => {
    * Guarda campos de `sales_settings` y crea la fila si no existe. Devuelve un
    * mensaje de error en español, o `null` si se guardó.
    */
-  const saveSettings = async (companyId: string, patch: SalesSettingsUpdate): Promise<string | null> => {
+  const saveSettings = async (companyId: string, patch: TablesUpdate<'sales_settings'>): Promise<string | null> => {
     if (!companyId) return 'Selecciona una empresa.'
     const user = await useSupabaseUser()
     const existing = await getByCompany(companyId)
