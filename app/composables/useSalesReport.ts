@@ -1,16 +1,12 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type {
-  RevenueLedgerView,
-  SalesDatabase,
-  SalesKpis
-} from '~/types/sales.types'
+import type { RevenueLedgerView, SalesKpis } from '~/types/sales.types'
+import { toRevenueLedgerViews } from '~/utils/salesRows'
 
 /**
  * Reportes de ventas en base de caja: el ingreso es lo cobrado, en la fecha
  * del cobro (decisión de negocio). Todo se calcula en la base de datos.
  */
 export const useSalesReport = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<SalesDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   /** KPIs del periodo [from, to] (fechas `YYYY-MM-DD`, ambas incluidas). */
@@ -19,8 +15,8 @@ export const useSalesReport = () => {
     lastError.value = null
 
     const { data, error } = await supabase.rpc(
-      'get_sales_kpis' as never,
-      { p_company_id: companyId, p_from: from, p_to: to } as never
+      'get_sales_kpis',
+      { p_company_id: companyId, p_from: from, p_to: to }
     )
 
     if (error) {
@@ -61,7 +57,7 @@ export const useSalesReport = () => {
       return []
     }
 
-    return data as RevenueLedgerView[]
+    return toRevenueLedgerViews(data)
   }
 
   return { lastError, getSalesKpis, getRevenueLedger }
