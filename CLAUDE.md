@@ -136,6 +136,8 @@ flowbit/
 > Flujo comercial (entrega derivada de pickings, libro de pagos `order_payment`,
 > devoluciones, reservas por almacén, ingreso en base de caja): `docs/sales-flow-analysis.md`.
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
+> Usa los tipos generados sin casts; `types/sales.types.ts` solo estrecha canal, estados y el JSON de los RPC
+> (las vistas se normalizan con los `to…View` de `app/utils/salesRows.ts`).
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
 >

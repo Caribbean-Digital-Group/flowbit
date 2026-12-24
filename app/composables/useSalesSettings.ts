@@ -1,18 +1,15 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { SalesSettingsDatabase, SalesSettingsRow } from '~/types/salesSettings.types'
+import type { Tables } from '~/types/database.types'
 
 /**
  * Ajustes de ventas por empresa (`sales_settings`, TRY-45). Hoy solo el
  * bloqueo opcional por límite de crédito. Sin fila = valores por defecto
  * (bloqueo apagado). La lee todo el equipo; solo owner/admin la escriben (RLS).
- *
- * El cast del cliente es temporal hasta regenerar database.types.ts.
  */
 export const useSalesSettings = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<SalesSettingsDatabase>
+  const supabase = useSupabase()
 
   /** Ajustes de la empresa, o `null` si no hay fila o la consulta falla. */
-  const getByCompany = async (companyId: string): Promise<SalesSettingsRow | null> => {
+  const getByCompany = async (companyId: string): Promise<Tables<'sales_settings'> | null> => {
     if (!companyId) return null
     const { data, error } = await supabase
       .from('sales_settings')
