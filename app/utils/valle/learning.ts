@@ -43,6 +43,7 @@ const ARTICLE_LOCATIONS: Record<string, LocationId> = {
   'expense-categories-list': 'banco',
   'profit-loss-report': 'banco',
   'receivables-aging': 'banco',
+  'cash-flow-forecast': 'banco',
   agenda: 'tablon',
   profile: 'casa',
   settings: 'casa',

@@ -316,7 +316,7 @@ watch([selectedCompanyId, isAdmin], () => { void load() }, { immediate: true })
           <h2 class="text-lg font-semibold text-slate-800">Qué avisar</h2>
           <p class="text-sm text-slate-500">Elige los eventos que generan un correo.</p>
         </div>
-        <div class="grid gap-5 md:grid-cols-3">
+        <div class="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
           <div v-for="group in eventGroups" :key="group.key" class="space-y-3">
             <h3 class="text-xs font-semibold uppercase tracking-wide text-slate-500">{{ group.label }}</h3>
             <label

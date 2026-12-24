@@ -73,7 +73,29 @@ const statusVariants: Record<string, 'success' | 'warning' | 'danger' | 'primary
   coming_soon: 'primary'
 }
 
+const showLabels = ref(false)
+
+/** Datos para la etiqueta; se leen del producto guardado, no del formulario en edición. */
+const labelProducts = computed(() => {
+  const current = product.value
+  if (!current) return []
+  return [{
+    id: current.id,
+    name: current.display_name?.trim() || current.name,
+    barcode: current.barcode,
+    sku: current.sku,
+    sale_price: current.sale_price,
+    currency: current.currency
+  }]
+})
+
 const menuOptions: MenuOption[] = [
+  {
+    id: 'print-labels',
+    label: 'Imprimir etiquetas',
+    icon: 'M4 6v12M7 6v12M10 6v12M14 6v12M17 6v12M20 6v12',
+    action: () => { showLabels.value = true }
+  },
   {
     id: 'archive',
     label: 'Archivar',
@@ -365,6 +387,9 @@ watch([productId, selectedCompanyId], () => {
       <ProductForm v-model="formData" :readonly="!isEditing" :product-id="productId" />
     </CardSheet>
 
+    <!-- Proveedores del producto (TRY-118) -->
+    <ProductSuppliersCard v-if="productId" :company-id="selectedCompanyId" :product-id="productId" />
+
     <!-- Movimientos de inventario (libro de trazabilidad) -->
     <div class="overflow-hidden rounded-2xl bg-white shadow-lg shadow-slate-200/50">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4">
@@ -484,5 +509,12 @@ watch([productId, selectedCompanyId], () => {
         </table>
       </div>
     </div>
+
+    <AuditLogRecordHistory v-if="productId" table-name="product" :record-id="productId" />
+
+    <ProductLabelsModal
+      v-model="showLabels"
+      :products="labelProducts"
+    />
   </div>
 </template>

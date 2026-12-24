@@ -135,7 +135,8 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Órdenes por surtir', description: 'Una vista dedicada muestra qué órdenes siguen pendientes de entrega.' },
       { title: 'Reservas por almacén', description: 'Al preparar una entrega, el producto queda reservado en el almacén que la surte.' },
       { title: 'Reporte de ventas', description: 'Ventas por periodo, producto y cliente, con gráficas mensuales.' },
-      { title: 'Antigüedad de saldos y estado de cuenta', description: 'Quién te debe y a quién le debes, en columnas de 1–30, 31–60, 61–90 y más de 90 días, con el estado de cuenta de cada contacto listo para imprimir o exportar.' }
+      { title: 'Antigüedad de saldos y estado de cuenta', description: 'Quién te debe y a quién le debes, en columnas de 1–30, 31–60, 61–90 y más de 90 días, con el estado de cuenta de cada contacto listo para imprimir o exportar.' },
+      { title: 'Listas de precios por cliente y por volumen', description: 'Asigna a cada cliente su lista con escalones por cantidad y vigencia; la orden de venta toma el precio correcto al agregar el producto.' }
     ],
     useCases: [
       'Comercios y distribuidores que venden en mostrador, en línea y por pedido.',
@@ -147,7 +148,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Puedo registrar pagos parciales?', answer: 'Sí. Cada orden tiene su libro de pagos y admite abonos con distintos métodos de pago hasta liquidarse.' },
       { question: '¿Las ventas descuentan inventario automáticamente?', answer: 'Sí. Al confirmar la entrega se genera el movimiento de salida del almacén y la existencia se actualiza.' }
     ],
-    manualArticles: ['orders-create', 'orders-detail', 'payment-methods-list', 'sales-report', 'receivables-aging'],
+    manualArticles: ['orders-create', 'orders-detail', 'payment-methods-list', 'sales-report', 'receivables-aging', 'pricelists'],
     related: ['inventario', 'punto-de-venta', 'crm']
   },
   {
@@ -174,6 +175,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Categorías de gasto', description: 'Define las tuyas (renta, servicios, publicidad…) con un color para identificarlas.' },
       { title: 'Estado de resultados', description: 'Ingresos cobrados, compras pagadas, gastos y resultado por mes, con desglose por categoría.' },
       { title: 'Presupuestos por categoría', description: 'Define un tope mensual por categoría, ve el porcentaje usado y recibe un aviso al llegar al 80 % y al 100 %.' },
+      { title: 'Flujo de efectivo proyectado', description: 'Cobros y pagos esperados de las próximas semanas, con el saldo estimado y aviso de la primera semana en rojo.' },
       { title: 'Filtros y exportación', description: 'Filtra por estado, categoría y fechas, y exporta los gastos o el estado de resultados a CSV.' },
       { title: 'Gastos por proyecto', description: 'Liga un gasto a un proyecto para saber cuánto te costó.' }
     ],
@@ -448,7 +450,9 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Tipos de proyecto', description: 'Clasifica tus proyectos y filtra el portafolio por tipo y estado.' },
       { title: 'Tareas con prioridad', description: 'Asigna, prioriza y vincula tareas a proyectos.' },
       { title: 'Diagrama de Gantt', description: 'Visualiza fechas y duración de las tareas en el tiempo.' },
+      { title: 'Proyectos como plantilla', description: 'Crea un proyecto a partir de otro: copia sus tareas y ajusta las fechas al nuevo inicio.' },
       { title: 'KPIs de avance', description: 'Porcentaje de avance y tareas por estado en cada proyecto.' },
+      { title: 'Registro de horas', description: 'Cada persona anota sus horas por tarea en una vista semanal y compara lo trabajado contra lo estimado.' },
       { title: 'Enlace público', description: 'Vista compartible del proyecto para tus clientes.' },
       { title: 'Agenda', description: 'Tareas y actividades del equipo en un calendario común.' }
     ],
@@ -462,7 +466,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Puedo compartir un proyecto con mi cliente?', answer: 'Sí. Genera un enlace público de solo lectura para que tu cliente vea el avance sin crear cuenta.' },
       { question: '¿Hay límite de proyectos o usuarios?', answer: 'No. Flowbit no limita proyectos, tareas ni usuarios.' }
     ],
-    manualArticles: ['projects-create', 'tasks-list', 'public-project', 'agenda'],
+    manualArticles: ['projects-create', 'tasks-list', 'project-timesheets', 'public-project', 'agenda'],
     related: ['aprobaciones', 'crm', 'recursos-humanos']
   },
   {

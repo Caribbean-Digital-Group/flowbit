@@ -26,6 +26,45 @@ Así nacieron TRY-63 (órdenes en otra empresa) y TRY-64 (escalada a owner).
 5. **Las funciones internas** (las que solo llaman otras funciones) no se conceden a
    `authenticated`: así no se pueden invocar sueltas desde el navegador.
 
+## Quién pertenece a una empresa
+
+`rel_partner_company` guarda dos tipos de relación en `relationship_type`:
+
+| Valor | Quién es | ¿Entra al panel? |
+|---|---|---|
+| `team` | Owner, admin o miembro del equipo | Sí |
+| `partner` | Contacto de negocio: cliente o proveedor | No, aunque tenga cuenta en Flowbit |
+
+Desde TRY-138 (`20261209190000_enforce_tenant_isolation.sql`), los helpers
+`user_belongs_to_company`, `is_company_member`, `is_company_admin`, `is_company_owner_user` y los
+de aprobaciones solo cuentan relaciones `team`.
+
+- En RLS y RPC usa siempre esos helpers. Si consultas `rel_partner_company` directamente para
+  decidir permisos, filtra `relationship_type = 'team'`.
+- En `partner`, cada quien ve su propio registro y los contactos de sus empresas.
+- `scripts/ci/check-tenant-isolation.sql` lo prueba con cuatro personas (owner, miembro, contacto
+  con cuenta y usuario ajeno). Corre al final de `npm run db:check`. Si agregas una regla de acceso
+  delicada, suma ahí su caso.
+
+## Quién es la persona: el correo verificado
+
+La identidad sale de `auth.users.email` con `email_confirmed_at`, nunca de `partner.email`. Ese
+campo es un dato de contacto que cada quien puede editar en su perfil, y los admins en sus contactos.
+
+Desde TRY-139 (`20261209200000_verified_email_identity.sql`):
+
+- **Alta de la cuenta** (`handle_new_user`): el contacto y la empresa personal se crean al confirmar
+  el correo, no al registrarse. Si ya había un contacto con ese correo y sin cuenta, se enlaza.
+  Si Supabase tiene apagado «Confirm email», todo correo nace confirmado y la regla no protege:
+  mantenlo encendido en producción (Authentication → Sign In / Providers → Email).
+- **Invitaciones** (`invite_partner_by_email`): van a la cuenta con ese correo verificado. Si no
+  existe, esperan en un contacto propio de la empresa que invita y pasan a la persona cuando
+  confirma ese correo.
+- **Pedidos en la tienda** (`get_storefront_my_orders`): se buscan con el correo verificado.
+
+En una función nueva, si necesitas saber quién es alguien por su correo, compara con `auth.users`.
+Usa `partner.email` solo para buscar contactos dentro de una empresa.
+
 ## Funciones públicas a propósito
 
 Están en `scripts/ci/anon-functions-allowlist.txt`, agrupadas:
@@ -45,6 +84,7 @@ Están en `scripts/ci/anon-functions-allowlist.txt`, agrupadas:
   `preview_order_stock_shortages`…): sin `anon`; `authenticated` las conserva.
 - **Funciones internas** (`seed_product_uoms`, `ensure_restock_task`, `close_restock_task`,
   `get_or_create_restock_project`, `resolve_picking_origin`, `approver_can_act_on_category`,
+  `audit_row_change` (trigger de la bitácora, TRY-24),
   `assert_*`): solo `service_role` y las funciones que las llaman.
 - **`preview_order_stock_shortages`** ahora valida que la orden sea de una empresa del usuario.
 
@@ -71,4 +111,5 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/flowbit_check npm run d
 ```
 
 Aplica toda la cadena de migraciones y al final imprime
-`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca`.
+`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca` y
+`✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos`.
