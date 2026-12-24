@@ -552,6 +552,13 @@ const menuGroups: MenuGroup[] = [
         ]
       },
       {
+        title: 'Flujo de efectivo',
+        to: '/admin/reports/cash-flow',
+        iconPaths: [
+          'M3 17l6-6 4 4 8-8M14 7h7v7'
+        ]
+      },
+      {
         title: 'Cuentas por cobrar',
         to: '/admin/reports/receivables',
         iconPaths: [
