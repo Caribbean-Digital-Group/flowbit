@@ -12,6 +12,16 @@ import {
   summarizeCount,
   type CountLineState
 } from '~/utils/stockCount'
+import {
+  DIFFERENCE_CSV_HEADERS,
+  buildCountSheetHtml,
+  buildDifferenceCsvRows,
+  buildDifferenceReportHtml,
+  openPrintableHtml,
+  type CountSheetHeader,
+  type CountSheetLine
+} from '~/utils/stockCountSheet'
+import { downloadCsv } from '~/utils/csv'
 
 definePageMeta({ layout: 'admin' })
 
@@ -19,7 +29,7 @@ const route = useRoute()
 const countId = computed(() => String(route.params.id))
 
 const authStore = useAuthStore()
-const { selectedCompanyId, isSelectedCompanyAdmin } = storeToRefs(authStore)
+const { selectedCompanyId, isSelectedCompanyAdmin, selectedCompany } = storeToRefs(authStore)
 const { getCount, getLines, setCounted, applyCount, cancelCount, lastError } = useStockCount()
 
 const isLoading = ref(true)
@@ -247,6 +257,49 @@ const handleApply = async () => {
   }
 }
 
+// ── Documentos imprimibles (TRY-117) ─────────────────────────────────
+const showExpectedOnSheet = ref(false)
+
+const sheetHeader = computed<CountSheetHeader | null>(() => count.value
+  ? {
+      reference: count.value.reference,
+      status: count.value.status,
+      warehouseName: count.value.warehouseName,
+      categoryName: count.value.categoryName,
+      companyName: selectedCompany.value?.name,
+      startedAt: count.value.started_at,
+      appliedAt: count.value.applied_at,
+      notes: count.value.notes
+    }
+  : null)
+
+const sheetLines = computed<CountSheetLine[]>(() => lines.value.map((l) => ({
+  name: l.name,
+  sku: l.sku,
+  barcode: l.barcode,
+  expectedQuantity: l.expected_quantity,
+  countedQuantity: l.counted_quantity,
+  unitCost: l.unit_cost,
+  adjustedQuantity: l.adjusted_quantity
+})))
+
+const differenceCount = computed(() => summary.value.surplusLines + summary.value.shortageLines)
+
+const printCountSheet = () => {
+  if (!sheetHeader.value) return
+  openPrintableHtml(buildCountSheetHtml(sheetHeader.value, sheetLines.value, { showExpected: showExpectedOnSheet.value }))
+}
+
+const printDifferenceReport = () => {
+  if (!sheetHeader.value) return
+  openPrintableHtml(buildDifferenceReportHtml(sheetHeader.value, sheetLines.value))
+}
+
+const exportDifferences = () => {
+  if (!count.value) return
+  downloadCsv(`diferencias-${count.value.reference}`, DIFFERENCE_CSV_HEADERS, buildDifferenceCsvRows(sheetLines.value))
+}
+
 const handleCancel = async () => {
   if (!count.value || !isSelectedCompanyAdmin.value) return
   if (!window.confirm('El conteo se cancelará y lo capturado no afectará el inventario. ¿Continuar?')) return
@@ -314,6 +367,30 @@ const handleCancel = async () => {
       </div>
 
       <StatGrid :stats="stats" :columns="4" :loading="isLoading" />
+
+      <section class="flex flex-wrap items-center gap-3 rounded-2xl bg-white px-5 py-4 shadow-lg shadow-slate-200/50" aria-label="Imprimir y exportar">
+        <BtnApp variant="secondary" size="md" :disabled="lines.length === 0" @click="printCountSheet">
+          Hoja de conteo
+        </BtnApp>
+        <label v-if="isOpen" class="flex items-center gap-2 text-sm text-slate-600">
+          <input
+            v-model="showExpectedOnSheet"
+            type="checkbox"
+            class="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+          >
+          Incluir existencia esperada
+        </label>
+        <span class="hidden h-6 w-px bg-slate-200 sm:block" aria-hidden="true" />
+        <BtnApp variant="secondary" size="md" :disabled="summary.countedLines === 0" @click="printDifferenceReport">
+          Reporte de diferencias
+        </BtnApp>
+        <BtnApp variant="ghost" size="md" :disabled="differenceCount === 0" @click="exportDifferences">
+          Exportar diferencias (CSV)
+        </BtnApp>
+        <p class="w-full text-xs text-slate-500">
+          La hoja de conteo sale a ciegas (sin la existencia esperada) para no influir en quien cuenta. Anota lo contado y captúralo aquí después.
+        </p>
+      </section>
 
       <section v-if="isOpen" class="rounded-2xl bg-white p-5 shadow-lg shadow-slate-200/50">
         <label for="count-search" class="block text-sm font-semibold text-slate-700">Buscar o escanear</label>

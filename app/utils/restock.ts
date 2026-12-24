@@ -20,9 +20,30 @@ export interface RestockInput {
   unitCost: number | null
   supplierId: string | null
   supplierName: string | null
+  /** Días de entrega del proveedor elegido, si se conocen. */
+  leadTimeDays?: number | null
+  /**
+   * Proveedores registrados del producto (`product_supplier`). Vacío u omitido:
+   * se usa el proveedor habitual del producto, como antes de TRY-118.
+   */
+  supplierOptions?: SupplierOption[]
+}
+
+/** Un proveedor posible para un producto, con sus condiciones de compra. */
+export interface SupplierOption {
+  supplierId: string
+  supplierName: string
+  /** Costo con ese proveedor; `null` usa el costo del producto. */
+  unitCost: number | null
+  leadTimeDays: number
+  /** Cantidad mínima de compra con ese proveedor (0 = sin mínimo). */
+  minQuantity: number
+  preferred: boolean
 }
 
 export interface RestockSuggestion extends RestockInput {
+  /** Cantidad que pide el inventario antes de aplicar el mínimo del proveedor. */
+  neededQuantity: number
   available: number
   suggestedQuantity: number
   estimatedCost: number
@@ -83,21 +104,68 @@ export const restockSeverity = (available: number): RestockSeverity => {
 
 const SEVERITY_ORDER: Record<RestockSeverity, number> = { negative: 0, out: 1, low: 2 }
 
+/**
+ * Proveedor sugerido: el preferido; si no hay, el de menor costo (los que no
+ * tienen costo van al final) y, a igual costo, el que entrega antes.
+ */
+export const pickSupplierOption = (options: SupplierOption[] | undefined): SupplierOption | null => {
+  if (!options || options.length === 0) return null
+  const preferred = options.find((option) => option.preferred)
+  if (preferred) return preferred
+  return [...options].sort((a, b) => {
+    if (a.unitCost === null && b.unitCost !== null) return 1
+    if (b.unitCost === null && a.unitCost !== null) return -1
+    return (
+      toNumber(a.unitCost) - toNumber(b.unitCost) ||
+      a.leadTimeDays - b.leadTimeDays ||
+      a.supplierName.localeCompare(b.supplierName, 'es-MX')
+    )
+  })[0] ?? null
+}
+
+/**
+ * Aplica un proveedor a la sugerencia: su costo (o el del producto si no
+ * tiene), su tiempo de entrega y su cantidad mínima de compra. Si el
+ * proveedor no está entre las opciones del producto, la devuelve igual.
+ */
+export const applySupplierChoice = (
+  suggestion: RestockSuggestion,
+  supplierId: string | null
+): RestockSuggestion => {
+  const option = suggestion.supplierOptions?.find((o) => o.supplierId === supplierId)
+  if (!option) return suggestion
+  const unitCost = option.unitCost ?? suggestion.unitCost
+  const quantity = Math.max(suggestion.neededQuantity, toNumber(option.minQuantity))
+  return {
+    ...suggestion,
+    supplierId: option.supplierId,
+    supplierName: option.supplierName,
+    leadTimeDays: option.leadTimeDays,
+    unitCost,
+    suggestedQuantity: quantity,
+    estimatedCost: round2(quantity * Math.max(0, toNumber(unitCost)))
+  }
+}
+
 /** Convierte el catálogo en la lista de trabajo, de lo más urgente a lo menos. */
 export const buildRestockSuggestions = (inputs: RestockInput[]): RestockSuggestion[] =>
   inputs
     .map((input) => {
       const available = availableQuantity(input.onHand, input.reserved)
       const quantity = suggestedQuantity(available, input.stockMin, input.stockMax)
-      return {
+      const base: RestockSuggestion = {
         ...input,
         available,
+        neededQuantity: quantity,
         suggestedQuantity: quantity,
         estimatedCost: round2(quantity * Math.max(0, toNumber(input.unitCost))),
         severity: restockSeverity(available)
       }
+      if (quantity <= 0) return base
+      const option = pickSupplierOption(input.supplierOptions)
+      return option ? applySupplierChoice(base, option.supplierId) : base
     })
-    .filter((suggestion) => suggestion.suggestedQuantity > 0)
+    .filter((suggestion) => suggestion.neededQuantity > 0)
     .sort(
       (a, b) =>
         SEVERITY_ORDER[a.severity] - SEVERITY_ORDER[b.severity] ||
