@@ -3203,8 +3203,68 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Métodos de pago', route: '/admin/payment-methods' },
       { label: 'Órdenes', route: '/admin/orders' }
     ],
-    relatedArticles: ['storefront-settings', 'storefront-fulfillment', 'payment-methods-list'],
+    relatedArticles: ['storefront-settings', 'storefront-fulfillment', 'payment-methods-list', 'storefront-payment-events'],
     tags: ['stripe', 'tarjeta', 'pago', 'pasarela', 'cobro', 'checkout', 'webhook', 'seguridad']
+  },
+  {
+    id: 'storefront-payment-events',
+    routePatterns: [],
+    module: 'storefront',
+    moduleLabel: 'Tienda en línea',
+    moduleEmoji: '🛍️',
+    title: 'Pagos en línea: ¿funciona mi webhook de Stripe?',
+    viewType: 'config',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Revisa en Ajustes de tienda cada evento de Stripe que recibió tu tienda y descubre en segundos si el webhook está fallando.',
+    description: 'La sección «Pagos en línea» de Ajustes de tienda muestra los últimos eventos de Stripe que procesó tu tienda: el aviso del webhook y la verificación que se hace cuando el cliente regresa del pago. Cada renglón dice qué orden tocó, por cuánto y con qué resultado.',
+    importance: 'Un webhook mal configurado no avisa: los pagos se siguen confirmando cuando el cliente regresa a la tienda, pero el que cierra la pestaña deja la orden sin pagar y te enteras días después. Con la bitácora lo detectas el mismo día y sabes exactamente qué corregir.',
+    tips: [
+      'Después de configurar el webhook, haz una compra de prueba: debe aparecer un renglón «Webhook de Stripe» con resultado «Pago registrado» o «Ya estaba pagada».',
+      'Si solo ves renglones «Regreso del cliente» y nunca del webhook, Stripe no está llegando a Flowbit: revisa la URL del endpoint en Stripe → Developers → Webhooks.',
+      '«La firma no coincide» casi siempre es un signing secret de otro modo (prueba vs. producción) o de otro endpoint: copia de nuevo el whsec_ del endpoint correcto.',
+      '«Ya estaba pagada» es normal: el webhook y el regreso del cliente llegan casi juntos y el pago se registra una sola vez.',
+      'Usa el filtro «Error» una vez por semana: si aparece algo, Stripe reintentará los eventos que fallaron, pero conviene saber por qué.',
+      'El aviso «Webhook sin eventos en 7 días» es normal si no vendiste con tarjeta esa semana; si sí vendiste, es señal de que el webhook dejó de llegar.'
+    ],
+    fields: [
+      { label: 'Fecha', required: false, type: 'date', description: 'Cuándo procesó Flowbit el evento.' },
+      { label: 'Evento', required: false, type: 'text', description: 'Tipo de evento de Stripe (pago completado, pago diferido acreditado) o «Verificación al regresar», y quién lo registró: el webhook o el regreso del cliente.' },
+      { label: 'Orden', required: false, type: 'relation', description: 'La orden de tu tienda a la que corresponde el pago, con enlace a su detalle.' },
+      { label: 'Monto', required: false, type: 'number', description: 'El monto que reportó Stripe para la sesión de pago.' },
+      { label: 'Resultado', required: false, type: 'select', description: 'Pago registrado, Ya estaba pagada, Ignorado o Error, con el motivo cuando aplica.', tip: 'Filtra por resultado con los botones sobre la tabla.' }
+    ],
+    process: [
+      { step: 1, title: 'Abre', description: 'Ajustes de tienda → Pagos en línea.' },
+      { step: 2, title: 'Revisa el aviso', description: 'Funcionando, sin eventos o con error.' },
+      { step: 3, title: 'Filtra', description: 'Busca los eventos con «Error».' },
+      { step: 4, title: 'Corrige', description: 'Ajusta URL o signing secret en Stripe.' },
+      { step: 5, title: 'Comprueba', description: 'Compra de prueba y «Actualizar».' }
+    ],
+    faqs: [
+      {
+        question: '¿Se guardan los datos de la tarjeta o el mensaje completo de Stripe?',
+        answer: 'No. Solo se guarda el tipo de evento, el identificador de la sesión de pago, la orden, el monto, el resultado y el motivo. Nada de tarjeta ni del contenido completo del aviso.'
+      },
+      {
+        question: '¿Por cuánto tiempo se conservan los eventos?',
+        answer: '90 días. Los más antiguos se borran solos cuando llega un evento nuevo de tu tienda.'
+      },
+      {
+        question: '¿Quién puede ver esta sección?',
+        answer: 'Solo el owner y los admin de la empresa. Los miembros no la ven.'
+      },
+      {
+        question: 'Veo «Evento sin verificar» con error. ¿Me están atacando?',
+        answer: 'Casi siempre es un signing secret equivocado o faltante: Stripe sí llega, pero Flowbit no puede comprobar la firma y no aplica nada. Si el secreto es correcto, es un aviso que no vino de tu cuenta de Stripe y se descartó sin tocar ninguna orden.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Ajustes de tienda', route: '/admin/storefront' },
+      { label: 'Órdenes', route: '/admin/orders' }
+    ],
+    relatedArticles: ['storefront-stripe', 'storefront-settings', 'storefront-fulfillment'],
+    tags: ['stripe', 'webhook', 'pagos', 'bitácora', 'eventos', 'diagnóstico', 'tarjeta']
   },
   {
     id: 'storefront-analytics',
