@@ -223,7 +223,7 @@ flowbit/
 
 | Módulo | Ruta admin | Composable(s) |
 |---|---|---|
-| Proyectos | `/admin/projects` | `useProject`, `useProjectTask`, `useProjectType` |
+| Proyectos (`create?from=<id>` = partir de otro proyecto: copia tareas y recorre fechas, cálculo puro en `app/utils/projectTemplate.ts`) | `/admin/projects` | `useProject`, `useProjectTask`, `useProjectType` |
 | Tareas | `/admin/tasks` | `useProjectTask` |
 | Registro de horas («Mis horas»: semana lun–dom por persona; sección «Horas registradas» en la tarea) | `/admin/timesheets` | `useProjectTimesheet` |
 
