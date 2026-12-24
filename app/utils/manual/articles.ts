@@ -4079,7 +4079,9 @@ export const ARTICLES: DocArticle[] = [
       'Haz conteos cíclicos por categoría: una categoría por semana es más fácil que cerrar la tienda un día para contar todo.',
       'Varias personas pueden capturar en el mismo conteo desde su celular. Solo un owner o admin lo aplica.',
       'Marca «Tratar los productos sin contar como 0» solo si recorriste todo el almacén. Si no, los productos sin capturar quedan igual.',
-      'Revisa el filtro «Con diferencia» antes de aplicar: una diferencia grande suele ser un error de conteo, no de inventario.'
+      'Revisa el filtro «Con diferencia» antes de aplicar: una diferencia grande suele ser un error de conteo, no de inventario.',
+      '¿Cuentas en papel? Imprime la «Hoja de conteo»: sale sin la existencia esperada para que nadie cuente «hacia el número». Anota y captura después.',
+      'Al terminar, imprime el «Reporte de diferencias» y fírmalo con quien autorizó: queda como respaldo de mermas para tu contador o auditoría.'
     ],
     process: [
       { step: 1, title: 'Inicia', description: 'Elige almacén y, si quieres, una categoría.' },
@@ -4136,6 +4138,10 @@ export const ARTICLES: DocArticle[] = [
       {
         question: '¿Por qué un faltante dice «Se ajustará hasta 0»?',
         answer: 'Porque salió mercancía durante el conteo y hoy hay menos de lo que faltaría descontar. El sistema nunca deja un almacén en negativo: ajusta solo hasta cero.'
+      },
+      {
+        question: '¿Por qué la hoja de conteo no muestra cuánto debería haber?',
+        answer: 'Para no influir en quien cuenta: si ve el número esperado, tiende a confirmarlo sin contar bien. Si de verdad lo necesitas, marca «Incluir existencia esperada» antes de imprimir.'
       },
       {
         question: '¿Puedo deshacer un conteo aplicado?',
