@@ -1452,6 +1452,51 @@ export type Database = {
           },
         ]
       }
+      audit_log: {
+        Row: {
+          action: string
+          actor_id: string | null
+          changes: Json | null
+          company_id: string
+          created_at: string
+          id: string
+          record_id: string
+          record_label: string | null
+          table_name: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          actor_id?: string | null
+          changes?: Json | null
+          company_id: string
+          created_at?: string
+          id?: string
+          record_id: string
+          record_label?: string | null
+          table_name: string
+        }
+        Update: {
+          action?: string
+          actor_id?: string | null
+          changes?: Json | null
+          company_id?: string
+          created_at?: string
+          id?: string
+          record_id?: string
+          record_label?: string | null
+          table_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       company: {
         Row: {
           banner_url: string | null
@@ -3947,8 +3992,9 @@ export type Database = {
           updated_at: string | null
           updated_by: string | null
           warehouse_id: string | null
+          _notification_order_customer: string | null
         }
-        ComputedFields: never
+        ComputedFields: "_notification_order_customer"
         Insert: {
           active?: boolean
           amount_discount?: number | null
@@ -6699,6 +6745,27 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "product"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_low_stock_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stock"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_products"
             referencedColumns: ["id"]
           },
         ]
@@ -10244,6 +10311,54 @@ export type Database = {
           },
         ]
       }
+      v_audit_log: {
+        Row: {
+          action: string | null
+          actor_id: string | null
+          actor_name: string | null
+          changes: Json | null
+          company_id: string | null
+          created_at: string | null
+          id: string | null
+          record_id: string | null
+          record_label: string | null
+          table_name: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          action?: string | null
+          actor_id?: string | null
+          actor_name?: never
+          changes?: Json | null
+          company_id?: string | null
+          created_at?: string | null
+          id?: string | null
+          record_id?: string | null
+          record_label?: string | null
+          table_name?: string | null
+        }
+        Update: {
+          action?: string | null
+          actor_id?: string | null
+          actor_name?: never
+          changes?: Json | null
+          company_id?: string | null
+          created_at?: string | null
+          id?: string | null
+          record_id?: string | null
+          record_label?: string | null
+          table_name?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "audit_log_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       v_crm_activities: {
         Row: {
           active: boolean | null
@@ -12495,6 +12610,15 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: string
       }
+      _notification_order_customer: {
+        Args: {
+          p_order: Omit<
+            Database["public"]["Tables"]["order"]["Row"],
+            Database["public"]["Tables"]["order"]["ComputedFields"]
+          >
+        }
+        Returns: string
+      }
       _notification_recipients: {
         Args: { p_company_id: string }
         Returns: string[]
@@ -13817,6 +13941,10 @@ export type Database = {
         }
         Returns: Database["public"]["Enums"]["stock_move_origin"]
       }
+      enqueue_expiring_quote_notifications: {
+        Args: { p_days?: number }
+        Returns: number
+      }
       ensure_restock_task: { Args: { p_product_id: string }; Returns: string }
       generate_restock_tasks: { Args: { p_company_id: string }; Returns: Json }
       get_active_websites: { Args: Record<PropertyKey, never>; Returns: Json }
@@ -14442,6 +14570,10 @@ export type Database = {
           requested: number
         }[]
       }
+      project_task_timesheet_hours: {
+        Args: { p_task_id: string }
+        Returns: number
+      }
       queue_notification_test: {
         Args: { p_company_id: string }
         Returns: string
@@ -14736,6 +14868,10 @@ export type Database = {
       sync_order_to_draft_picking: {
         Args: { p_is_return?: boolean; p_order_id: string }
         Returns: string
+      }
+      sync_project_task_logged_hours: {
+        Args: { p_task_id: string }
+        Returns: undefined
       }
       transfer_stock: {
         Args: {
