@@ -14,3 +14,23 @@ export const localDateKey = (date: Date = new Date()): string =>
 /** `YYYY-MM-DD` del primer día del mes `monthOffset` meses antes o después del de `date`. */
 export const localMonthStartKey = (monthOffset = 0, date: Date = new Date()): string =>
   localDateKey(new Date(date.getFullYear(), date.getMonth() + monthOffset, 1))
+
+/**
+ * Suma (o resta) días a una clave `YYYY-MM-DD`. Opera en UTC sobre la clave,
+ * que no tiene hora: el resultado no cambia con la zona ni con el horario de verano.
+ */
+export const addDaysToDateKey = (key: string, days: number): string => {
+  const [year, month, day] = key.split('-').map(Number)
+  const date = new Date(Date.UTC(year ?? 1970, (month ?? 1) - 1, day ?? 1))
+  date.setUTCDate(date.getUTCDate() + days)
+  return date.toISOString().slice(0, 10)
+}
+
+/** Rango de los últimos `days` días que termina en `today` (hoy local por defecto), ambos incluidos. */
+export const trailingDateRange = (
+  days: number,
+  today: string = localDateKey()
+): { from: string; to: string } => ({
+  from: addDaysToDateKey(today, -(Math.max(1, days) - 1)),
+  to: today
+})
