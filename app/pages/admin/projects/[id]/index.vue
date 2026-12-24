@@ -157,10 +157,7 @@ const mapFormToProjectUpdate = (
   } as TablesUpdate<'project'>
 }
 
-const formatDateShort = (s: string | null): string => {
-  if (!s) return '—'
-  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(new Date(s))
-}
+const formatDateShort = (s: string | null): string => formatCalendarDate(s)
 
 const formatDateIso = (s: string | null): string => {
   if (!s) return '—'
