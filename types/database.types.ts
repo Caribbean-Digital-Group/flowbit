@@ -6815,6 +6815,101 @@ export type Database = {
           },
         ]
       }
+      project_timesheet: {
+        Row: {
+          active: boolean | null
+          billable: boolean
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          hours: number
+          id: string
+          partner_id: string
+          project_id: string
+          task_id: string
+          updated_at: string | null
+          updated_by: string | null
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          billable?: boolean
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          hours: number
+          id?: string
+          partner_id: string
+          project_id: string
+          task_id: string
+          updated_at?: string | null
+          updated_by?: string | null
+          work_date: string
+        }
+        Update: {
+          active?: boolean | null
+          billable?: boolean
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          hours?: number
+          id?: string
+          partner_id?: string
+          project_id?: string
+          task_id?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_timesheet_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "project_task"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_tasks"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       project_type: {
         Row: {
           active: boolean | null

@@ -449,6 +449,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Tareas con prioridad', description: 'Asigna, prioriza y vincula tareas a proyectos.' },
       { title: 'Diagrama de Gantt', description: 'Visualiza fechas y duración de las tareas en el tiempo.' },
       { title: 'KPIs de avance', description: 'Porcentaje de avance y tareas por estado en cada proyecto.' },
+      { title: 'Registro de horas', description: 'Cada persona anota sus horas por tarea en una vista semanal y compara lo trabajado contra lo estimado.' },
       { title: 'Enlace público', description: 'Vista compartible del proyecto para tus clientes.' },
       { title: 'Agenda', description: 'Tareas y actividades del equipo en un calendario común.' }
     ],
@@ -462,7 +463,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Puedo compartir un proyecto con mi cliente?', answer: 'Sí. Genera un enlace público de solo lectura para que tu cliente vea el avance sin crear cuenta.' },
       { question: '¿Hay límite de proyectos o usuarios?', answer: 'No. Flowbit no limita proyectos, tareas ni usuarios.' }
     ],
-    manualArticles: ['projects-create', 'tasks-list', 'public-project', 'agenda'],
+    manualArticles: ['projects-create', 'tasks-list', 'project-timesheets', 'public-project', 'agenda'],
     related: ['aprobaciones', 'crm', 'recursos-humanos']
   },
   {
