@@ -199,7 +199,7 @@
                     :class="getBadgeClasses(getCellValue(row, column.key), column.badgeConfig)"
                     class="inline-flex items-center px-4 py-2 rounded-full text-sm font-semibold"
                   >
-                    {{ column.badgeConfig?.labels?.[getCellValue(row, column.key)] || getCellValue(row, column.key) }}
+                    {{ column.badgeConfig?.labels?.[cellText(getCellValue(row, column.key))] || cellText(getCellValue(row, column.key)) }}
                   </span>
                 </template>
 
@@ -210,7 +210,7 @@
                       <img
                         v-if="row[column.avatarKey || 'avatar']"
                         :src="row[column.avatarKey || 'avatar']"
-                        :alt="getCellValue(row, column.key)"
+                        :alt="cellText(getCellValue(row, column.key))"
                         class="w-12 h-12 rounded-full object-cover ring-2 ring-slate-100"
                       />
                       <div
@@ -218,11 +218,11 @@
                         class="w-12 h-12 rounded-full bg-gradient-to-br from-indigo-500 to-violet-500 
                                flex items-center justify-center text-white font-bold text-lg"
                       >
-                        {{ getInitials(getCellValue(row, column.key)) }}
+                        {{ getInitials(cellText(getCellValue(row, column.key))) }}
                       </div>
                     </div>
                     <div>
-                      <p class="font-semibold text-slate-800">{{ getCellValue(row, column.key) }}</p>
+                      <p class="font-semibold text-slate-800">{{ cellText(getCellValue(row, column.key)) }}</p>
                       <p v-if="column.subtitleKey" class="text-sm text-slate-500">{{ row[column.subtitleKey] }}</p>
                     </div>
                   </div>
@@ -231,14 +231,14 @@
                 <!-- Currency type -->
                 <template v-else-if="column.type === 'currency'">
                   <span class="font-semibold text-slate-800">
-                    {{ formatCurrency(getCellValue(row, column.key), getCurrencyCode(row, column)) }}
+                    {{ formatCurrency(cellNumber(getCellValue(row, column.key)), getCurrencyCode(row, column)) }}
                   </span>
                 </template>
 
                 <!-- Date type -->
                 <template v-else-if="column.type === 'date'">
                   <span class="text-slate-600">
-                    {{ formatDate(getCellValue(row, column.key), column.dateFormat) }}
+                    {{ formatDate(cellText(getCellValue(row, column.key)), column.dateFormat) }}
                   </span>
                 </template>
 
@@ -248,12 +248,12 @@
                     <div class="flex-1 h-3 bg-slate-200 rounded-full overflow-hidden">
                       <div
                         class="h-full rounded-full transition-all"
-                        :class="getProgressColor(getCellValue(row, column.key))"
-                        :style="{ width: `${Math.min(100, Math.max(0, getCellValue(row, column.key)))}%` }"
+                        :class="getProgressColor(cellNumber(getCellValue(row, column.key)))"
+                        :style="{ width: `${Math.min(100, Math.max(0, cellNumber(getCellValue(row, column.key))))}%` }"
                       />
                     </div>
                     <span class="text-sm font-semibold text-slate-600 w-12 text-right">
-                      {{ getCellValue(row, column.key) }}%
+                      {{ cellNumber(getCellValue(row, column.key)) }}%
                     </span>
                   </div>
                 </template>
@@ -265,7 +265,7 @@
 
                 <!-- Default text -->
                 <template v-else>
-                  <span class="text-slate-700">{{ getCellValue(row, column.key) }}</span>
+                  <span class="text-slate-700">{{ cellText(getCellValue(row, column.key)) }}</span>
                 </template>
               </td>
 
@@ -385,6 +385,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, getCurrentInstance } from 'vue'
 import { downloadCsv } from '~/utils/csv'
+import { getCellValue, cellText, cellNumber, compareCells, cellCsv } from '~/utils/datatable'
 
 // Types
 export interface Column {
@@ -408,13 +409,23 @@ export interface Column {
   dateFormat?: string
 }
 
+/**
+ * Fila de un listado. Es el único `any` del componente y es deliberado: cada
+ * página pasa sus propios tipos (`Tables<'partner'>`, filas con joins…) y los
+ * slots leen sus campos sin casts. Los valores se leen siempre como `unknown`
+ * con `getCellValue` (app/utils/datatable.ts). Para quitarlo hay que volver el
+ * componente genérico (`<script setup generic="T">`).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type DatatableRow = Record<string, any>
+
 export interface BadgeColors {
   [key: string]: string
 }
 
 // Props
 interface Props {
-  data: Record<string, any>[]
+  data: DatatableRow[]
   columns: Column[]
   title?: string
   description?: string
@@ -460,8 +471,8 @@ const props = withDefaults(defineProps<Props>(), {
 
 // Emits
 const emit = defineEmits<{
-  'row-click': [row: Record<string, any>]
-  'selection-change': [selected: Record<string, any>[]]
+  'row-click': [row: DatatableRow]
+  'selection-change': [selected: DatatableRow[]]
   'sort-change': [key: string, order: 'asc' | 'desc']
   'create': []
 }>()
@@ -472,7 +483,7 @@ const sortKey = ref('')
 const sortOrder = ref<'asc' | 'desc'>('asc')
 const currentPage = ref(1)
 const internalPageSize = ref(props.pageSize)
-const selectedRows = ref<Record<string, any>[]>([])
+const selectedRows = ref<DatatableRow[]>([])
 
 // Computed: Total columns count
 const totalColumns = computed(() => {
@@ -496,7 +507,7 @@ const filteredData = computed(() => {
     result = result.filter(row => {
       return keysToSearch.some(key => {
         const value = getCellValue(row, key)
-        return value?.toString().toLowerCase().includes(query)
+        return cellText(value).toLowerCase().includes(query)
       })
     })
   }
@@ -504,22 +515,8 @@ const filteredData = computed(() => {
   // Apply sorting
   if (sortKey.value) {
     result.sort((a, b) => {
-      const aVal = getCellValue(a, sortKey.value)
-      const bVal = getCellValue(b, sortKey.value)
-
-      // Handle null/undefined
-      if (aVal == null && bVal == null) return 0
-      if (aVal == null) return sortOrder.value === 'asc' ? -1 : 1
-      if (bVal == null) return sortOrder.value === 'asc' ? 1 : -1
-
-      // Compare values
-      let comparison = 0
-      if (typeof aVal === 'number' && typeof bVal === 'number') {
-        comparison = aVal - bVal
-      } else {
-        comparison = aVal.toString().localeCompare(bVal.toString())
-      }
-
+      // Vacíos primero, números como números y el resto como texto (app/utils/datatable.ts)
+      const comparison = compareCells(getCellValue(a, sortKey.value), getCellValue(b, sortKey.value))
       return sortOrder.value === 'asc' ? comparison : -comparison
     })
   }
@@ -591,12 +588,7 @@ const someSelected = computed(() => {
 })
 
 // Methods
-const getCellValue = (row: Record<string, any>, key: string): any => {
-  // Support nested keys (e.g., 'user.name')
-  return key.split('.').reduce((obj, k) => obj?.[k], row)
-}
-
-const getRowKey = (row: Record<string, any>, index: number): string | number => {
+const getRowKey = (row: DatatableRow, index: number): string | number => {
   return row[props.rowKey] ?? index
 }
 
@@ -616,12 +608,12 @@ const goToPage = (page: number) => {
   }
 }
 
-const isSelected = (row: Record<string, any>): boolean => {
+const isSelected = (row: DatatableRow): boolean => {
   const rowKeyValue = row[props.rowKey]
   return selectedRows.value.some(r => r[props.rowKey] === rowKeyValue)
 }
 
-const toggleSelect = (row: Record<string, any>) => {
+const toggleSelect = (row: DatatableRow) => {
   if (isSelected(row)) {
     selectedRows.value = selectedRows.value.filter(r => r[props.rowKey] !== row[props.rowKey])
   } else {
@@ -652,7 +644,7 @@ const clearSelection = () => {
 }
 
 // Badge helper
-const getBadgeClasses = (value: any, config?: Column['badgeConfig']): string => {
+const getBadgeClasses = (value: unknown, config?: Column['badgeConfig']): string => {
   const defaultColors: BadgeColors = {
     active: 'bg-emerald-100 text-emerald-700',
     activo: 'bg-emerald-100 text-emerald-700',
@@ -673,9 +665,7 @@ const getBadgeClasses = (value: any, config?: Column['badgeConfig']): string => 
   }
 
   const colors = { ...defaultColors, ...config?.colors }
-  const normalizedValue = value?.toString().toLowerCase()
-  
-  return colors[normalizedValue] || 'bg-slate-100 text-slate-600'
+  return colors[cellText(value).toLowerCase()] || 'bg-slate-100 text-slate-600'
 }
 
 // Progress color helper
@@ -688,7 +678,7 @@ const getProgressColor = (value: number): string => {
 const DEFAULT_TABLE_CURRENCY = 'MXN'
 
 /** Código ISO 4217: por fila (currencyKey), columna fija (currency), o MXN. */
-const getCurrencyCode = (row: Record<string, any>, column: Column): string => {
+const getCurrencyCode = (row: DatatableRow, column: Column): string => {
   if (column.currencyKey) {
     const fromRow = getCellValue(row, column.currencyKey)
     if (fromRow != null && String(fromRow).trim() !== '') {
@@ -727,7 +717,7 @@ const formatDate = (value: string | Date, format?: string): string => {
 const instance = getCurrentInstance()
 const hasRowClickListener = computed(() => Boolean(instance?.vnode.props?.onRowClick))
 
-const handleRowClick = (row: Record<string, any>) => {
+const handleRowClick = (row: DatatableRow) => {
   if (hasRowClickListener.value) emit('row-click', row)
 }
 
@@ -748,9 +738,9 @@ const exportToCSV = () => {
     return props.columns.map(col => {
       const value = getCellValue(row, col.key)
       if (col.type === 'badge' && col.badgeConfig?.labels) {
-        return col.badgeConfig.labels[value] ?? value
+        return col.badgeConfig.labels[cellText(value)] ?? cellCsv(value)
       }
-      return value
+      return cellCsv(value)
     })
   })
 
