@@ -90,6 +90,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'product_uom', file: 'inventario/unidades_medida.csv', label: 'Unidades de medida', group: 'inventory' },
   { source: 'product_pricelist', file: 'inventario/listas_precio.csv', label: 'Listas de precio', group: 'inventory' },
   { source: 'partner_pricelist', file: 'inventario/listas_precio_por_contacto.csv', label: 'Listas de precio por contacto', group: 'inventory' },
+  { source: 'product_supplier', file: 'inventario/proveedores_producto.csv', label: 'Proveedores por producto', group: 'inventory' },
   { source: 'warehouse', file: 'inventario/almacenes.csv', label: 'Almacenes', group: 'inventory' },
   { source: 'picking', file: 'inventario/movimientos.csv', label: 'Movimientos (pickings)', group: 'inventory' },
   { source: 'picking_line', file: 'inventario/lineas_movimiento.csv', label: 'Líneas de movimiento', group: 'inventory' },
