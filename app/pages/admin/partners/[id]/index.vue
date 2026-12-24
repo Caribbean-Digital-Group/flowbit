@@ -263,6 +263,7 @@ watch([partnerId, selectedCompanyId], () => {
       :orders="partnerOrders"
       :leads="partnerLeads"
       :loading="isLoadingMetrics"
+      :partner-id="partner?.id ?? null"
     />
   </CardSheet>
 </template>
