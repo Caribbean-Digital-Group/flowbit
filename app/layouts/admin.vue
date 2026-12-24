@@ -5,7 +5,8 @@ useHead({ meta: [{ name: 'robots', content: 'noindex, nofollow' }] })
 import { storeToRefs } from 'pinia'
 import type { Database } from '~/types/database.types'
 import type { PendingInvitation } from '~/composables/useMembership'
-import type { QuoteResponseNotice } from '~/composables/useOrderQuote'
+import type { QuoteExpiringNotice, QuoteResponseNotice } from '~/composables/useOrderQuote'
+import { quoteDaysLeft, quoteExpiryLabel } from '~/utils/quote'
 import type { ApprovalActivityRow } from '~/types/approval.types'
 import { APPROVAL_ACTIVITY_LABELS } from '~/utils/approvals'
 import type { ValleMissionRow } from '~/types/valle.types'
@@ -60,7 +61,7 @@ const { getAssignedTasksForPartner } = useProjectTask()
 const { getOpenActivities: getOpenApprovalActivities, markRead: markApprovalActivitiesRead } = useApprovalActivity()
 const { getActivitiesByCompany } = useCrmActivity()
 const { getMyInvitations, respondInvitation } = useMembership()
-const { getUnseenQuoteResponses } = useOrderQuote()
+const { getUnseenQuoteResponses, getExpiringQuotes } = useOrderQuote()
 // Misiones de Valle Bit asignadas a la persona (TRY-81)
 const { getAssignedOpen: getAssignedMissions } = useValleMission()
 // Presupuestos de gasto del mes que llegaron al 80 % o al 100 % (TRY-92)
@@ -70,6 +71,8 @@ const assignedTasksPreview = ref<TaskViewRow[]>([])
 const pendingApprovalsPreview = ref<ApprovalActivityRow[]>([])
 const crmActivitiesPreview = ref<CrmActivityViewRow[]>([])
 const quoteResponsesPreview = ref<QuoteResponseNotice[]>([])
+// Cotizaciones compartidas sin respuesta que vencen pronto (TRY-124)
+const expiringQuotesPreview = ref<QuoteExpiringNotice[]>([])
 const missionsPreview = ref<ValleMissionRow[]>([])
 const budgetAlertsPreview = ref<ExpenseBudgetAlert[]>([])
 const isTaskNotifOpen = ref(false)
@@ -120,6 +123,7 @@ const taskNotifBadgeTotal = computed(
     + pendingApprovalCount.value
     + openCrmActivityCount.value
     + quoteResponsesPreview.value.length
+    + expiringQuotesPreview.value.length
     + missionsPreview.value.length
     + budgetAlertsPreview.value.length
 )
@@ -138,6 +142,7 @@ async function refreshTaskNotifPanel() {
     pendingApprovalsPreview.value = []
     crmActivitiesPreview.value = []
     quoteResponsesPreview.value = []
+    expiringQuotesPreview.value = []
     missionsPreview.value = []
     budgetAlertsPreview.value = []
     return
@@ -145,11 +150,12 @@ async function refreshTaskNotifPanel() {
   isLoadingAssignedTasks.value = true
   try {
     const now = new Date()
-    const [tasks, approvals, activities, quoteResponses, missions, budgetStatus] = await Promise.all([
+    const [tasks, approvals, activities, quoteResponses, expiringQuotes, missions, budgetStatus] = await Promise.all([
       getAssignedTasksForPartner(partnerId, companyId),
       getOpenApprovalActivities(companyId, partnerId, 30),
       getActivitiesByCompany(companyId),
       getUnseenQuoteResponses(companyId),
+      getExpiringQuotes(companyId),
       getAssignedMissions(companyId, partnerId),
       // Solo owner/admin administra el presupuesto: a ellos va el aviso.
       authStore.isSelectedCompanyAdmin
@@ -165,6 +171,7 @@ async function refreshTaskNotifPanel() {
     })))
     assignedTasksPreview.value = tasks
     quoteResponsesPreview.value = quoteResponses
+    expiringQuotesPreview.value = expiringQuotes
     pendingApprovalsPreview.value = approvals
     crmActivitiesPreview.value = activities.filter((activity) => {
       if (!activity.responsible_partner_id) return false
@@ -241,6 +248,11 @@ function formatActivityScheduleShort(date: string | null): string {
 }
 
 function openQuoteResponseFromNotif(notice: QuoteResponseNotice) {
+  closeTaskNotif()
+  navigateTo(`/admin/orders/${notice.id}`)
+}
+
+function openExpiringQuoteFromNotif(notice: QuoteExpiringNotice) {
   closeTaskNotif()
   navigateTo(`/admin/orders/${notice.id}`)
 }
@@ -561,6 +573,13 @@ const menuGroups: MenuGroup[] = [
         ]
       },
       {
+        title: 'Listas de precios',
+        to: '/admin/pricelists',
+        iconPaths: [
+          'M7 7h.01M7 3h5c.512 0 1.024.195 1.414.586l7 7a2 2 0 010 2.828l-7 7a2 2 0 01-2.828 0l-7-7A1.994 1.994 0 013 12V7a4 4 0 014-4z'
+        ]
+      },
+      {
         title: 'Métodos de Pago',
         to: '/admin/payment-methods',
         iconPaths: [
@@ -804,6 +823,13 @@ const menuGroups: MenuGroup[] = [
           'M9 14l2 2 4-4'
         ]
       },
+      {
+        title: 'Mis horas',
+        to: '/admin/timesheets',
+        iconPaths: [
+          'M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z'
+        ]
+      },
     ]
   },
   {
@@ -1020,6 +1046,13 @@ const menuGroups: MenuGroup[] = [
         to: '/admin/data-export',
         iconPaths: [
           'M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4'
+        ]
+      },
+      {
+        title: 'Bitácora de auditoría',
+        to: '/admin/audit-log',
+        iconPaths: [
+          'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01'
         ]
       },
     ]
@@ -1510,6 +1543,31 @@ const handleLogout = async () => {
                                 :class="notice.quote_status === 'accepted' ? 'bg-emerald-100 text-emerald-800' : 'bg-red-100 text-red-700'"
                               >
                                 {{ notice.quote_status === 'accepted' ? 'Orden confirmada' : 'Revisar motivo' }}
+                              </span>
+                            </button>
+                          </li>
+                        </ul>
+                      </div>
+
+                      <div v-if="expiringQuotesPreview.length > 0" class="border-t border-slate-100 pt-3">
+                        <p class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          Cotizaciones por vencer
+                        </p>
+                        <ul class="space-y-1">
+                          <li v-for="notice in expiringQuotesPreview" :key="notice.id">
+                            <button
+                              type="button"
+                              class="w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition hover:border-amber-100 hover:bg-amber-50/60"
+                              @click="openExpiringQuoteFromNotif(notice)"
+                            >
+                              <p class="text-sm font-medium text-slate-900">
+                                {{ notice.name ?? 'Cotización' }}
+                              </p>
+                              <p class="mt-0.5 text-xs text-slate-500 truncate">
+                                {{ notice.customer_name ?? 'Cliente' }} · {{ notice.quote_viewed_at ? 'La abrió y no ha respondido' : 'Aún no la abre' }}
+                              </p>
+                              <span class="mt-1.5 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                {{ quoteExpiryLabel(quoteDaysLeft(notice.quote_valid_until) ?? 0) }}
                               </span>
                             </button>
                           </li>

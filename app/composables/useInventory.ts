@@ -1,4 +1,3 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   InventorySettingsRow,
   InventorySettingsUpdate,
@@ -12,7 +11,8 @@ import type {
   StockStatus,
   WarehouseStock
 } from '~/types/inventory.types'
-import type { SalesDatabase, StockAvailabilityView } from '~/types/sales.types'
+import type { StockAvailabilityView } from '~/types/sales.types'
+import { toStockAvailabilityView } from '~/utils/salesRows'
 
 /** Etiquetas en español de cada origen de movimiento. */
 export const STOCK_ORIGIN_LABELS: Record<StockMoveOrigin, string> = {
@@ -276,8 +276,7 @@ export const useInventory = () => {
     if (!companyId) return []
     lastError.value = null
 
-    const salesDb = supabase as unknown as SupabaseClient<SalesDatabase>
-    let query = salesDb
+    let query = supabase
       .from('v_stock_availability')
       .select('*')
       .eq('company_id', companyId)
@@ -293,7 +292,7 @@ export const useInventory = () => {
       return []
     }
 
-    return (data ?? []) as StockAvailabilityView[]
+    return (data ?? []).map(toStockAvailabilityView)
   }
 
   /** Traspasa existencias entre almacenes (salida + entrada al costo promedio). */

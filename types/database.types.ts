@@ -4928,6 +4928,65 @@ export type Database = {
           },
         ]
       }
+      partner_pricelist: {
+        Row: {
+          active: boolean | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          id: string
+          partner_id: string
+          pricelist_id: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          partner_id: string
+          pricelist_id: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          partner_id?: string
+          pricelist_id?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_pricelist_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_pricelist_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_pricelist_pricelist_id_fkey"
+            columns: ["pricelist_id"]
+            isOneToOne: false
+            referencedRelation: "product_pricelist"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       payment_method: {
         Row: {
           active: boolean | null
@@ -6430,6 +6489,7 @@ export type Database = {
           code: string | null
           company_id: string
           created_at: string | null
+          created_by: string | null
           currency: string | null
           end_date: string | null
           id: string
@@ -6438,12 +6498,14 @@ export type Database = {
           name: string
           start_date: string | null
           updated_at: string | null
+          updated_by: string | null
         }
         ComputedFields: never
         Insert: {
           code?: string | null
           company_id: string
           created_at?: string | null
+          created_by?: string | null
           currency?: string | null
           end_date?: string | null
           id?: string
@@ -6452,11 +6514,13 @@ export type Database = {
           name: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Update: {
           code?: string | null
           company_id?: string
           created_at?: string | null
+          created_by?: string | null
           currency?: string | null
           end_date?: string | null
           id?: string
@@ -6465,6 +6529,7 @@ export type Database = {
           name?: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -6479,6 +6544,7 @@ export type Database = {
       product_pricelist_item: {
         Row: {
           created_at: string | null
+          created_by: string | null
           discount_percent: number | null
           end_date: string | null
           id: string
@@ -6488,10 +6554,12 @@ export type Database = {
           product_id: string
           start_date: string | null
           updated_at: string | null
+          updated_by: string | null
         }
         ComputedFields: never
         Insert: {
           created_at?: string | null
+          created_by?: string | null
           discount_percent?: number | null
           end_date?: string | null
           id?: string
@@ -6501,9 +6569,11 @@ export type Database = {
           product_id: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Update: {
           created_at?: string | null
+          created_by?: string | null
           discount_percent?: number | null
           end_date?: string | null
           id?: string
@@ -6513,6 +6583,7 @@ export type Database = {
           product_id?: string
           start_date?: string | null
           updated_at?: string | null
+          updated_by?: string | null
         }
         Relationships: [
           {
@@ -6548,6 +6619,86 @@ export type Database = {
             columns: ["product_id"]
             isOneToOne: false
             referencedRelation: "v_products"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      product_supplier: {
+        Row: {
+          active: boolean | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          id: string
+          is_preferred: boolean
+          lead_time_days: number
+          min_quantity: number
+          notes: string | null
+          partner_id: string
+          product_id: string
+          supplier_sku: string | null
+          unit_cost: number | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string
+          id?: string
+          is_preferred?: boolean
+          lead_time_days?: number
+          min_quantity?: number
+          notes?: string | null
+          partner_id: string
+          product_id: string
+          supplier_sku?: string | null
+          unit_cost?: number | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string
+          id?: string
+          is_preferred?: boolean
+          lead_time_days?: number
+          min_quantity?: number
+          notes?: string | null
+          partner_id?: string
+          product_id?: string
+          supplier_sku?: string | null
+          unit_cost?: number | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "product_supplier_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "product_supplier_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "product"
             referencedColumns: ["id"]
           },
         ]
@@ -6811,6 +6962,101 @@ export type Database = {
             columns: ["responsible_partner_id"]
             isOneToOne: false
             referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_timesheet: {
+        Row: {
+          active: boolean | null
+          billable: boolean
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          description: string | null
+          hours: number
+          id: string
+          partner_id: string
+          project_id: string
+          task_id: string
+          updated_at: string | null
+          updated_by: string | null
+          work_date: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          billable?: boolean
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          hours: number
+          id?: string
+          partner_id: string
+          project_id: string
+          task_id: string
+          updated_at?: string | null
+          updated_by?: string | null
+          work_date: string
+        }
+        Update: {
+          active?: boolean | null
+          billable?: boolean
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          description?: string | null
+          hours?: number
+          id?: string
+          partner_id?: string
+          project_id?: string
+          task_id?: string
+          updated_at?: string | null
+          updated_by?: string | null
+          work_date?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_timesheet_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "project"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "v_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "project_task"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_timesheet_task_id_fkey"
+            columns: ["task_id"]
+            isOneToOne: false
+            referencedRelation: "v_project_tasks"
             referencedColumns: ["id"]
           },
         ]
@@ -7758,6 +8004,96 @@ export type Database = {
           },
           {
             foreignKeyName: "storefront_event_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      storefront_payment_event: {
+        Row: {
+          active: boolean | null
+          amount: number | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          currency: string | null
+          event_type: string
+          id: string
+          order_id: string | null
+          order_ref: string | null
+          reason: string | null
+          result: string
+          session_id: string | null
+          source: string
+          stripe_event_id: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          amount?: number | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string | null
+          event_type: string
+          id?: string
+          order_id?: string | null
+          order_ref?: string | null
+          reason?: string | null
+          result: string
+          session_id?: string | null
+          source: string
+          stripe_event_id?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean | null
+          amount?: number | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string | null
+          event_type?: string
+          id?: string
+          order_id?: string | null
+          order_ref?: string | null
+          reason?: string | null
+          result?: string
+          session_id?: string | null
+          source?: string
+          stripe_event_id?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "storefront_payment_event_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "storefront_payment_event_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "storefront_payment_event_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_order_attribution"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "storefront_payment_event_order_id_fkey"
             columns: ["order_id"]
             isOneToOne: false
             referencedRelation: "v_orders"
@@ -14152,6 +14488,21 @@ export type Database = {
           p_warehouse_id?: string
         }
         Returns: string
+      }
+      record_storefront_payment_event: {
+        Args: {
+          p_amount?: number
+          p_company_id: string
+          p_currency?: string
+          p_event_type: string
+          p_order_id?: string
+          p_reason?: string
+          p_result: string
+          p_session_id?: string
+          p_source: string
+          p_stripe_event_id?: string
+        }
+        Returns: Json
       }
       record_storefront_stripe_session: {
         Args: { p_company_id: string; p_order_id: string; p_session_id: string }

@@ -4,9 +4,16 @@ import {
   classifyMarkPaidResult,
   isValidStorefrontSlug,
   fromStripeAmount,
+  logStorefrontPaymentEvent,
+  UUID_REGEX,
   type MarkStorefrontOrderPaidResult,
   type StripeStoreConfig
 } from '../../../utils/storefrontStripe'
+import {
+  PAYMENT_EVENT_REASONS,
+  UNVERIFIED_EVENT_TYPE,
+  paymentEventFromMarkPaid
+} from '../../../../app/utils/storefrontPaymentEvents'
 
 /**
  * Webhook de Stripe para el storefront (multi-tenant).
@@ -27,6 +34,11 @@ import {
  *
  * Eventos manejados: checkout.session.completed y
  * checkout.session.async_payment_succeeded (pagos diferidos tipo OXXO/SPEI).
+ *
+ * Bitácora (TRY-72): cada evento de una tienda conocida queda en
+ * `storefront_payment_event` (tipo, sesión, orden, monto, resultado y motivo;
+ * nunca el payload). Los eventos sin firma válida se registran sin datos del
+ * payload. Registrar nunca cambia la respuesta a Stripe.
  */
 
 interface StripeEventShape {
@@ -43,8 +55,6 @@ interface StripeEventShape {
     }
   }
 }
-
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export default defineEventHandler(async (event) => {
   const signature = getHeader(event, 'stripe-signature')
@@ -82,6 +92,16 @@ export default defineEventHandler(async (event) => {
     return { status: 'unavailable' }
   }
   if (storeConfig.status !== 'ok' || !storeConfig.secret_key || !storeConfig.webhook_secret) {
+    if (storeConfig.status === 'ok' && storeConfig.company_id && storeConfig.secret_key) {
+      // Stripe envía eventos, pero la tienda no guardó el signing secret
+      await logStorefrontPaymentEvent(event, {
+        companyId: storeConfig.company_id,
+        source: 'webhook',
+        eventType: UNVERIFIED_EVENT_TYPE,
+        result: 'error',
+        reason: PAYMENT_EVENT_REASONS.webhookSecretMissing
+      })
+    }
     setResponseStatus(event, 400)
     return { status: 'webhook_not_configured' }
   }
@@ -97,27 +117,63 @@ export default defineEventHandler(async (event) => {
     )
   } catch (error) {
     console.error('Invalid Stripe webhook signature:', error)
+    if (storeConfig.company_id) {
+      // Sin firma válida no se confía en nada del payload: solo el motivo
+      await logStorefrontPaymentEvent(event, {
+        companyId: storeConfig.company_id,
+        source: 'webhook',
+        eventType: UNVERIFIED_EVENT_TYPE,
+        result: 'error',
+        reason: PAYMENT_EVENT_REASONS.invalidSignature
+      })
+    }
     setResponseStatus(event, 400)
     return { status: 'invalid_signature' }
-  }
-
-  if (
-    stripeEvent.type !== 'checkout.session.completed' &&
-    stripeEvent.type !== 'checkout.session.async_payment_succeeded'
-  ) {
-    return { received: true, ignored: stripeEvent.type }
-  }
-
-  const session = stripeEvent.data.object as Stripe.Checkout.Session
-  const orderId = session.metadata?.flowbit_order_id ?? ''
-
-  if (session.payment_status !== 'paid' || !UUID_REGEX.test(orderId)) {
-    return { received: true, ignored: 'not_paid_or_missing_order' }
   }
 
   if (!storeConfig.company_id) {
     setResponseStatus(event, 400)
     return { status: 'webhook_not_configured' }
+  }
+  const companyId = storeConfig.company_id
+
+  if (
+    stripeEvent.type !== 'checkout.session.completed' &&
+    stripeEvent.type !== 'checkout.session.async_payment_succeeded'
+  ) {
+    await logStorefrontPaymentEvent(event, {
+      companyId,
+      source: 'webhook',
+      eventType: stripeEvent.type,
+      stripeEventId: stripeEvent.id,
+      result: 'ignored',
+      reason: PAYMENT_EVENT_REASONS.unhandledEventType
+    })
+    return { received: true, ignored: stripeEvent.type }
+  }
+
+  const session = stripeEvent.data.object as Stripe.Checkout.Session
+  const orderId = session.metadata?.flowbit_order_id ?? ''
+  const eventCurrency = session.currency ?? ''
+  const eventAmount = fromStripeAmount(session.amount_total ?? 0, eventCurrency)
+  const baseEntry = {
+    companyId,
+    source: 'webhook' as const,
+    eventType: stripeEvent.type,
+    stripeEventId: stripeEvent.id,
+    sessionId: session.id,
+    orderId,
+    amount: eventAmount,
+    currency: eventCurrency
+  }
+
+  if (session.payment_status !== 'paid' || !UUID_REGEX.test(orderId)) {
+    await logStorefrontPaymentEvent(event, {
+      ...baseEntry,
+      result: 'ignored',
+      reason: session.payment_status !== 'paid' ? PAYMENT_EVENT_REASONS.notPaid : PAYMENT_EVENT_REASONS.missingOrder
+    })
+    return { received: true, ignored: 'not_paid_or_missing_order' }
   }
 
   // Multi-tenant: el RPC solo registra el pago si la orden es de la empresa
@@ -126,14 +182,16 @@ export default defineEventHandler(async (event) => {
     event,
     'mark_storefront_order_paid',
     {
-      p_company_id: storeConfig.company_id,
+      p_company_id: companyId,
       p_order_id: orderId,
       p_session_id: session.id,
       p_payment_intent: typeof session.payment_intent === 'string' ? session.payment_intent : null,
-      p_amount: fromStripeAmount(session.amount_total ?? 0, session.currency ?? ''),
-      p_currency: (session.currency ?? '').toUpperCase()
+      p_amount: eventAmount,
+      p_currency: eventCurrency.toUpperCase()
     }
   )
+
+  await logStorefrontPaymentEvent(event, { ...baseEntry, ...paymentEventFromMarkPaid(result) })
 
   const outcome = classifyMarkPaidResult(result)
   if (outcome === 'ignore') {
