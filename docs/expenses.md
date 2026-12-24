@@ -14,9 +14,10 @@ pagos a proveedores del flujo comercial. Tarea: TRY-10.
 | `/admin/expense-categories` | Catálogo | Categorías con color; el detalle enlaza a los gastos de la categoría |
 | `/admin/reports/profit-loss` | Reporte | Estado de resultados por mes, desglose por categoría (con presupuesto y avance si hay presupuestos) y exportación CSV |
 | `/admin/expense-budgets` | Presupuestos | Cuadrícula categorías × meses del año, editable en línea por owner/admin, con «Copiar del mes anterior» (TRY-92) |
+| `/admin/reports/cash-flow` | Reporte | Flujo de efectivo proyectado por semana, solo owner/admin (TRY-125) |
 
 En el sidebar viven en el grupo **Ventas / Compras**: «Gastos», «Estado de resultados»,
-«Presupuestos de gasto» y «Categorías de gasto».
+«Flujo de efectivo», «Presupuestos de gasto» y «Categorías de gasto».
 
 ## Modelo de datos
 
@@ -96,6 +97,29 @@ Migración: `20261205120000_create_expense_budget.sql`.
 - El estado de resultados suma los presupuestos de los meses del periodo (`sumBudgetsInRange`) y
   muestra «Presupuesto» y una barra de «Ejercido» por categoría. Sin presupuestos, las columnas no aparecen.
 - El presupuesto **no bloquea** gastos: solo informa.
+
+## Flujo de efectivo proyectado (TRY-125)
+
+Responde «¿me alcanza el dinero las próximas semanas?» sin capturar nada nuevo ni crear tablas.
+
+| Partida | Fuente | Fecha | Importe |
+|---|---|---|---|
+| Entrada | Órdenes de venta `posted`, activas, no `paid`/`condoned` | `payment_due_date` → confirmación → `order_date` (`resolveDueDate`) | `amount_total − amount_refunded − amount_paid`, convertido con `exchange_rate` |
+| Salida | Órdenes de compra con la misma regla | Igual | Igual |
+| Salida | `expense` en estado `approved` | `expense_date` | `amount + tax_amount` |
+| Salida | `payroll_period` en `calculated` o `approved` | `payment_date` → `end_date` | `total_net` |
+
+- Semanas de lunes a domingo; la primera contiene «hoy» (`localDateKey()`). Horizonte de 4, 8, 12 o 26 semanas.
+- El saldo inicial lo escribe el usuario. No se guarda en la base; se recuerda en `localStorage`
+  (`flowbit:cash-flow-balance:{companyId}`) solo como comodidad.
+- Lo vencido antes de hoy se muestra aparte («Vencido, sin fecha cierta») y **no** se suma a ninguna semana.
+  Lo posterior al horizonte se resume en «Después».
+- Se marca la primera semana que cierra en negativo y el saldo más bajo del horizonte.
+- Fuera de la fase 1: presupuestos de gasto (se contarían dos veces con los gastos aprobados), cuotas
+  patronales de nómina, órdenes recurrentes y zona horaria por empresa (TRY-69).
+- Cálculo puro en `app/utils/cashFlow.ts` (`buildCashFlowForecast`, probado en `tests/utils/cashFlow.test.ts`);
+  lectura en `app/composables/useCashFlow.ts`; vista en `app/pages/admin/reports/cash-flow.vue`.
+  Si una fuente falla (p. ej. RLS de nómina), la vista avisa y proyecta con las demás.
 
 ## Código
 
