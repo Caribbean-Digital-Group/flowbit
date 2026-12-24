@@ -57,6 +57,8 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'rel_partner_company', file: 'general/relaciones_contacto_empresa.csv', label: 'Relaciones contacto–empresa', group: 'general' },
   { source: 'notification_settings', file: 'general/notificaciones_ajustes.csv', label: 'Ajustes de notificaciones por correo', group: 'general' },
   { source: 'notification_outbox', file: 'general/notificaciones_historial.csv', label: 'Historial de notificaciones por correo', group: 'general' },
+  // Puede contener salarios y montos de nómina (los datos personales van protegidos): solo con confirmación.
+  { source: 'audit_log', file: 'privado/bitacora_auditoria.csv', label: 'Bitácora de auditoría (quién cambió qué)', group: 'payroll', sensitive: true },
 
   { source: 'crm_lead', file: 'crm/leads.csv', label: 'Leads', group: 'crm' },
   { source: 'crm_lead_stage', file: 'crm/etapas.csv', label: 'Etapas del pipeline', group: 'crm' },
