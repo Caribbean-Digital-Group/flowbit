@@ -625,6 +625,13 @@ const menuOptions = computed<MenuOption[]>(() => [
     variant: 'default'
   },
   {
+    id: 'use-as-template',
+    label: 'Usar como plantilla',
+    icon: 'M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z',
+    action: () => void router.push({ path: '/admin/projects/create', query: { from: projectId.value } }),
+    variant: 'default'
+  },
+  {
     id: 'archive',
     label: 'Archivar proyecto',
     icon: 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8',
