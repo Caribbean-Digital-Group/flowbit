@@ -168,6 +168,8 @@ flowbit/
 > Documentación completa del módulo en `docs/storefront.md`.
 > Analítica first-party (tracker propio + ingesta `/api/storefront/analytics` + rollups): `docs/storefront-analytics.md`.
 > Pagos con tarjeta por empresa (Stripe Checkout hosted + webhook + endpoints `/api/storefront/stripe/*`): `docs/storefront-stripe.md`.
+> Bitácora «Pagos en línea» (`storefront_payment_event`, solo owner/admin, 90 días): la escriben `webhook` y `status` con el RPC de servicio
+> `record_storefront_payment_event` vía `logStorefrontPaymentEvent`, que nunca rompe el cobro; sin payload ni datos de tarjeta (`docs/storefront-stripe.md`).
 > Los eventos del storefront se emiten únicamente vía la fachada `useStorefrontTracker`.
 
 ### Punto de Venta (POS)

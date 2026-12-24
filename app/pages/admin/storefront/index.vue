@@ -16,7 +16,7 @@ definePageMeta({ layout: 'admin' })
 
 const config = useRuntimeConfig()
 const authStore = useAuthStore()
-const { selectedCompanyId, selectedCompany } = storeToRefs(authStore)
+const { selectedCompanyId, selectedCompany, companies } = storeToRefs(authStore)
 const { getByCompany, upsertForCompany, lastError: settingsError } = useStorefrontSettings()
 const { getCompanyById, updateCompany } = useCompany()
 const { getWarehousesByCompany } = useWarehouse()
@@ -24,6 +24,13 @@ const warehouseOptions = ref<{ value: string; label: string }[]>([])
 
 const isLoading = ref(false)
 const isSaving = ref(false)
+
+// «Pagos en línea» (TRY-72): solo owner/admin; usa lo guardado, no el borrador
+const isAdmin = computed(() => {
+  const role = companies.value.find(c => c.company.id === selectedCompanyId.value)?.role
+  return role === 'owner' || role === 'admin'
+})
+const savedStripe = ref({ enabled: false, webhookSecretSet: false })
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
 
@@ -216,6 +223,10 @@ const load = async () => {
       stripe_secret_key: row?.stripe_secret_key ?? '',
       stripe_webhook_secret: row?.stripe_webhook_secret ?? ''
     }
+    savedStripe.value = {
+      enabled: Boolean(row?.stripe_enabled && row.stripe_secret_key?.trim()),
+      webhookSecretSet: Boolean(row?.stripe_webhook_secret?.trim())
+    }
 
     benefits.value = Array.isArray(row?.benefits) && row.benefits.length
       ? row.benefits.map(b => ({ icon: b.icon, title: b.title, text: b.text }))
@@ -324,6 +335,10 @@ const handleSave = async () => {
     }
 
     branding.value.slug = companyResult.slug ?? slug
+    savedStripe.value = {
+      enabled: Boolean(settingsResult.stripe_enabled && settingsResult.stripe_secret_key?.trim()),
+      webhookSecretSet: Boolean(settingsResult.stripe_webhook_secret?.trim())
+    }
     successMessage.value = 'Ajustes de la tienda guardados correctamente.'
   } finally {
     isSaving.value = false
@@ -966,6 +981,14 @@ const copyWebhookUrl = async () => {
           </div>
         </div>
       </section>
+
+      <!-- Pagos en línea: bitácora de eventos de Stripe (TRY-72) -->
+      <StorefrontPaymentEvents
+        v-if="isAdmin && selectedCompanyId"
+        :company-id="selectedCompanyId"
+        :stripe-enabled="savedStripe.enabled"
+        :webhook-secret-set="savedStripe.webhookSecretSet"
+      />
 
       <!-- Políticas -->
       <section class="bg-white rounded-2xl shadow-lg shadow-slate-200/50 p-6">
