@@ -29,6 +29,13 @@ export interface OrderQuoteState {
   responseSeenAt: string | null
 }
 
+/** Datos para el formulario «Enviar por correo» (TRY-127). */
+export interface QuoteEmailDefaults {
+  /** La empresa tiene activo el envío por correo. */
+  enabled: boolean
+  recipient: string | null
+}
+
 export interface OrderQuoteEvent {
   id: string
   event_type: QuoteEventType
@@ -214,6 +221,28 @@ export const useOrderQuote = () => {
     return result !== null
   }
 
+  /** Correo del cliente y si la empresa puede enviar. `null` si no se pudo consultar. */
+  const getQuoteEmailDefaults = async (orderId: string): Promise<QuoteEmailDefaults | null> => {
+    const data = await rpc<Record<string, unknown>>(
+      'order_quote_email_defaults',
+      { p_order_id: orderId },
+      'fetching quote email defaults'
+    )
+    if (!data) return null
+    return {
+      enabled: data.enabled === true,
+      recipient: typeof data.recipient === 'string' ? data.recipient : null
+    }
+  }
+
+  /** Encola el correo con el enlace de la cotización. Devuelve el id para despacharlo. */
+  const queueQuoteEmail = async (orderId: string, recipient: string, message: string): Promise<string | null> =>
+    rpc<string>(
+      'order_quote_send_email',
+      { p_order_id: orderId, p_recipient: recipient.trim(), p_message: message.trim() || null },
+      'queueing quote email'
+    )
+
   const markQuoteResponseSeen = async (orderId: string): Promise<void> => {
     await rpc<boolean>('order_quote_mark_seen', { p_order_id: orderId }, 'marking quote response as seen')
   }
@@ -326,6 +355,8 @@ export const useOrderQuote = () => {
     getQuoteEvents,
     shareQuote,
     revokeQuote,
+    getQuoteEmailDefaults,
+    queueQuoteEmail,
     markQuoteResponseSeen,
     getUnseenQuoteResponses,
     getExpiringQuotes,

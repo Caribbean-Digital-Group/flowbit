@@ -26,7 +26,11 @@ export type NotificationEventType =
   | 'quote_rejected'
   | 'quote_expiring'
 
-export type NotificationOutboxEvent = NotificationEventType | 'test'
+/** Todo lo que pasa por la cola: los avisos, la prueba y el correo de una cotización al cliente (`quoteEmail.ts`). */
+export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer'
+
+/** Correos que firma Bit: los que recibe el equipo. */
+export type BitEmailEvent = Exclude<NotificationOutboxEvent, 'quote_sent_to_customer'>
 
 export type NotificationEventGroup = 'sales' | 'payments' | 'approvals' | 'expenses'
 
@@ -117,7 +121,8 @@ export const isNotificationEventType = (value: string): value is NotificationEve
 
 export const NOTIFICATION_EVENT_LABELS: Record<NotificationOutboxEvent, string> = {
   ...Object.fromEntries(NOTIFICATION_EVENTS.map(e => [e.key, e.label])) as Record<NotificationEventType, string>,
-  test: 'Correo de prueba'
+  test: 'Correo de prueba',
+  quote_sent_to_customer: 'Cotización enviada al cliente'
 }
 
 // ─── Envío ──────────────────────────────────────────────────────────────────
@@ -330,7 +335,7 @@ export const BIT_EMAIL_AVATAR_PATH = '/email/bit.png'
  * Lo que dice Bit al presentar cada aviso. Bit es quien «envía» los correos:
  * mismo asistente del manual y de Valle Bit, con frases fijas (sin IA generativa).
  */
-export const BIT_EMAIL_INTROS: Record<NotificationOutboxEvent, (company: string) => string> = {
+export const BIT_EMAIL_INTROS: Record<BitEmailEvent, (company: string) => string> = {
   payment_received: company => `¡Buenas noticias! Acaba de entrar un cobro en ${company}. Te dejo el resumen:`,
   payment_sent: company => `Quedó registrado un pago a proveedor en ${company}. Esto es lo que se pagó:`,
   approval_submitted: company => `Hay una solicitud esperando aprobación en ${company}. Cuando puedas, échale un vistazo:`,
@@ -344,7 +349,7 @@ export const BIT_EMAIL_INTROS: Record<NotificationOutboxEvent, (company: string)
 }
 
 export interface NotificationEmailInput {
-  eventType: NotificationOutboxEvent
+  eventType: BitEmailEvent
   payload: NotificationPayload
   companyId: string
   companyName: string

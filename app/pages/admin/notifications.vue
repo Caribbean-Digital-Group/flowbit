@@ -48,6 +48,7 @@ const isTesting = ref(false)
 const errors = ref<string[]>([])
 const successMessage = ref('')
 const testResult = ref<TestEmailResult | null>(null)
+const retryError = ref<string | null>(null)
 
 const isAdmin = computed(() => {
   const role = companies.value.find(c => c.company.id === selectedCompanyId.value)?.role
@@ -217,10 +218,9 @@ const handleTest = async (): Promise<void> => {
 }
 
 const handleRetry = async (row: NotificationOutboxRow): Promise<void> => {
-  if (await api.retry(row.id)) {
-    const companyId = selectedCompanyId.value
-    if (companyId) await loadOutbox(companyId)
-  }
+  retryError.value = await api.retry(row.id)
+  const companyId = selectedCompanyId.value
+  if (!retryError.value && companyId) await loadOutbox(companyId)
 }
 
 watch([selectedCompanyId, isAdmin], () => { void load() }, { immediate: true })
@@ -493,6 +493,8 @@ watch([selectedCompanyId, isAdmin], () => { void load() }, { immediate: true })
           </div>
           <BtnApp variant="ghost" size="sm" label="Actualizar" @click="selectedCompanyId && loadOutbox(selectedCompanyId)" />
         </div>
+
+        <p v-if="retryError" role="alert" class="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{{ retryError }}</p>
 
         <p v-if="outbox.length === 0" class="text-sm text-slate-500 py-6 text-center">
           Aún no hay avisos. Aparecerán aquí en cuanto ocurra un evento activado.

@@ -54,6 +54,7 @@ const error = ref<string | null>(null)
 const copied = ref(false)
 const validUntil = ref(defaultQuoteValidUntil())
 const showHistory = ref(false)
+const showEmailForm = ref(false)
 
 const requestOrigin = useRequestURL().origin
 
@@ -196,7 +197,7 @@ const handleRefresh = async () => {
           aria-label="Enlace de la cotización"
           @focus="($event.target as HTMLInputElement).select()"
         >
-        <div class="flex gap-2">
+        <div class="flex flex-wrap gap-2">
           <BtnApp size="sm" :label="copied ? '¡Copiado!' : 'Copiar enlace'" @click="handleCopy" />
           <a
             v-if="whatsappUrl"
@@ -207,6 +208,14 @@ const handleRefresh = async () => {
           >
             WhatsApp
           </a>
+          <BtnApp
+            v-if="status === 'shared'"
+            size="sm"
+            variant="secondary"
+            label="Correo"
+            :aria-expanded="showEmailForm"
+            @click="showEmailForm = !showEmailForm"
+          />
         </div>
       </div>
       <p class="text-xs text-slate-500">
@@ -215,6 +224,12 @@ const handleRefresh = async () => {
         <span v-if="state?.viewedAt"> El cliente la abrió el {{ formatDateTime(state.viewedAt) }}.</span>
         <span v-else-if="status === 'shared'"> El cliente aún no la abre.</span>
       </p>
+      <QuoteEmailForm
+        v-if="showEmailForm && status === 'shared'"
+        :order-id="orderId"
+        @sent="load"
+        @close="showEmailForm = false"
+      />
     </div>
 
     <!-- Compartir / renovar -->
