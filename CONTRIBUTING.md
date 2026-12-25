@@ -77,7 +77,8 @@ Si tu migración usa otra pieza de Supabase, agrégala ahí con su firma real.
 `pg_cron` no existe en la imagen y las migraciones que lo usan ya lo detectan y lo omiten.
 La validación detecta errores de SQL, referencias rotas y dependencias en mal orden.
 Los permisos de RLS solo se prueban en lo esencial: `scripts/ci/check-tenant-isolation.sql` verifica
-que un contacto o un usuario ajeno no vea ni cambie datos de la empresa. El resto sigue requiriendo
+que un contacto o un usuario ajeno no vea ni cambie datos de la empresa, y
+`scripts/ci/check-quote-email.sql` prueba el envío de cotizaciones por correo. El resto sigue requiriendo
 un proyecto de Supabase.
 
 Al final, `db:check` corre `scripts/ci/check-anon-functions.sh`: falla si `anon` (la clave

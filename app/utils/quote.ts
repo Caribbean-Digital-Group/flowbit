@@ -11,7 +11,7 @@
 
 export type QuoteStoredStatus = 'shared' | 'accepted' | 'rejected' | 'revoked'
 export type QuoteEffectiveStatus = QuoteStoredStatus | 'expired' | 'closed' | 'cancelled'
-export type QuoteEventType = 'shared' | 'viewed' | 'accepted' | 'rejected' | 'revoked'
+export type QuoteEventType = 'shared' | 'viewed' | 'accepted' | 'rejected' | 'revoked' | 'emailed'
 export type QuoteDecision = 'accept' | 'reject'
 type OrderStateValue = 'draft' | 'posted' | 'cancel'
 
@@ -53,7 +53,8 @@ export const QUOTE_EVENT_LABELS: Record<QuoteEventType, string> = {
   viewed: 'El cliente abrió la cotización',
   accepted: 'El cliente aceptó',
   rejected: 'El cliente rechazó',
-  revoked: 'Enlace revocado'
+  revoked: 'Enlace revocado',
+  emailed: 'Enviada por correo'
 }
 
 export const isQuoteStoredStatus = (value: unknown): value is QuoteStoredStatus =>

@@ -144,7 +144,7 @@ export const useNotificationSettings = () => {
     return data ?? []
   }
 
-  /** Despacha al momento un aviso ya encolado (prueba o reenvío). Si el servidor no responde, queda en cola. */
+  /** Despacha al momento un correo ya encolado (prueba, reenvío o cotización al cliente). Si el servidor no responde, queda en cola. */
   const dispatchNow = async (id: string, sentMessage: string, failedMessage: string): Promise<TestEmailResult> => {
     try {
       const response = await $fetch<{ results?: { status: TestEmailResult['status']; error?: string }[] }>(
@@ -184,14 +184,16 @@ export const useNotificationSettings = () => {
     return dispatchNow(id, 'Notificación reenviada. Llegará a los destinatarios configurados en Notificaciones.', 'No se pudo reenviar la notificación.')
   }
 
-  /** Devuelve a la cola un aviso fallido u omitido. */
-  const retry = async (id: string): Promise<boolean> => {
+  /** Devuelve a la cola un aviso fallido u omitido. Devuelve un error en español o `null`. */
+  const retry = async (id: string): Promise<string | null> => {
     const { data, error } = await supabase.rpc('retry_notification', { p_id: id })
     if (error) {
       console.error('Error retrying notification:', error)
-      return false
+      if (error.code === '42501') return ADMIN_ONLY
+      // Con HINT, el mensaje de la base ya está escrito para la persona.
+      return error.hint ? error.message : 'No se pudo reintentar el envío. Intenta de nuevo.'
     }
-    return data === true
+    return data === true ? null : 'Este aviso ya no está pendiente de reintento. Actualiza el historial.'
   }
 
   return {
@@ -201,6 +203,7 @@ export const useNotificationSettings = () => {
     getSmtpPasswordStatus,
     saveSmtpPassword,
     getOutbox,
+    dispatchNow,
     sendTest,
     resendForRecord,
     retry
