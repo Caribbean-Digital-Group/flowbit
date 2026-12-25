@@ -388,6 +388,7 @@ pages/admin/{module}/
 - Emits siempre tipados: `defineEmits<{ 'event-name': [payload: Type] }>()`
 - `const` sobre `let`, nunca `var`
 - Sin `console.log` en código productivo; solo `console.error` en manejo de errores
+- Nombres exportados únicos en `app/utils`, `app/composables` y `app/stores` (tipos incluidos): Nuxt los importa solos y, si se repiten, usa uno y descarta el otro. Lo prueba `tests/utils/autoImports.test.ts`
 - Fechas de calendario («hoy», fecha de una orden o de un cobro): `localDateKey()` de `app/utils/dates.ts`. Nunca `new Date().toISOString().slice(0, 10)`: da la fecha UTC y en México cambia a las 18:00
 - Mostrar una columna `DATE` (`order_date`, `due_date`, `start_date`…): `formatCalendarDate()` o `parseCalendarDate()` de `app/utils/dates.ts`. Nunca `new Date('2026-12-16')`: se lee como medianoche UTC y en México se muestra el día anterior
 
