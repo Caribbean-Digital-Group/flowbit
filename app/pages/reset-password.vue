@@ -59,6 +59,14 @@
           </NuxtLink>
         </div>
 
+        <!-- Con verificación en dos pasos, Supabase pide el código antes de cambiar la contraseña -->
+        <FormMfaChallenge
+          v-else-if="needsMfaCode"
+          cancel-label="Cancelar"
+          @verified="needsMfaCode = false"
+          @cancel="navigateTo('/')"
+        />
+
         <!-- New password form -->
         <template v-else>
           <div class="text-center mb-10">
@@ -122,6 +130,8 @@
 </template>
 
 <script setup lang="ts">
+import { isMfaPending } from '~/utils/mfa'
+
 definePageMeta({ layout: false })
 
 const { updatePassword } = useSupabaseAuth()
@@ -129,6 +139,7 @@ const supabase = useSupabase()
 
 const isDetecting = ref(true)
 const isInvalidLink = ref(false)
+const needsMfaCode = ref(false)
 const updateSuccess = ref(false)
 const updateError = ref<string | null>(null)
 const isUpdating = ref(false)
@@ -136,15 +147,21 @@ const isUpdating = ref(false)
 const newPassword = ref('')
 const confirmPassword = ref('')
 
+const handleRecoverySession = async () => {
+  const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+  if (error) console.error('Error checking session assurance level:', error)
+  needsMfaCode.value = isMfaPending(data)
+  isDetecting.value = false
+}
+
 onMounted(async () => {
   // Supabase puts the recovery tokens in the URL hash — the client picks them up automatically.
   // We subscribe to the auth state change to detect the PASSWORD_RECOVERY event.
   const { data: { subscription } } = supabase.auth.onAuthStateChange((event) => {
-    if (event === 'PASSWORD_RECOVERY') {
-      isDetecting.value = false
-    } else if (event === 'SIGNED_IN') {
-      // May fire before PASSWORD_RECOVERY on some versions; treat as valid recovery session
-      isDetecting.value = false
+    // SIGNED_IN may fire before PASSWORD_RECOVERY on some versions; treat as valid recovery session
+    if (isDetecting.value && (event === 'PASSWORD_RECOVERY' || event === 'SIGNED_IN')) {
+      // Fuera del callback: supabase-js mantiene un candado mientras avisa del evento
+      setTimeout(() => { void handleRecoverySession() }, 0)
     }
   })
 

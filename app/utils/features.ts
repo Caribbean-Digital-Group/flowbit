@@ -532,7 +532,8 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Búsqueda rápida', description: 'Encuentra contactos por nombre, correo o RFC.' },
       { title: 'Equipo e invitaciones', description: 'Invita a tu equipo con roles de dueño, administrador o miembro.' },
       { title: 'Multiempresa', description: 'Administra varias empresas con una sola cuenta y cambia entre ellas.' },
-      { title: 'Seguridad por empresa', description: 'Cada empresa solo ve sus propios datos.' }
+      { title: 'Seguridad por empresa', description: 'Cada empresa solo ve sus propios datos.' },
+      { title: 'Verificación en dos pasos', description: 'Protege tu cuenta con un código de tu teléfono además de la contraseña.' }
     ],
     useCases: [
       'Negocios con su cartera de clientes repartida entre hojas de cálculo y teléfonos.',

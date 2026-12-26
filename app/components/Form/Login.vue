@@ -1,8 +1,11 @@
 <template>
   <div class="bg-white rounded-3xl shadow-xl shadow-slate-200/50 p-10 border border-slate-200">
 
+    <!-- TWO-STEP VERIFICATION VIEW -->
+    <FormMfaChallenge v-if="authStore.mfaPending" @verified="handleMfaVerified" @cancel="goTo('login')" />
+
     <!-- FORGOT PASSWORD VIEW -->
-    <template v-if="view === 'forgot-password'">
+    <template v-else-if="view === 'forgot-password'">
       <div class="text-center mb-10">
         <div class="inline-flex items-center justify-center w-16 h-16 bg-indigo-100 rounded-2xl mb-5">
           <svg class="w-8 h-8 text-indigo-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -257,6 +260,7 @@ import { sanitizeRedirect } from '~/utils/authRedirect'
 const route = useRoute()
 type View = 'login' | 'forgot-password' | 'register'
 
+const authStore = useAuthStore()
 const { signInOrSignUp, signUp, requestPasswordReset } = useSupabaseAuth()
 
 const view = ref<View>('login')
@@ -322,6 +326,8 @@ const handleLogin = async () => {
       errorMessage.value = error
       return
     }
+    // Falta el código: la vista cambia sola con authStore.mfaPending
+    if (authStore.mfaPending) return
 
     await navigateTo(sanitizeRedirect(route.query.redirect))
   } catch (err) {
@@ -330,6 +336,11 @@ const handleLogin = async () => {
   } finally {
     isLoading.value = false
   }
+}
+
+const handleMfaVerified = async () => {
+  await authStore.loadSession()
+  await navigateTo(sanitizeRedirect(route.query.redirect))
 }
 
 const handleRegister = async () => {

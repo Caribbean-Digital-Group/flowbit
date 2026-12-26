@@ -2478,12 +2478,24 @@ export const ARTICLES: DocArticle[] = [
       'Mantén tu email actualizado para recibir notificaciones correctamente.',
       'Tu foto de perfil aparece en el avatar del header y en asignaciones.',
       'El nombre de display es el que ven tus compañeros en tareas, aprobaciones y CRM.',
-      'Cambia tu contraseña regularmente para mantener la seguridad de tu cuenta.'
+      'Activa la verificación en dos pasos: además de tu contraseña, Flowbit te pide un código de tu teléfono al iniciar sesión.',
+      'Registra un segundo dispositivo como respaldo (otro teléfono o un gestor como 1Password). Si pierdes el único que tienes, no podrás entrar por tu cuenta.'
+    ],
+    process: [
+      { step: 1, title: 'Abre la verificación en dos pasos', description: 'Está al final de tu perfil. Presiona «Activar» y ponle un nombre al dispositivo.' },
+      { step: 2, title: 'Escanea el código QR', description: 'Usa una app de autenticación: Google Authenticator, Microsoft Authenticator, 1Password u otra. Si no puedes escanear, escribe la clave que aparece al lado.' },
+      { step: 3, title: 'Confirma con el código', description: 'Escribe los 6 dígitos que muestra la app. Al confirmar se cierra tu sesión en los demás dispositivos.' },
+      { step: 4, title: 'Agrega un respaldo', description: 'Presiona «Agregar otro dispositivo» y repite los pasos con un segundo teléfono o gestor de contraseñas.' }
+    ],
+    faqs: [
+      { question: '¿Es obligatoria la verificación en dos pasos?', answer: 'No. Cada persona decide si la activa. La recomendamos si eres owner o admin, porque tu cuenta ve nómina, cobranza y la exportación de datos.' },
+      { question: '¿Qué hago si perdí mi teléfono?', answer: 'Al pedirte el código, elige otro de tus dispositivos registrados. Si no tienes otro, contacta a quien administra tu instalación de Flowbit: comprobará que eres tú y quitará el dispositivo perdido.' },
+      { question: '¿Por qué no funciona mi código?', answer: 'Cambia cada 30 segundos: escribe el que ves en ese momento. Si sigue fallando, activa la fecha y hora automáticas de tu teléfono.' }
     ],
     relatedModules: [
       { label: 'Equipo', route: '/admin/team' }
     ],
-    tags: ['perfil', 'usuario', 'configuración', 'contraseña', 'foto', 'personal']
+    tags: ['perfil', 'usuario', 'configuración', 'contraseña', 'foto', 'personal', 'seguridad', 'verificación en dos pasos', '2fa', 'código']
   },
   {
     id: 'settings',

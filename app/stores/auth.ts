@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import type { User, Session } from '@supabase/supabase-js'
 import type { Tables } from '~/types/database.types'
+import { isMfaPending } from '~/utils/mfa'
 
 type Partner = Tables<'partner'>
 type Company = Tables<'company'>
@@ -51,6 +52,8 @@ export const useAuthStore = defineStore('auth', () => {
   const selectedCompanyId = ref<string | null>(null)
   const loading = ref(false)
   const pendingInvitationCount = ref(0)
+  /** Contraseña correcta, falta el código de la verificación en dos pasos (TRY-113). */
+  const mfaPending = ref(false)
 
   const isAuthenticated = computed(() => !!session.value)
 
@@ -202,6 +205,18 @@ export const useAuthStore = defineStore('auth', () => {
     pendingInvitationCount.value = data?.length ?? 0
   }
 
+  /**
+   * Con el código pendiente la sesión no cuenta como iniciada: el store queda vacío (la base tampoco
+   * respondería) y las pantallas de acceso piden el código. Conserva la empresa elegida.
+   */
+  async function resolveMfaPending(): Promise<boolean> {
+    const { data, error } = await supabase.auth.mfa.getAuthenticatorAssuranceLevel()
+    if (error) console.error('Error checking session assurance level:', error)
+    mfaPending.value = isMfaPending(data)
+    if (mfaPending.value) resetState()
+    return mfaPending.value
+  }
+
   async function loadSession(): Promise<void> {
     loading.value = true
 
@@ -212,6 +227,7 @@ export const useAuthStore = defineStore('auth', () => {
         clearSession()
         return
       }
+      if (await resolveMfaPending()) return
 
       session.value = currentSession
       user.value = currentSession.user
@@ -228,6 +244,8 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function setSession(newSession: Session): Promise<void> {
+    if (await resolveMfaPending()) return
+
     session.value = newSession
     user.value = newSession.user
 
@@ -244,13 +262,18 @@ export const useAuthStore = defineStore('auth', () => {
     }
   }
 
-  function clearSession(): void {
+  function resetState(): void {
     user.value = null
     session.value = null
     partner.value = null
     companies.value = []
     selectedCompanyId.value = null
     pendingInvitationCount.value = 0
+  }
+
+  function clearSession(): void {
+    resetState()
+    mfaPending.value = false
     writePersistedCompanyId(null)
   }
 
@@ -262,6 +285,7 @@ export const useAuthStore = defineStore('auth', () => {
     selectedCompanyId,
     loading,
     pendingInvitationCount,
+    mfaPending,
     isAuthenticated,
     selectedCompany,
     isSelectedCompanyAdmin,

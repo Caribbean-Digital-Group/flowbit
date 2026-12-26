@@ -42,6 +42,8 @@ de aprobaciones solo cuentan relaciones `team`.
 - En RLS y RPC usa siempre esos helpers. Si consultas `rel_partner_company` directamente para
   decidir permisos, filtra `relationship_type = 'team'`.
 - En `partner`, cada quien ve su propio registro y los contactos de sus empresas.
+- Desde TRY-113 los helpers también exigen el código a quien activó la verificación en dos pasos
+  ([`security-mfa.md`](security-mfa.md)).
 - `scripts/ci/check-tenant-isolation.sql` lo prueba con cuatro personas (owner, miembro, contacto
   con cuenta y usuario ajeno). Corre al final de `npm run db:check`. Si agregas una regla de acceso
   delicada, suma ahí su caso.

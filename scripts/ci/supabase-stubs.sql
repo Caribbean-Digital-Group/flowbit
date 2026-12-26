@@ -55,6 +55,30 @@ CREATE TABLE IF NOT EXISTS auth.users (
     updated_at         TIMESTAMPTZ DEFAULT now()
 );
 
+-- Dispositivos de la verificación en dos pasos (TRY-113)
+DO $$
+BEGIN
+    IF to_regtype('auth.factor_type') IS NULL THEN
+        CREATE TYPE auth.factor_type AS ENUM ('totp', 'webauthn', 'phone');
+    END IF;
+    IF to_regtype('auth.factor_status') IS NULL THEN
+        CREATE TYPE auth.factor_status AS ENUM ('unverified', 'verified');
+    END IF;
+END
+$$;
+
+CREATE TABLE IF NOT EXISTS auth.mfa_factors (
+    id            UUID PRIMARY KEY,
+    user_id       UUID NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+    friendly_name TEXT,
+    factor_type   auth.factor_type NOT NULL,
+    status        auth.factor_status NOT NULL,
+    created_at    TIMESTAMPTZ NOT NULL,
+    updated_at    TIMESTAMPTZ NOT NULL,
+    secret        TEXT
+);
+CREATE INDEX IF NOT EXISTS mfa_factors_user_id_idx ON auth.mfa_factors (user_id);
+
 -- Mismas firmas que Supabase: leen los claims del JWT de la sesión.
 CREATE OR REPLACE FUNCTION auth.uid() RETURNS UUID
 LANGUAGE sql STABLE AS $$

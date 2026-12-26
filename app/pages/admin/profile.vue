@@ -166,5 +166,7 @@ const formatDate = (dateString: string | null): string => {
     >
       <PartnerForm v-model="profileForm" :readonly="!isEditing" />
     </CardSheet>
+
+    <ProfileTwoStepVerification />
   </div>
 </template>
