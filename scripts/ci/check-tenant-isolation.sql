@@ -103,6 +103,25 @@ SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT pub
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un contacto ve proyectos');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'un contacto cambia proyectos');
 
+-- ── RPC de RR. HH. por id (TRY-140) ────────────────────────────────────────
+-- El contacto es empleado con un recibo, pero no del equipo: conserva lo suyo. Alguien de fuera no obtiene nada.
+RESET ROLE;
+INSERT INTO public.employee (company_id, partner_id) VALUES (:'company', :'contact_partner') RETURNING id AS employee \gset
+INSERT INTO public.payroll_period (company_id, name, start_date, end_date, fiscal_year, status)
+VALUES (:'company', 'Quincena', '2026-12-01', '2026-12-15', 2026, 'draft') RETURNING id AS period \gset
+INSERT INTO public.payroll_slip (company_id, period_id, employee_id) VALUES (:'company', :'period', :'employee');
+SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.login(:'member');
+SELECT pg_temp.expect(public.payroll_period_status(:'period') = 'draft', 'el equipo no obtiene el estado del periodo');
+SELECT pg_temp.expect(public.hr_count_leave_days(:'employee', '2026-12-07', '2026-12-11') = 5, 'el equipo no puede contar días de permiso');
+SELECT pg_temp.login(:'contact');
+SELECT pg_temp.expect(public.payroll_period_status(:'period') = 'draft', 'el empleado no obtiene el estado de su propio periodo');
+SELECT pg_temp.expect(public.hr_count_leave_days(:'employee', '2026-12-07', '2026-12-11') = 5, 'el empleado no puede contar sus días de permiso');
+SELECT pg_temp.login(:'outsider');
+SELECT pg_temp.expect(public.payroll_period_status(:'period') IS NULL, 'un usuario ajeno ve el estado de un periodo de nómina');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.hr_count_leave_days(%L, ''2026-12-07'', ''2026-12-11'')', :'employee')), 'un usuario ajeno consulta el calendario de un empleado');
+
 -- ── Identidad por correo verificado (TRY-139) ───────────────────────────────
 \set pending  '00000000-0000-4000-8000-0000000000d1'
 \set newcomer '00000000-0000-4000-8000-0000000000d2'

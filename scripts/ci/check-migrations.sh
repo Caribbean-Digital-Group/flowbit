@@ -53,5 +53,8 @@ echo "✓ $applied migraciones aplicadas sin errores"
 # Ninguna función SECURITY DEFINER nueva queda al alcance de `anon` sin estar en la lista blanca (TRY-65).
 "$ROOT/scripts/ci/check-anon-functions.sh"
 
+# Toda función SECURITY DEFINER fija su search_path y valida la empresa, o explica por qué no (TRY-140).
+"$ROOT/scripts/ci/check-definer-guards.sh"
+
 # Un contacto o un usuario ajeno no ve ni cambia datos de la empresa (TRY-138).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-tenant-isolation.sql"

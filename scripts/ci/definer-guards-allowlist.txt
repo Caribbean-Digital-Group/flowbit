@@ -1,0 +1,35 @@
+# Funciones SECURITY DEFINER que `authenticated` puede ejecutar sin llamar a un helper de pertenencia (TRY-140).
+# scripts/ci/check-definer-guards.sh falla si aparece una que no esté aquí o si sobra una entrada.
+# Formato: nombre(argumentos) | motivo. La firma va como la imprime pg_get_function_identity_arguments.
+# Antes de agregar una, confirma que no lee ni cambia datos de una empresa a partir de un id que envía el usuario.
+
+# Delegan en otra función que sí valida
+approval_approve_request(p_request_id uuid) | Llama a approval_decide, que valida la empresa de la solicitud
+approval_reject_request(p_request_id uuid) | Llama a approval_decide, que valida la empresa de la solicitud
+approval_bulk_decide(p_request_ids uuid[], p_decision text, p_comment text, p_reason_id uuid) | Llama a approval_decide por cada solicitud
+approval_publish_request(p_request_id uuid) | Llama a approval_submit_request, que valida con approval_assert_owner_or_admin
+approval_cancel_request(p_request_id uuid) | Llama a approval_cancel_with_reason, que valida con approval_assert_owner_or_admin
+
+# Solo actúan sobre lo asignado a quien llama (current_user_partner_row_id)
+approval_return_request(p_request_id uuid, p_comment text) | Exige una aprobación pendiente de quien llama
+approval_revoke_decision(p_request_id uuid, p_reason text) | Exige una aprobación ya dada por quien llama
+approval_mark_activities_read(p_activity_ids uuid[], p_company_id uuid) | Solo marca los avisos de quien llama
+
+# Membresías y empresas de la propia persona
+create_company(p_name text, p_currency text, p_country_code text) | Crea una empresa nueva para auth.uid(); aún no hay a cuál pertenecer
+get_archived_companies() | Solo empresas archivadas donde quien llama es owner
+set_default_company(p_company_id uuid) | Busca la membresía de equipo de auth.uid() y falla con 42501 si no existe
+leave_company(p_company_id uuid) | Busca la membresía de equipo de quien llama y falla con 42501 si no existe
+get_my_invitations() | Solo invitaciones de auth.uid()
+respond_to_invitation(p_rel_id uuid, p_accept boolean) | Exige que la invitación sea de auth.uid()
+
+# Son helpers: responden sobre auth.uid()
+is_company_owner_user(p_company_id uuid) | Es uno de los helpers de pertenencia
+hr_is_own_employee(p_employee_id uuid) | Es uno de los helpers: ¿este empleado soy yo?
+approval_can_view(p_request_id uuid) | Es uno de los helpers: llama a approval_row_visible, que valida la empresa
+valle_shares_team_with(p_user_id uuid) | Compara los equipos de auth.uid() con los de la otra persona; la usa el RLS de valle_avatar
+
+# Sin datos de una empresa en la respuesta
+get_storefront_my_orders(p_slug text) | Pedidos del correo verificado de auth.uid()
+run_storefront_analytics_jobs() | Recalcula resúmenes de todas las tiendas, máximo cada 5 minutos; solo devuelve conteos globales
+derive_stock_origin(p_order_id uuid, p_type picking_type, p_is_return boolean) | Solo devuelve la categoría del movimiento; la llama el trigger stamp_picking_origin con los permisos del usuario
