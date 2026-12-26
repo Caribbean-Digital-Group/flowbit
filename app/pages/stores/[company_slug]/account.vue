@@ -67,10 +67,15 @@ const handleSubmit = async () => {
       return
     }
     password.value = ''
-    void loadOrders()
+    if (!authStore.mfaPending) void loadOrders()
   } finally {
     isSubmitting.value = false
   }
+}
+
+const handleMfaVerified = async () => {
+  await authStore.loadSession()
+  void loadOrders()
 }
 
 const handleSignOut = async () => {
@@ -95,8 +100,13 @@ useHead(() => ({
   <div v-if="store" class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
     <h1 class="text-2xl sm:text-3xl font-bold sf-text-strong mb-8">Mi cuenta</h1>
 
+    <!-- Contraseña correcta; falta el código de la verificación en dos pasos -->
+    <div v-if="authStore.mfaPending" class="bg-white rounded-2xl shadow-lg shadow-slate-200/50 p-6 sm:p-10 max-w-md mx-auto">
+      <FormMfaChallenge @verified="handleMfaVerified" />
+    </div>
+
     <!-- Sin sesión: login / registro -->
-    <div v-if="!authStore.isAuthenticated" class="sf-bg-surface rounded-2xl shadow-lg shadow-slate-200/50 p-6 sm:p-10 max-w-md mx-auto">
+    <div v-else-if="!authStore.isAuthenticated" class="sf-bg-surface rounded-2xl shadow-lg shadow-slate-200/50 p-6 sm:p-10 max-w-md mx-auto">
       <div class="flex rounded-xl sf-bg-muted p-1 mb-6" role="tablist">
         <button
           type="button"

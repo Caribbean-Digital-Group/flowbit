@@ -189,6 +189,47 @@ SELECT pg_temp.expect(jsonb_array_length(public.get_storefront_my_orders('tienda
 SELECT pg_temp.login(:'member');
 SELECT pg_temp.expect(jsonb_array_length(public.get_storefront_my_orders('tienda-prueba') -> 'orders') = 1, 'el cliente no ve sus propios pedidos');
 
+-- ── Verificación en dos pasos (TRY-113) ─────────────────────────────────────
+CREATE FUNCTION pg_temp.login_aal(p_user UUID, p_aal TEXT) RETURNS VOID LANGUAGE sql AS $$
+    SELECT set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated', 'aal', p_aal)::text, true);
+$$;
+RESET ROLE;
+GRANT EXECUTE ON FUNCTION pg_temp.login_aal(UUID, TEXT) TO authenticated;
+
+-- Un registro a medias (sin confirmar el código) no cambia nada.
+INSERT INTO auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+VALUES (gen_random_uuid(), :'owner', 'totp', 'unverified', now(), now());
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login_aal(:'owner', 'aal1');
+SELECT pg_temp.expect(public.is_company_admin(:'company'), 'un dispositivo sin confirmar bloqueó al owner');
+
+-- Con el dispositivo confirmado, la contraseña sola no da acceso a nada.
+RESET ROLE;
+UPDATE auth.mfa_factors SET status = 'verified' WHERE user_id = :'owner';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login_aal(:'owner', 'aal1');
+SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT public.is_company_member(:'company')
+    AND NOT public.is_company_admin(:'company') AND NOT public.is_company_owner_user(:'company'), 'sin el código, la sesión conserva la membresía');
+SELECT pg_temp.expect(public.current_user_partner_row_id() IS NULL, 'sin el código, la sesión conserva su identidad');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.partner), 'sin el código se leen contactos');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project), 'sin el código se leen proyectos');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.order), 'sin el código se leen órdenes');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.company WHERE id = :'company'), 'sin el código se lee la empresa');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'sin el código se cambian proyectos');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.leave_company(%L)', :'company')), 'sin el código se puede salir de la empresa');
+SELECT pg_temp.expect(pg_temp.denied('SELECT public.session_mfa_satisfied()'), 'la función interna está expuesta');
+
+-- Un token sin `aal` tampoco pasa; con el código, todo vuelve.
+SELECT pg_temp.login(:'owner');
+SELECT pg_temp.expect(NOT public.is_company_admin(:'company'), 'un token sin nivel conserva el acceso');
+SELECT pg_temp.login_aal(:'owner', 'aal2');
+SELECT pg_temp.expect(public.is_company_owner_user(:'company') AND public.user_belongs_to_company(:'company'), 'con el código, el owner no recupera el acceso');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE user_id = :'owner'), 'con el código no se lee el propio perfil');
+
+-- El dispositivo de una persona no afecta a los demás.
+SELECT pg_temp.login_aal(:'member', 'aal1');
+SELECT pg_temp.expect(public.is_company_member(:'company'), 'la verificación del owner bloqueó a otro miembro');
+
 RESET ROLE;
 ROLLBACK;
 \echo '✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos'

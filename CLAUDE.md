@@ -87,7 +87,7 @@ flowbit/
 | Agenda | `/admin/agenda` | — |
 | Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
-| Perfil | `/admin/profile` | — |
+| Perfil (con verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa` |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
 
@@ -670,11 +670,13 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
 - Invitaciones: flujo asincrónico via `useMembership`
 
+- Verificación en dos pasos (TOTP), opcional por persona: la exige la base en los helpers de pertenencia (sin código, una sesión de quien la activó no pertenece a nada). `authStore.mfaPending` indica que falta el código y `FormMfaChallenge` lo pide; toda pantalla nueva de inicio de sesión debe contemplarlo. Ver `docs/security-mfa.md`
+
 ### Computed del auth store
 
 | Propiedad | Descripción |
 |---|---|
-| `isAuthenticated` | `true` si hay sesión activa |
+| `isAuthenticated` | `true` si hay sesión activa (y ya pasó el código, si la persona activó la verificación en dos pasos) |
 | `selectedCompany` | Objeto de la empresa actualmente seleccionada |
 | `partnerDisplayName` | Nombre para mostrar del partner |
 | `partnerEmail` | Email del partner |

@@ -36,6 +36,7 @@
         :maxlength="maxlength"
         :pattern="pattern"
         :autocomplete="autocomplete"
+        :inputmode="inputmode"
         :class="inputClasses"
         @input="handleInput"
         @blur="$emit('blur', $event)"
@@ -105,6 +106,8 @@ interface Props {
   maxlength?: number
   pattern?: string
   autocomplete?: string
+  /** Teclado en móviles cuando el tipo no basta (códigos numéricos en un campo de texto). */
+  inputmode?: 'text' | 'numeric' | 'decimal'
   // Sizing
   size?: 'sm' | 'md' | 'lg'
 }
