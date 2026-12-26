@@ -84,7 +84,12 @@ Al final, `db:check` corre `scripts/ci/check-anon-functions.sh`: falla si `anon`
 pública) puede ejecutar una función `SECURITY DEFINER` que no esté en
 `scripts/ci/anon-functions-allowlist.txt`. Las funciones nuevas ya nacen cerradas para `anon`.
 Si tu RPC debe ser pública, concede el permiso en la migración y agrégala a la lista con un
-comentario de por qué. Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
+comentario de por qué.
+
+También corre `scripts/ci/check-definer-guards.sh`: falla si una función `SECURITY DEFINER` no fija su
+`search_path`, o si la puede ejecutar cualquier usuario con sesión y no valida la empresa. Si no
+necesita validarla, agrégala con su motivo a `scripts/ci/definer-guards-allowlist.txt`.
+Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
 
 ## Checklist de PR
 
