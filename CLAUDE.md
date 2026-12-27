@@ -603,7 +603,7 @@ CREATE INDEX idx_entity_active  ON public.entity(active);
 ### Reglas obligatorias
 
 - `company_id` — FK a `company` en toda tabla de negocio (multi-tenant)
-- RLS habilitado en **todas** las tablas
+- RLS habilitado en **todas** las tablas. Para filtrar filas: `USING (company_id = ANY (ARRAY(SELECT public.my_company_ids())))`, o `my_admin_company_ids()` si es solo owner/admin; no `user_belongs_to_company(company_id)`, que se ejecuta por fila. En `WITH CHECK` sí va el helper. Ver `docs/security-definer.md`
 - Campos de auditoría: `created_at`, `updated_at`, `created_by`, `updated_by`
 - Soft delete: `active BOOLEAN DEFAULT true`
 - PKs: UUID con `gen_random_uuid()`
