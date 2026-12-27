@@ -48,6 +48,9 @@
             <button
               ref="menuButtonRef"
               type="button"
+              aria-label="Más opciones"
+              aria-haspopup="true"
+              :aria-expanded="isMenuOpen"
               class="flex items-center justify-center w-12 h-12 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 hover:text-slate-800 transition-all duration-200"
               :class="{ 'bg-slate-200': isMenuOpen }"
               @click="toggleMenu"

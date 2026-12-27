@@ -121,6 +121,34 @@ export const resolveLabelCode = (product: Pick<LabelProduct, 'barcode' | 'sku'>)
   return sku || null
 }
 
+/** Línea de una recepción confirmada (columnas de `picking_line`). */
+export interface ReceivedLine {
+  product_id: string
+  quantity: number
+  done_quantity: number | null
+  scanned_at: string | null
+}
+
+/**
+ * Copias por producto para etiquetar una recepción: una por pieza recibida.
+ * Suma las líneas del mismo producto (varios lotes o series) y redondea hacia
+ * arriba el total. La cantidad recibida sigue la regla de la base al confirmar el
+ * picking: lo escaneado si la línea se escaneó y lo planeado si no. Los productos
+ * de los que no llegó nada no aparecen.
+ */
+export const receivedLabelCopies = (lines: ReceivedLine[]): Record<string, number> => {
+  const totals = new Map<string, number>()
+  for (const line of lines) {
+    const received = Number(line.scanned_at ? line.done_quantity ?? 0 : line.quantity)
+    if (!line.product_id || !Number.isFinite(received) || received <= 0) continue
+    totals.set(line.product_id, (totals.get(line.product_id) ?? 0) + received)
+  }
+  // El redondeo previo evita que 0.1 + 0.2 + 0.7 pida una etiqueta de más.
+  return Object.fromEntries(
+    [...totals].map(([id, total]) => [id, Math.ceil(Number(total.toFixed(6)))])
+  )
+}
+
 const normalizeCopies = (copies: number): number =>
   Number.isFinite(copies) ? Math.max(0, Math.min(MAX_LABELS_PER_PRINT, Math.floor(copies))) : 0
 

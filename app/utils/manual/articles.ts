@@ -347,6 +347,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Con la mercancía etiquetada, el escáner del punto de venta lee el producto al instante y no tienes que buscarlo a mano. Sirve para productos sin código de fabricante, para reetiquetar precios y para identificar anaqueles.',
     tips: [
       'En «Productos», marca las casillas de los productos y usa «Imprimir etiquetas» en la barra que aparece arriba. En el detalle de un producto, la opción está en el menú de los tres puntos.',
+      '¿Acaba de llegar mercancía? Abre el picking de entrada ya confirmado y usa «Imprimir etiquetas» en su menú: las copias vienen listas con la cantidad que recibiste de cada producto.',
       'Se imprime el código de barras del producto. Si no tiene, se usa su SKU. Si no tiene ninguno de los dos, Flowbit te avisa y lo deja fuera.',
       'Un código de 13 dígitos válido (el de los empaques) se imprime como EAN-13. Cualquier otro valor se imprime como Code 128, que leen todos los escáneres del POS.',
       'Los acentos y la ñ no caben en un código de barras: usa letras sin acento, números y guiones en el SKU (por ejemplo, CAF-500).',
@@ -382,9 +383,10 @@ export const ARTICLES: DocArticle[] = [
     ],
     relatedModules: [
       { label: 'Productos', route: '/admin/products' },
+      { label: 'Pickings', route: '/admin/pickings' },
       { label: 'Terminal POS', route: '/pos' }
     ],
-    relatedArticles: ['products-list', 'products-create'],
+    relatedArticles: ['products-list', 'products-create', 'pickings-detail'],
     tags: ['etiquetas', 'código de barras', 'imprimir', 'EAN-13', 'Code 128', 'SKU', 'precio', 'anaquel', 'POS', 'escáner']
   },
 
@@ -1160,7 +1162,8 @@ export const ARTICLES: DocArticle[] = [
       'Si hay diferencia entre planificado y real, el picking se marcará como parcial.',
       'El código QR visible en esta pantalla puede imprimirse para facilitar el escaneo en almacén.',
       'Desde aquí puedes acceder a la vista de escaneo móvil para el operador de almacén.',
-      'Los pickings completados no pueden editarse; registra cualquier discrepancia en notas.'
+      'Los pickings completados no pueden editarse; registra cualquier discrepancia en notas.',
+      'En una entrada confirmada, el menú tiene «Imprimir etiquetas»: propone una etiqueta por pieza recibida y puedes cambiar las copias antes de imprimir.'
     ],
     relatedModules: [
       { label: 'Escanear Picking', route: '/admin/pickings/:id/scan' },

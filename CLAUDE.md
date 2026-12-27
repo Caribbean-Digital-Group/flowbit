@@ -212,7 +212,7 @@ flowbit/
 | Conteo físico (sesiones de conteo y ajuste en un paso) | `/admin/inventory/counts`, `/admin/inventory/counts/[id]` | `useStockCount` |
 | Productos (con varios proveedores por producto: costo, SKU, entrega, mínimo y preferido; etiquetas imprimibles: código de barras EAN-13 / Code 128, nombre y precio) | `/admin/products` | `useProduct`, `useProductSupplier` |
 | Almacenes | `/admin/warehouses` | `useWarehouse` |
-| Movimientos (Pickings) | `/admin/pickings` | `usePicking`, `usePickingLine` |
+| Movimientos (Pickings; una entrada confirmada imprime las etiquetas de lo recibido) | `/admin/pickings` | `usePicking`, `usePickingLine` |
 | Líneas de picking | `/admin/picking-lines` | `usePickingLine` |
 
 > Conteo físico: la existencia esperada se congela al iniciar y el ajuste es `contado − esperado` sobre la existencia de hoy
