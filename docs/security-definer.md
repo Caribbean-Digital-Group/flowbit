@@ -2,6 +2,7 @@
 
 > TRY-65. Migración `20261203120000_lock_down_anon_security_definer.sql`,
 > check `scripts/ci/check-anon-functions.sh`, lista blanca `scripts/ci/anon-functions-allowlist.txt`.
+> TRY-140 agrega `scripts/ci/check-definer-guards.sh` para las que ejecuta `authenticated`.
 
 ## El problema
 
@@ -104,6 +105,31 @@ su salida muestra la línea exacta que falta.
 > Si borras y recreas una función (`DROP FUNCTION` + `CREATE`), pierde sus permisos.
 > Vuelve a escribir el `GRANT` en la misma migración.
 
+## El check de validación de empresa
+
+Una RPC del panel no la alcanza `anon`, pero sí cualquier usuario con sesión, también el de otra
+empresa. `scripts/ci/check-definer-guards.sh` (TRY-140) falla cuando una función `SECURITY DEFINER`:
+
+- no fija su `search_path` (incluye las de triggers), o
+- la puede ejecutar `authenticated` y no llama a ningún helper: `user_belongs_to_company`,
+  `is_company_admin`, `is_company_member`, `is_company_owner_user`, `is_own_partner`,
+  `hr_is_own_employee`, `valle_is_team_partner`, `approval_can_view` o `approval_assert_owner_or_admin`.
+
+Qué hacer si falla con tu función:
+
+| Caso | Solución |
+|---|---|
+| RPC del panel | Valida con un helper usando el `company_id` de la fila |
+| Solo la llaman otras funciones `SECURITY DEFINER` | `REVOKE ALL … FROM PUBLIC, anon, authenticated` |
+| No necesita empresa (solo mira `auth.uid()`, delega en otra que valida…) | Agrega `firma \| motivo` a `scripts/ci/definer-guards-allowlist.txt` |
+
+Las públicas de `anon-functions-allowlist.txt` no se piden otra vez. Una entrada sin motivo o que ya
+no hace falta también falla, para que la lista no envejezca. Si creas un helper nuevo, súmalo a
+`GUARDS` en el script.
+
+El check confirma que el helper se llama, no que se use bien: si la regla es delicada, agrega su caso
+a `check-tenant-isolation.sql`.
+
 ## Verificar en local
 
 ```bash
@@ -111,5 +137,6 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/flowbit_check npm run d
 ```
 
 Aplica toda la cadena de migraciones y al final imprime
-`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca` y
+`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca`,
+`✓ N funciones SECURITY DEFINER con search_path fijo; …` y
 `✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos`.
