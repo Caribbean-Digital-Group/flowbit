@@ -23,6 +23,11 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `style`, `chore`, `test`, `perf`.
 ## Pruebas
 
 - **Unitarias** (`npm test`, Vitest): funciones puras en `tests/`.
+- **Nombres únicos en los auto-imports** (dentro de `npm test`, `tests/utils/autoImports.test.ts`):
+  Nuxt importa solo lo que exportan `app/utils`, `app/composables` y `app/stores`. Si dos archivos
+  exportan el mismo nombre, usa uno y descarta el otro, y una página puede ejecutar la función
+  equivocada. La prueba falla e indica los archivos: renombra uno de los dos, o quita el `export`
+  si solo se usa en su archivo.
 - **E2E de humo** (`npm run test:e2e`, Playwright): recorren el build de producción en
   Chromium sin base de datos. Cubren la landing, `/funcionalidades`, el manual, `/health`,
   las redirecciones del panel sin sesión (`/admin` → `/?redirect=…`) y la página 404.
