@@ -175,7 +175,7 @@ export const ARTICLES: DocArticle[] = [
       'Un socio puede tener múltiples roles: cliente, proveedor y contacto al mismo tiempo.',
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
-      'Los socios archivados no aparecen en listados activos pero conservan su historial completo.',
+      'Los socios archivados se marcan como «Inactivo» en la lista, no se ofrecen al crear órdenes, leads, proyectos o tickets, y conservan su historial completo.',
       'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
       'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
     ],
@@ -231,8 +231,8 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Esta vista centraliza toda la información de un socio. Es el punto de partida para ver su historial de órdenes, proyectos y actividades CRM asociadas.',
     tips: [
       'Usa el botón "Editar" para modificar los datos del socio.',
-      'Si necesitas archivar al socio, usa el menú de opciones (tres puntos) en la esquina superior.',
-      'Un socio archivado conserva todo su historial pero no aparece en listados ni selectores.',
+      'Para archivar al socio usa «Archivar» en el menú de opciones (tres puntos). El mismo menú muestra «Restaurar» cuando está archivado. Solo owner y admin pueden hacerlo.',
+      'Un socio archivado conserva todo su historial, pero ya no se ofrece al crear órdenes, leads, proyectos ni tickets de punto de venta.',
       'Verifica las categorías asignadas para asegurarte de que la segmentación sea correcta.'
     ],
     relatedModules: [

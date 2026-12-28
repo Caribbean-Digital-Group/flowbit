@@ -46,6 +46,7 @@ const { getOverduePartnerIds } = useReceivables()
 
 const partners = ref<Record<string, unknown>[]>([])
 const isLoadingPartners = ref(false)
+const archiveError = ref<string | null>(null)
 /** Contactos con saldo vencido: se cargan aparte para no frenar el listado. */
 const overdueIds = ref<Set<string>>(new Set())
 let overdueSeq = 0
@@ -120,16 +121,19 @@ const edit = (row: Record<string, unknown>) => {
 }
 
 const remove = async (row: Record<string, unknown>) => {
-  const id = row.id as string
-  const ok = await archivePartner(id)
-  if (ok) {
-    await loadPartners()
-  }
+  await archiveMany([row])
 }
 
-const deleteMany = async (selected: Record<string, unknown>[]) => {
+/** Archiva las filas y avisa si alguna no se pudo (por ejemplo, sin permisos). */
+const archiveMany = async (selected: Record<string, unknown>[]) => {
+  archiveError.value = null
+  const failed: string[] = []
   for (const row of selected) {
-    await archivePartner(row.id as string)
+    const ok = await archivePartner(row.id as string)
+    if (!ok) failed.push(row.name as string)
+  }
+  if (failed.length > 0) {
+    archiveError.value = `No se pudo archivar: ${failed.join(', ')}. Solo un owner o admin de la empresa puede hacerlo.`
   }
   await loadPartners()
 }
@@ -140,6 +144,14 @@ const createPartner = () => {
 </script>
 <template>
   <div class="w-full py-4">
+    <div
+      v-if="archiveError"
+      class="mb-4 rounded-2xl border border-red-100 bg-red-50 px-6 py-4 text-sm text-red-700"
+      role="alert"
+    >
+      {{ archiveError }}
+    </div>
+
     <div
       v-if="!selectedCompanyId"
       class="rounded-2xl border border-amber-100 bg-amber-50 px-6 py-4 text-amber-900"
@@ -215,7 +227,7 @@ const createPartner = () => {
 
       <!-- Acciones en lote -->
       <template #bulkActions="{ selected }">
-        <BtnDelete @click="deleteMany(selected)" />
+        <BtnDelete @click="archiveMany(selected)" />
       </template>
     </Datatable>
   </div>

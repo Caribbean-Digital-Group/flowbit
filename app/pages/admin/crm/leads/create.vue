@@ -34,7 +34,7 @@ const loadOptions = async () => {
 
   const [stageList, partners, members] = await Promise.all([
     getStagesByCompany(companyId),
-    getPartnersByCompany(companyId),
+    getPartnersByCompany(companyId, { active: true }),
     getCompanyMembers(companyId, 'team')
   ])
 
