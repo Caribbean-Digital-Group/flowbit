@@ -379,9 +379,18 @@ predeterminado.
 | `app/components/Product/LabelsModal.vue` | Formato, copias por producto, avisos e impresión |
 | `app/pages/admin/products/index.vue` | Acción masiva «Imprimir etiquetas» |
 | `app/pages/admin/products/[id]/index.vue` | Opción «Imprimir etiquetas» en el menú del detalle |
+| `app/pages/admin/pickings/[id]/index.vue` | «Imprimir etiquetas» de lo recibido en una entrada confirmada |
+| `e2e/receipt-labels.spec.ts` | La opción en la pantalla de picking, con un Supabase simulado |
 | `tests/utils/barcode.test.ts`, `tests/utils/productLabels.test.ts` | Ida y vuelta de Code 128 con un decodificador, EAN-13, escape y paginación |
 
-### Pendiente
+### Desde una recepción
 
-- Imprimir desde una recepción de compra con la cantidad recibida (tarea
-  aparte en Linear).
+El detalle de un picking de **entrada confirmado** ofrece «Imprimir etiquetas»
+en su menú (TRY-133). Abre el mismo modal con una copia por pieza recibida,
+editable. `receivedLabelCopies` calcula las copias:
+
+- Sigue la regla con la que la base confirma el picking: `done_quantity` si la
+  línea se escaneó (`scanned_at`) y `quantity` si no.
+- Suma las líneas del mismo producto (varios lotes o series) y redondea el
+  total hacia arriba.
+- Deja fuera los productos de los que no llegó nada.

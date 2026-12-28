@@ -14,10 +14,13 @@ import {
 interface Props {
   modelValue: boolean
   products: LabelProduct[]
+  /** Copias con las que abre cada producto (por id). Sin valor: 1. */
+  initialCopies?: Record<string, number>
 }
 
 const props = withDefaults(defineProps<Props>(), {
-  products: () => []
+  products: () => [],
+  initialCopies: () => ({})
 })
 
 const emit = defineEmits<{
@@ -44,7 +47,7 @@ const readStoredFormat = (): LabelFormatId | null => {
 watch(() => props.modelValue, (open) => {
   if (!open) return
   popupBlocked.value = false
-  copies.value = Object.fromEntries(props.products.map(p => [p.id, 1]))
+  copies.value = Object.fromEntries(props.products.map(p => [p.id, props.initialCopies[p.id] ?? 1]))
   format.value = readStoredFormat() ?? DEFAULT_LABEL_FORMAT
 }, { immediate: true })
 

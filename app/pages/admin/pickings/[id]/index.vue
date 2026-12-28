@@ -8,7 +8,8 @@ import {
   type PickingFormData,
   type PickingLineFormData
 } from '~/components/Picking/Form.vue'
-import type { Database } from '~/types/database.types'
+import { receivedLabelCopies, type LabelProduct, type ReceivedLine } from '~/utils/productLabels'
+import type { Database, Tables } from '~/types/database.types'
 
 definePageMeta({
   layout: 'admin'
@@ -24,7 +25,7 @@ const { selectedCompanyId, selectedCompany } = storeToRefs(authStore)
 
 const { getPickingViewById, getPickingById, updatePicking, setPickingStatus } = usePicking()
 const { getWarehousesByCompany } = useWarehouse()
-const { getProductsByCompany } = useProduct()
+const { getProductsByCompany, getProductById } = useProduct()
 const {
   getPickingLinesByPickingId,
   createPickingLine,
@@ -53,6 +54,16 @@ const isPartial = ref(false)
 
 const warehouseOptions = ref<{ value: string; label: string }[]>([])
 const productOptions = ref<{ value: string; label: string; tracking: Database['public']['Enums']['product_tracking'] }[]>([])
+
+// Etiquetas de lo recibido: solo en entradas confirmadas, cuando ya se sabe qué llegó.
+const catalogProducts = shallowRef<Tables<'product'>[]>([])
+const receivedLines = ref<ReceivedLine[]>([])
+const showLabels = ref(false)
+const labelProducts = ref<LabelProduct[]>([])
+const labelCopies = computed(() => receivedLabelCopies(receivedLines.value))
+const canPrintLabels = computed(() =>
+  pickType.value === 'entrada' && status.value === 'confirmado' && Object.keys(labelCopies.value).length > 0
+)
 
 const statusLabel: Record<PickingStatus, string> = {
   borrador: 'Borrador',
@@ -98,6 +109,15 @@ const menuOptions = computed<MenuOption[]>(() => {
     action: () => handlePrintTicket(),
     variant: 'default'
   })
+  if (canPrintLabels.value) {
+    options.push({
+      id: 'print-labels',
+      label: 'Imprimir etiquetas',
+      icon: 'M7 7h.01M7 3h5a2 2 0 011.4.6l7 7a2 2 0 010 2.8l-7 7a2 2 0 01-2.8 0l-7-7A2 2 0 013 12V7a4 4 0 014-4z',
+      action: () => void openLabels(),
+      variant: 'default'
+    })
+  }
   if (status.value === 'borrador') {
     options.push({
       id: 'publish',
@@ -157,6 +177,7 @@ const loadCatalogs = async (companyId: string) => {
     value: item.id,
     label: `${item.name} (${item.code})`
   }))
+  catalogProducts.value = products
   productOptions.value = products.map((item) => ({
     value: item.id,
     label: `${item.display_name?.trim() || item.name} (${item.sku || 'SIN-SKU'})`,
@@ -212,6 +233,7 @@ const loadPicking = async () => {
       sequence: line.sequence || 10
     }))
     initialLineIds.value = new Set(lines.value.map((line) => line.id))
+    receivedLines.value = detailLines
 
     if (!canEdit.value) {
       isEditing.value = false
@@ -338,6 +360,32 @@ const cancelEdit = () => {
   loadPicking()
 }
 
+const openLabels = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId) return
+  errorMessage.value = null
+
+  // El catálogo solo trae productos activos: uno archivado después de recibirlo se pide aparte.
+  const ids = Object.keys(labelCopies.value)
+  const found = await Promise.all(ids.map(id =>
+    catalogProducts.value.find(p => p.id === id) ?? getProductById(id, companyId)
+  ))
+  const products = found.filter(p => p !== null)
+  if (products.length < ids.length) {
+    errorMessage.value = 'No se pudieron cargar todos los productos recibidos. Vuelve a intentarlo.'
+    return
+  }
+
+  labelProducts.value = products.map(p => ({
+    id: p.id,
+    name: p.display_name?.trim() || p.name,
+    barcode: p.barcode,
+    sku: p.sku,
+    sale_price: p.sale_price,
+    currency: p.currency
+  }))
+  showLabels.value = true
+}
 
 const printHtml = (html: string) => {
   if (typeof window === 'undefined') return
@@ -794,5 +842,11 @@ const handlePrintTicket = async () => {
         </div>
       </div>
     </CardSheet>
+
+    <ProductLabelsModal
+      v-model="showLabels"
+      :products="labelProducts"
+      :initial-copies="labelCopies"
+    />
   </div>
 </template>

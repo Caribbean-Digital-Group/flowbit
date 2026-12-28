@@ -5,6 +5,7 @@ import {
   buildLabelSheetHtml,
   getLabelFormat,
   planLabels,
+  receivedLabelCopies,
   resolveLabelCode,
   type LabelProduct
 } from '../../app/utils/productLabels'
@@ -26,6 +27,30 @@ describe('resolveLabelCode', () => {
     expect(resolveLabelCode({ barcode: ' 123 ', sku: 'X' })).toBe('123')
     expect(resolveLabelCode({ barcode: '', sku: ' SKU-1 ' })).toBe('SKU-1')
     expect(resolveLabelCode({ barcode: null, sku: null })).toBeNull()
+  })
+})
+
+describe('receivedLabelCopies', () => {
+  const line = (product_id: string, quantity: number, done_quantity: number | null = null, scanned = false) => ({
+    product_id,
+    quantity,
+    done_quantity,
+    scanned_at: scanned ? '2026-12-27T10:00:00Z' : null
+  })
+
+  it('usa lo escaneado si la línea se escaneó y lo planeado si no', () => {
+    expect(receivedLabelCopies([line('a', 10, 8, true), line('b', 5)])).toEqual({ a: 8, b: 5 })
+    // Sin escaneo la base recibe lo planeado, aunque haya una cantidad capturada.
+    expect(receivedLabelCopies([line('a', 10, 0)])).toEqual({ a: 10 })
+  })
+
+  it('suma las líneas del mismo producto y redondea el total hacia arriba', () => {
+    expect(receivedLabelCopies([line('a', 1.25), line('a', 1.25), line('b', 0.4)])).toEqual({ a: 3, b: 1 })
+    expect(receivedLabelCopies([line('a', 0.1), line('a', 0.2), line('a', 0.7)])).toEqual({ a: 1 })
+  })
+
+  it('omite lo que no llegó', () => {
+    expect(receivedLabelCopies([line('a', 10, 0, true), line('b', 3, null, true), line('', 2)])).toEqual({})
   })
 })
 
