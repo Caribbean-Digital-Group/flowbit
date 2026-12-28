@@ -50,11 +50,11 @@ done
 
 echo "✓ $applied migraciones aplicadas sin errores"
 
+# La fusión de contactos mueve todo lo que apunta a `partner` y respeta permisos (TRY-123).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-partner-merge.sql"
+
 # Ninguna función SECURITY DEFINER nueva queda al alcance de `anon` sin estar en la lista blanca (TRY-65).
 "$ROOT/scripts/ci/check-anon-functions.sh"
 
 # Un contacto o un usuario ajeno no ve ni cambia datos de la empresa (TRY-138).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-tenant-isolation.sql"
-
-# La fusión de contactos mueve todo lo que apunta a `partner` y respeta permisos (TRY-123).
-psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-partner-merge.sql"
