@@ -63,6 +63,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'company', file: 'general/empresa.csv', label: 'Empresa', group: 'general', strategy: 'self' },
   { source: 'partner', file: 'general/contactos.csv', label: 'Contactos', group: 'general', strategy: 'partners' },
   { source: 'rel_partner_company', file: 'general/relaciones_contacto_empresa.csv', label: 'Relaciones contacto–empresa', group: 'general' },
+  { source: 'partner_merge', file: 'general/contactos_fusionados.csv', label: 'Fusiones de contactos duplicados', group: 'general' },
   { source: 'notification_settings', file: 'general/notificaciones_ajustes.csv', label: 'Ajustes de notificaciones por correo', group: 'general' },
   { source: 'notification_outbox', file: 'general/notificaciones_historial.csv', label: 'Historial de notificaciones por correo', group: 'general' },
   // Puede contener salarios y montos de nómina (los datos personales van protegidos): solo con confirmación.

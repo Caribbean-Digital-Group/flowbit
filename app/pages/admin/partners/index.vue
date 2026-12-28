@@ -38,7 +38,7 @@ const columns: Column[] = [
 ]
 
 const authStore = useAuthStore()
-const { selectedCompanyId } = storeToRefs(authStore)
+const { selectedCompanyId, isSelectedCompanyAdmin } = storeToRefs(authStore)
 
 const { getPartnersByCompany, archivePartner } = usePartner()
 const { getAll: getEmployees } = useEmployee()
@@ -175,6 +175,12 @@ const createPartner = () => {
       empty-message="No hay contactos asociados a esta empresa o aún no se han registrado."
       @create="createPartner"
     >
+      <template v-if="isSelectedCompanyAdmin" #headerActions>
+        <BtnApp variant="secondary" size="sm" @click="navigateTo('/admin/partners/duplicates')">
+          Buscar duplicados
+        </BtnApp>
+      </template>
+
       <template #cell-collection="{ row }">
         <NuxtLink
           v-if="row.collection"

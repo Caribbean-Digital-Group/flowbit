@@ -90,6 +90,7 @@ flowbit/
 | Perfil | `/admin/profile` | — |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
+| Contactos duplicados (detectar y fusionar; solo owner/admin) | `/admin/partners/duplicates` + «Fusionar en otro contacto» en la ficha | `usePartnerMerge` |
 
 > Valle Bit es otra vista del mismo ERP, no un módulo con datos propios: reutiliza los composables del panel
 > (mismo RLS) y no calcula cifras por su cuenta. Motor propio en Canvas 2D y pixel art por código en
@@ -105,6 +106,10 @@ flowbit/
 > (`app/utils/valle/npcs.ts`) hablan con reglas sobre esos mismos datos y listas curadas, sin IA generativa. El sonido es
 > opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Usa los tipos
 > generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
+
+> Fusión de contactos: el RPC `merge_partner` pasa todo lo de la empresa a un contacto y retira el otro, sin borrar (`partner_merge` guarda la ficha original).
+> Detección pura en `app/utils/partnerDuplicates.ts`. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
+> `scripts/ci/check-partner-merge.sql` (`moved` o `kept`); si no, la CI falla. Ver `docs/partner-merge.md`.
 
 ### CRM
 

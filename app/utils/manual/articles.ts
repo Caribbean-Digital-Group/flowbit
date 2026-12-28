@@ -172,6 +172,7 @@ export const ARTICLES: DocArticle[] = [
     description: 'Los socios son las personas o empresas con las que mantienes relaciones comerciales: clientes, proveedores, contactos y colaboradores.',
     importance: 'El catálogo de socios es el núcleo del sistema. Sin socios correctamente registrados no es posible crear órdenes, asignar proyectos, gestionar el equipo o llevar seguimiento CRM. Toda operación en Flowbit está vinculada a un socio.',
     tips: [
+      'Si un cliente quedó repetido, owner y admin pueden unirlo con «Buscar duplicados».',
       'Un socio puede tener múltiples roles: cliente, proveedor y contacto al mismo tiempo.',
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
@@ -230,6 +231,7 @@ export const ARTICLES: DocArticle[] = [
     description: 'Vista completa de un socio con toda su información, datos de contacto, categorías asignadas y acciones disponibles.',
     importance: 'Esta vista centraliza toda la información de un socio. Es el punto de partida para ver su historial de órdenes, proyectos y actividades CRM asociadas.',
     tips: [
+      'Si el socio está repetido, «Fusionar en otro contacto» (menú de tres puntos) pasa sus órdenes, leads y gastos al que conserves. Solo owner y admin.',
       'Usa el botón "Editar" para modificar los datos del socio.',
       'Si necesitas archivar al socio, usa el menú de opciones (tres puntos) en la esquina superior.',
       'Un socio archivado conserva todo su historial pero no aparece en listados ni selectores.',
@@ -241,6 +243,31 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Órdenes', route: '/admin/orders' }
     ],
     tags: ['socio', 'detalle', 'editar', 'historial', 'información']
+  },
+  {
+    id: 'partners-duplicates',
+    routePatterns: ['/admin/partners/duplicates'],
+    module: 'partners',
+    moduleLabel: 'Contactos / Socios',
+    moduleEmoji: '👥',
+    title: 'Fusionar contactos duplicados',
+    viewType: 'list',
+    description: 'Encuentra contactos con el mismo correo, RFC, teléfono o nombre y únelos en uno solo, con todas sus órdenes, pagos, leads y gastos.',
+    importance: 'Un cliente registrado dos veces reparte su saldo entre dos fichas: el estado de cuenta sale incompleto y puede rebasar su límite de crédito sin que nadie lo note.',
+    tips: [
+      'Abre «Buscar duplicados» desde la lista de Contactos. Solo owner y admin pueden fusionar.',
+      'Marca el contacto que se conserva y pulsa «Revisar fusión» en el otro: antes de confirmar verás cuántas órdenes, leads y gastos se mueven.',
+      'La fusión no se puede deshacer. Si dos contactos comparten teléfono pero son personas distintas, déjalos como están.',
+      'Los datos que le falten al contacto que conservas se completan con los del otro. Las notas se juntan y el límite de crédito no cambia: revísalo al terminar.',
+      'Un contacto con cuenta en Flowbit o que sea empleado no se puede retirar. Consérvalo y fusiona el otro en él.',
+      'Cada fusión queda en la Bitácora de auditoría con quién la hizo y cuándo.'
+    ],
+    relatedModules: [
+      { label: 'Lista de Socios', route: '/admin/partners' },
+      { label: 'Cuentas por cobrar', route: '/admin/reports/receivables' },
+      { label: 'Bitácora de auditoría', route: '/admin/audit-log' }
+    ],
+    tags: ['duplicados', 'repetidos', 'fusionar', 'unir', 'combinar', 'contactos', 'clientes', 'limpiar']
   },
 
   // ─── PRODUCTOS ───────────────────────────────────────────────────────────────

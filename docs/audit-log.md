@@ -54,6 +54,7 @@ Reglas:
 | `employee_private` | `curp`, `nss`, `birth_date`, `bank_clabe`, `bank_account`, `emergency_contact_phone`, `hr_notes`, `cfdi_tax_zip` | — |
 | `hr_salary` | — | — |
 | `payroll_period` | — | — |
+| `partner_merge` (solo altas) | — | — |
 
 ### Auditar una tabla nueva
 

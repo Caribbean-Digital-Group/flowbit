@@ -35,7 +35,27 @@ const partnerId = computed(() => {
   return Array.isArray(raw) ? raw[0] : raw
 })
 
+// Fusionar con otro contacto (TRY-123)
+const { getPartnersByCompany } = usePartner()
+const isMergeOpen = ref(false)
+const mergeCandidates = shallowRef<Partner[]>([])
+
+const openMerge = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId) return
+  mergeCandidates.value = await getPartnersByCompany(companyId, { active: true })
+  isMergeOpen.value = true
+}
+
 const menuOptions = computed<MenuOption[]>(() => [
+  ...(isSelectedCompanyAdmin.value
+    ? [{
+        id: 'merge',
+        label: 'Fusionar en otro contacto',
+        icon: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
+        action: () => void openMerge()
+      }]
+    : []),
   {
     id: 'statement',
     label: 'Estado de cuenta (cliente)',
@@ -271,6 +291,15 @@ watch([partnerId, selectedCompanyId], () => {
       :leads="partnerLeads"
       :loading="isLoadingMetrics"
       :partner-id="partner?.id ?? null"
+    />
+
+    <PartnerMergeModal
+      v-if="partner && selectedCompanyId"
+      v-model="isMergeOpen"
+      :company-id="selectedCompanyId"
+      :source="partner"
+      :candidates="mergeCandidates"
+      @merged="targetId => navigateTo(`/admin/partners/${targetId}`, { replace: true })"
     />
   </CardSheet>
 </template>

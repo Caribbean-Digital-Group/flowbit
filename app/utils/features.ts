@@ -530,6 +530,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { title: 'Ficha de contacto', description: 'Personas y empresas con datos de contacto y fiscales.' },
       { title: 'Panel de métricas', description: 'Compras, órdenes y saldo por contacto.' },
       { title: 'Búsqueda rápida', description: 'Encuentra contactos por nombre, correo o RFC.' },
+      { title: 'Fusión de duplicados', description: 'Detecta contactos repetidos y une sus órdenes, leads y gastos en uno solo.' },
       { title: 'Equipo e invitaciones', description: 'Invita a tu equipo con roles de dueño, administrador o miembro.' },
       { title: 'Multiempresa', description: 'Administra varias empresas con una sola cuenta y cambia entre ellas.' },
       { title: 'Seguridad por empresa', description: 'Cada empresa solo ve sus propios datos.' }
@@ -544,7 +545,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
       { question: '¿Quién puede ver mis contactos?', answer: 'Solo los miembros de tu empresa. Los datos están aislados por empresa con seguridad a nivel de fila.' },
       { question: '¿Hay límite de contactos?', answer: 'No. Puedes registrar todos los contactos que necesites.' }
     ],
-    manualArticles: ['partners-create', 'partners-detail', 'team-list', 'invitations'],
+    manualArticles: ['partners-create', 'partners-detail', 'partners-duplicates', 'team-list', 'invitations'],
     related: ['crm', 'ventas', 'recursos-humanos']
   },
   {

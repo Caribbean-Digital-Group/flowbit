@@ -33,6 +33,7 @@ export const AUDITED_TABLES: Record<string, AuditedTable> = {
   order_payment: { label: 'Pago de orden' },
   product: { label: 'Producto', route: id => `/admin/products/${id}` },
   expense: { label: 'Gasto', route: id => `/admin/expenses/${id}` },
+  partner_merge: { label: 'Fusión de contactos' },
   employee_private: { label: 'Datos privados de empleado' },
   hr_salary: { label: 'Salario' },
   payroll_period: { label: 'Periodo de nómina', route: id => `/admin/payroll/${id}` }
