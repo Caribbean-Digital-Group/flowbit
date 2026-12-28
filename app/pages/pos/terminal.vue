@@ -1186,7 +1186,7 @@ const loadSessionData = async (): Promise<void> => {
   const [, methods, customers] = await Promise.all([
     refreshProducts(),
     getPaymentMethods(companyId.value),
-    getPartnersByCompany(companyId.value, { relationshipType: 'partner' })
+    getPartnersByCompany(companyId.value, { relationshipType: 'partner', active: true })
   ])
   paymentMethods.value = methods
   partners.value = customers
