@@ -1,0 +1,115 @@
+# Funciones SECURITY DEFINER y la clave pública (`anon`)
+
+> TRY-65. Migración `20261203120000_lock_down_anon_security_definer.sql`,
+> check `scripts/ci/check-anon-functions.sh`, lista blanca `scripts/ci/anon-functions-allowlist.txt`.
+
+## El problema
+
+La clave publicable de Supabase (`SUPABASE_PUBLISHABLE_KEY`) viaja en el navegador. Con ella
+cualquiera actúa con el rol `anon` y puede llamar por PostgREST a toda función del esquema
+`public` para la que `anon` tenga `EXECUTE`.
+
+PostgreSQL concede `EXECUTE` a `PUBLIC` en cada función nueva, y Supabase además se lo concede
+a `anon`. Una función `SECURITY DEFINER` corre con los permisos de su dueño y no aplica RLS.
+Si además no valida la empresa, cualquiera puede leer o escribir datos de otras empresas.
+Así nacieron TRY-63 (órdenes en otra empresa) y TRY-64 (escalada a owner).
+
+## La regla
+
+1. **Cerrado por defecto.** Desde esta migración, las funciones nuevas nacen sin `EXECUTE`
+   para `PUBLIC` ni `anon`. `authenticated` y `service_role` sí lo reciben en `public`.
+2. **Validar la empresa por dentro.** Toda función `SECURITY DEFINER` del panel llama a
+   `user_belongs_to_company` (o a `is_company_admin` si requiere owner/admin). Si recibe el id
+   de una fila (orden, proyecto…), toma el `company_id` de la fila, no de un parámetro.
+3. **`SET search_path = public`** para que nadie pueda inyectar objetos con otro esquema.
+4. **`REVOKE`/`GRANT` explícitos** en la misma migración, aunque el valor por defecto ya cierre.
+5. **Las funciones internas** (las que solo llaman otras funciones) no se conceden a
+   `authenticated`: así no se pueden invocar sueltas desde el navegador.
+
+## Quién pertenece a una empresa
+
+`rel_partner_company` guarda dos tipos de relación en `relationship_type`:
+
+| Valor | Quién es | ¿Entra al panel? |
+|---|---|---|
+| `team` | Owner, admin o miembro del equipo | Sí |
+| `partner` | Contacto de negocio: cliente o proveedor | No, aunque tenga cuenta en Flowbit |
+
+Desde TRY-138 (`20261209190000_enforce_tenant_isolation.sql`), los helpers
+`user_belongs_to_company`, `is_company_member`, `is_company_admin`, `is_company_owner_user` y los
+de aprobaciones solo cuentan relaciones `team`.
+
+- En RLS y RPC usa siempre esos helpers. Si consultas `rel_partner_company` directamente para
+  decidir permisos, filtra `relationship_type = 'team'`.
+- En `partner`, cada quien ve su propio registro y los contactos de sus empresas.
+- `scripts/ci/check-tenant-isolation.sql` lo prueba con cuatro personas (owner, miembro, contacto
+  con cuenta y usuario ajeno). Corre al final de `npm run db:check`. Si agregas una regla de acceso
+  delicada, suma ahí su caso.
+
+## Quién es la persona: el correo verificado
+
+La identidad sale de `auth.users.email` con `email_confirmed_at`, nunca de `partner.email`. Ese
+campo es un dato de contacto que cada quien puede editar en su perfil, y los admins en sus contactos.
+
+Desde TRY-139 (`20261209200000_verified_email_identity.sql`):
+
+- **Alta de la cuenta** (`handle_new_user`): el contacto y la empresa personal se crean al confirmar
+  el correo, no al registrarse. Si ya había un contacto con ese correo y sin cuenta, se enlaza.
+  Si Supabase tiene apagado «Confirm email», todo correo nace confirmado y la regla no protege:
+  mantenlo encendido en producción (Authentication → Sign In / Providers → Email).
+- **Invitaciones** (`invite_partner_by_email`): van a la cuenta con ese correo verificado. Si no
+  existe, esperan en un contacto propio de la empresa que invita y pasan a la persona cuando
+  confirma ese correo.
+- **Pedidos en la tienda** (`get_storefront_my_orders`): se buscan con el correo verificado.
+
+En una función nueva, si necesitas saber quién es alguien por su correo, compara con `auth.users`.
+Usa `partner.email` solo para buscar contactos dentro de una empresa.
+
+## Funciones públicas a propósito
+
+Están en `scripts/ci/anon-functions-allowlist.txt`, agrupadas:
+
+| Grupo | Por qué son públicas |
+|---|---|
+| Tienda en línea (`get_storefront*`, `place_storefront_order`, `ingest_storefront_events`…) | Resuelven la empresa por `slug` y solo exponen lo publicado |
+| Sitio web (`get_website*`, `search_website`, `submit_website_*`…) | Igual, por `slug`; los envíos tienen honeypot y límites |
+| Cotizaciones (`get_public_quote`, `respond_public_quote`) | Token aleatorio por cotización |
+| Kiosco (`kiosk_info`, `kiosk_punch`) | Token del kiosco + NIP del empleado |
+| Proyecto compartido (`get_public_project_view`) | Responde solo si `project.is_public` |
+| Helpers de RLS (`user_belongs_to_company`, `is_company_member`…) | Solo responden sobre `auth.uid()`; para `anon` devuelven `false`. Se dejan abiertos para que una política evaluada como `anon` no falle |
+
+## Qué cerró la migración
+
+- **Funciones del panel** (POS, equipo, invitaciones, contactos, estado de proyectos y tareas,
+  `preview_order_stock_shortages`…): sin `anon`; `authenticated` las conserva.
+- **Funciones internas** (`seed_product_uoms`, `ensure_restock_task`, `close_restock_task`,
+  `get_or_create_restock_project`, `resolve_picking_origin`, `approver_can_act_on_category`,
+  `audit_row_change` (trigger de la bitácora, TRY-24),
+  `assert_*`): solo `service_role` y las funciones que las llaman.
+- **`preview_order_stock_shortages`** ahora valida que la orden sea de una empresa del usuario.
+
+## Agregar una RPC pública
+
+```sql
+CREATE OR REPLACE FUNCTION public.get_public_thing(p_token TEXT) ... SECURITY DEFINER SET search_path = public ...;
+
+REVOKE ALL ON FUNCTION public.get_public_thing(TEXT) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.get_public_thing(TEXT) TO anon, authenticated;
+```
+
+Luego agrega `get_public_thing(p_token text)` a la lista blanca, con un comentario de qué la
+protege. La firma va como la imprime `pg_get_function_identity_arguments`. Si el check falla,
+su salida muestra la línea exacta que falta.
+
+> Si borras y recreas una función (`DROP FUNCTION` + `CREATE`), pierde sus permisos.
+> Vuelve a escribir el `GRANT` en la misma migración.
+
+## Verificar en local
+
+```bash
+DATABASE_URL=postgres://postgres:postgres@localhost:5432/flowbit_check npm run db:check
+```
+
+Aplica toda la cadena de migraciones y al final imprime
+`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca` y
+`✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos`.

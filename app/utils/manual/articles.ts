@@ -176,7 +176,8 @@ export const ARTICLES: DocArticle[] = [
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
       'Los socios archivados no aparecen en listados activos pero conservan su historial completo.',
-      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.'
+      'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
+      'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
     ],
     relatedModules: [
       { label: 'Crear Socio', route: '/admin/partners/create' },
@@ -259,7 +260,8 @@ export const ARTICLES: DocArticle[] = [
       'Activa el control de stock para recibir alertas cuando el inventario esté bajo.',
       'Usa categorías para organizar el catálogo (Electrónicos, Ropa, Servicios, etc.).',
       'El código de barras es necesario para usar el escáner QR en el módulo de pickings.',
-      'Para migrar desde otro sistema usa «Importar CSV»: descarga la plantilla, llénala y súbela. Se revisa todo antes de guardar y se te indica la fila de cada error.'
+      'Para migrar desde otro sistema usa «Importar CSV»: descarga la plantilla, llénala y súbela. Se revisa todo antes de guardar y se te indica la fila de cada error.',
+      'Selecciona productos y usa «Imprimir etiquetas» para sacar etiquetas con código de barras, nombre y precio.'
     ],
     process: [
       { step: 1, title: 'Crear producto en catálogo', description: 'Registra el producto con SKU, nombre, precio y unidad de medida.' },
@@ -321,13 +323,69 @@ export const ARTICLES: DocArticle[] = [
       'El stock actual refleja los movimientos procesados mediante pickings completados.',
       'Si el stock es incorrecto, verifica que todos los pickings relacionados estén en estado "Completado".',
       'Puedes editar el precio de lista sin afectar órdenes ya confirmadas.',
-      'El código de barras puede actualizarse si cambias de proveedor o presentación del producto.'
+      'El código de barras puede actualizarse si cambias de proveedor o presentación del producto.',
+      'En la sección «Proveedores» registra a quién le compras el producto, con su costo, días de entrega, cantidad mínima y SKU. Marca uno como preferido para que «Por reabastecer» lo sugiera primero.'
     ],
     relatedModules: [
       { label: 'Lista de Productos', route: '/admin/products' },
       { label: 'Pickings', route: '/admin/pickings' }
     ],
     tags: ['producto', 'detalle', 'stock', 'inventario', 'precio']
+  },
+  {
+    id: 'products-labels',
+    routePatterns: [],
+    module: 'products',
+    moduleLabel: 'Productos',
+    moduleEmoji: '📦',
+    title: 'Imprimir etiquetas de productos',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Imprime etiquetas con código de barras, nombre y precio para tu anaquel y tu punto de venta, sin otra herramienta.',
+    description: 'Desde el listado de productos eliges uno o varios, indicas cuántas copias quieres de cada uno y Flowbit arma una hoja lista para imprimir. Cada etiqueta lleva el código de barras, el nombre y el precio de venta.',
+    importance: 'Con la mercancía etiquetada, el escáner del punto de venta lee el producto al instante y no tienes que buscarlo a mano. Sirve para productos sin código de fabricante, para reetiquetar precios y para identificar anaqueles.',
+    tips: [
+      'En «Productos», marca las casillas de los productos y usa «Imprimir etiquetas» en la barra que aparece arriba. En el detalle de un producto, la opción está en el menú de los tres puntos.',
+      'Se imprime el código de barras del producto. Si no tiene, se usa su SKU. Si no tiene ninguno de los dos, Flowbit te avisa y lo deja fuera.',
+      'Un código de 13 dígitos válido (el de los empaques) se imprime como EAN-13. Cualquier otro valor se imprime como Code 128, que leen todos los escáneres del POS.',
+      'Los acentos y la ñ no caben en un código de barras: usa letras sin acento, números y guiones en el SKU (por ejemplo, CAF-500).',
+      'Entre más corto el código, más anchas salen las barras y mejor las lee el escáner. En la etiqueta térmica de 50 mm procura códigos de 12 caracteres o menos.',
+      'En el diálogo de impresión del navegador elige escala 100 % y márgenes «Ninguno». Si cambias la escala, las etiquetas no coinciden con la hoja precortada.',
+      'Haz primero una prueba en papel normal y ponla encima de la hoja de etiquetas a contraluz para comprobar que cuadra.',
+      'Flowbit recuerda el último formato que usaste en ese navegador.'
+    ],
+    process: [
+      { step: 1, title: 'Selecciona los productos', description: 'Marca las casillas en el listado de productos o abre el detalle de uno.' },
+      { step: 2, title: 'Elige formato y copias', description: 'Hoja carta 3 × 10, A4 3 × 8 o rollo térmico de 50 × 25 mm, y cuántas etiquetas de cada producto.' },
+      { step: 3, title: 'Revisa los avisos', description: 'Si algún producto no tiene código, agrégale un código de barras o un SKU.' },
+      { step: 4, title: 'Imprime', description: 'Se abre una ventana con la hoja y el diálogo de impresión.' },
+      { step: 5, title: 'Escanea en el POS', description: 'Pega la etiqueta y prueba el escáner en la terminal: el producto entra al carrito.' }
+    ],
+    faqs: [
+      {
+        question: '¿Qué impresora necesito?',
+        answer: 'Cualquiera. Con una impresora normal usa hojas de etiquetas precortadas carta o A4. Con una impresora térmica de etiquetas usa el formato de rollo 50 × 25 mm.'
+      },
+      {
+        question: '¿Puedo inventar el código de barras?',
+        answer: 'Sí, para uso interno. Usa el SKU o un código propio sin acentos. Si vas a vender en cadenas comerciales, ellas suelen pedir un código EAN registrado ante GS1.'
+      },
+      {
+        question: '¿El precio de la etiqueta se actualiza solo?',
+        answer: 'No. La etiqueta muestra el precio de venta al momento de imprimirla. Si cambias el precio, vuelve a imprimirla.'
+      },
+      {
+        question: '¿Cuántas etiquetas puedo imprimir a la vez?',
+        answer: 'Hasta 1000 por impresión. Si necesitas más, imprime por partes.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Productos', route: '/admin/products' },
+      { label: 'Terminal POS', route: '/pos' }
+    ],
+    relatedArticles: ['products-list', 'products-create'],
+    tags: ['etiquetas', 'código de barras', 'imprimir', 'EAN-13', 'Code 128', 'SKU', 'precio', 'anaquel', 'POS', 'escáner']
   },
 
   // ─── ALMACENES ────────────────────────────────────────────────────────────────
@@ -499,7 +557,9 @@ export const ARTICLES: DocArticle[] = [
       'El método de pago determina las condiciones de cobro o pago que deben respetarse.',
       'Las líneas de producto se pueden agregar, modificar o eliminar solo mientras la orden esté en Borrador.',
       'Verifica los precios antes de confirmar: no podrás cambiarlos después de la confirmación.',
-      'Usa el campo "Notas" para instrucciones especiales de entrega o condiciones particulares.'
+      'Usa el campo "Notas" para instrucciones especiales de entrega o condiciones particulares.',
+      'Los «Términos y condiciones» se llenan solos con el texto predeterminado de tu empresa (Configuración → Órdenes: términos y condiciones). Si cambias de venta a compra, cambian al texto de compras; lo que escribas tú no se reemplaza.',
+      'Al duplicar una orden se conservan los términos de la orden original, no los predeterminados.'
     ],
     fields: [
       { label: 'Socio', required: true, type: 'relation', description: 'Cliente o proveedor vinculado a esta orden.', tip: 'Busca por nombre o email; el socio debe estar registrado previamente en el catálogo.' },
@@ -507,7 +567,8 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Fecha de Entrega', required: false, type: 'date', description: 'Fecha comprometida de entrega al cliente.', tip: 'Usa esta fecha para programar el picking y coordinar con el almacén.' },
       { label: 'Método de Pago', required: false, type: 'select', description: 'Forma de pago acordada con el socio.', tip: 'Si no existe el método, créalo primero en el módulo de Métodos de Pago.' },
       { label: 'Moneda', required: false, type: 'select', description: 'Divisa en que se expresa la orden.', tip: 'Por defecto es MXN; cámbiala para clientes internacionales.' },
-      { label: 'Notas', required: false, type: 'textarea', description: 'Instrucciones especiales, referencias o condiciones particulares de esta orden.', tip: 'Documenta todo lo que el almacén y el socio necesitan saber para procesar correctamente.' }
+      { label: 'Notas', required: false, type: 'textarea', description: 'Instrucciones especiales, referencias o condiciones particulares de esta orden.', tip: 'Documenta todo lo que el almacén y el socio necesitan saber para procesar correctamente.' },
+      { label: 'Términos y condiciones', required: false, type: 'textarea', description: 'Condiciones que ve el cliente o proveedor en la orden impresa y en la cotización en línea: vigencia, anticipo, garantía, devoluciones o reglas de entrega.', tip: 'Llega precargado con el texto predeterminado de tu empresa. Edítalo solo si esta orden tiene condiciones especiales.' }
     ],
     relatedModules: [
       { label: 'Lista de Órdenes', route: '/admin/orders' },
@@ -592,13 +653,15 @@ export const ARTICLES: DocArticle[] = [
       'El botón «WhatsApp» abre el mensaje listo para enviar con el enlace.',
       'Si cambias precios o líneas después de compartir, el cliente verá la versión nueva al recargar: el enlace siempre muestra la orden actual.',
       '«Revocar enlace» invalida el enlace enviado. Si vuelves a compartir se genera uno nuevo.',
-      'El historial muestra cuándo se compartió, cuándo la abrió el cliente por primera vez y qué respondió.'
+      'El historial muestra cuándo se compartió, cuándo la abrió el cliente por primera vez y qué respondió.',
+      'Tres días antes de que venza una cotización sin respuesta, la campana la muestra en «Cotizaciones por vencer», con si el cliente ya la abrió. Es tu señal para escribirle o extender la vigencia.',
+      '¿Quieres enterarte por correo? En Sistema → Notificaciones activa «Cotización aceptada», «Cotización rechazada» y «Cotización por vencer» en el grupo «Ventas».'
     ],
     process: [
       { step: 1, title: 'Arma la cotización', description: 'Crea una orden de venta (o «Crear cotización» desde un lead) y agrega las líneas.' },
       { step: 2, title: 'Comparte el enlace', description: 'Elige la vigencia y copia el enlace o envíalo por WhatsApp.' },
       { step: 3, title: 'El cliente responde', description: 'Acepta (la orden se confirma) o rechaza indicando el motivo.' },
-      { step: 4, title: 'Recibe el aviso', description: 'La respuesta aparece en la campana; al abrir la orden se marca como vista.' },
+      { step: 4, title: 'Recibe el aviso', description: 'La respuesta aparece en la campana (y por correo si lo activaste); al abrir la orden se marca como vista.' },
       { step: 5, title: 'Surte y cobra', description: 'Sigue con «Preparar entrega» y «Registrar cobro» como en cualquier orden.' }
     ],
     faqs: [
@@ -616,7 +679,7 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Se envía algún correo?',
-        answer: 'Todavía no. El aviso llega a la campana del panel. Tú decides por qué medio mandas el enlace.'
+        answer: 'Al cliente no: tú decides por qué medio le mandas el enlace. A tu equipo sí, si lo activas en Sistema → Notificaciones: un correo cuando el cliente acepta o rechaza, y otro, una sola vez, cuando a la cotización le quedan 3 días o menos sin respuesta. Sin activarlo, los avisos llegan solo a la campana.'
       }
     ],
     relatedModules: [
@@ -625,7 +688,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Leads', route: '/admin/crm/leads' }
     ],
     relatedArticles: ['orders-detail', 'orders-create', 'crm-leads-detail'],
-    tags: ['cotización', 'presupuesto', 'enlace', 'compartir', 'aceptar', 'whatsapp', 'cliente', 'vigencia', 'propuesta']
+    tags: ['cotización', 'presupuesto', 'enlace', 'compartir', 'aceptar', 'whatsapp', 'cliente', 'vigencia', 'propuesta', 'por vencer', 'aviso', 'correo']
   },
 
   {
@@ -742,9 +805,10 @@ export const ARTICLES: DocArticle[] = [
     relatedModules: [
       { label: 'Nuevo gasto', route: '/admin/expenses/create' },
       { label: 'Categorías de gasto', route: '/admin/expense-categories' },
+      { label: 'Presupuestos de gasto', route: '/admin/expense-budgets' },
       { label: 'Estado de resultados', route: '/admin/reports/profit-loss' }
     ],
-    relatedArticles: ['expenses-create', 'expense-categories-list', 'profit-loss-report'],
+    relatedArticles: ['expenses-create', 'expense-categories-list', 'expense-budgets', 'profit-loss-report'],
     tags: ['gastos', 'egresos', 'renta', 'servicios', 'proveedores', 'comprobante', 'csv']
   },
   {
@@ -857,8 +921,89 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' },
       { label: 'Órdenes', route: '/admin/orders' }
     ],
-    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list'],
+    relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list', 'expense-budgets'],
     tags: ['estado de resultados', 'utilidad', 'pérdidas y ganancias', 'gastos', 'ingresos', 'reporte']
+  },
+  {
+    id: 'expense-budgets',
+    routePatterns: ['/admin/expense-budgets'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Presupuestos de gasto',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Define cuánto puedes gastar por categoría cada mes y entérate antes de pasarte.',
+    description: 'Cuadrícula de categorías de gasto por los doce meses del año. En cada celda capturas el presupuesto del mes y debajo ves lo ejercido (gastos pagados con IVA) con el porcentaje usado. El botón «Copiar del mes anterior» repite los montos del mes previo en el mes que elijas.',
+    importance: 'El estado de resultados te dice cuánto gastaste; el presupuesto te dice si eso estuvo bien. Con un tope por categoría sabes a mitad de mes cuánto te queda para publicidad, papelería o mantenimiento, y no te enteras de que te pasaste hasta el cierre.',
+    tips: [
+      'Lo ejercido es la misma cifra del estado de resultados: gastos en estado «Pagado», con IVA, en el mes de su fecha de pago. Captura el presupuesto también con IVA.',
+      'Verde es menos del 80 %, ámbar desde el 80 % y rojo al llegar al 100 % del presupuesto del mes.',
+      'La campana avisa al owner y a los administradores cuando una categoría llega al 80 % y otra vez al 100 % del mes en curso.',
+      'Empieza por las categorías que más se te van de las manos (publicidad, viáticos, mantenimiento); no hace falta presupuestar todas.',
+      'Captura enero, revisa los montos y usa «Copiar del mes anterior» mes por mes: en pocos clics tienes el año completo.',
+      'Para quitar un presupuesto deja la celda vacía y guarda.'
+    ],
+    process: [
+      { step: 1, title: 'Crea tus categorías', description: 'Si todavía no las tienes, da de alta renta, servicios, publicidad… en Categorías de gasto.' },
+      { step: 2, title: 'Captura los montos', description: 'Escribe el presupuesto de cada categoría en el mes que corresponde. Las celdas con cambios se marcan en azul.' },
+      { step: 3, title: 'Guarda', description: 'Pulsa «Guardar cambios». Desde ese momento el estado de resultados muestra la columna de presupuesto.' },
+      { step: 4, title: 'Da seguimiento', description: 'Revisa el porcentaje usado debajo de cada monto o en el estado de resultados, y atiende los avisos de la campana.' }
+    ],
+    faqs: [
+      { question: '¿Quién puede editar el presupuesto?', answer: 'Solo el owner y los administradores de la empresa. El resto del equipo puede consultarlo.' },
+      { question: '¿Cuentan los gastos aprobados que aún no pago?', answer: 'No. Igual que en el estado de resultados, solo cuentan los gastos pagados. Un gasto aprobado es un compromiso, todavía no sale dinero.' },
+      { question: '¿El presupuesto bloquea nuevos gastos?', answer: 'No. Es una herramienta de control: avisa, pero nunca impide registrar un gasto.' }
+    ],
+    relatedModules: [
+      { label: 'Estado de resultados', route: '/admin/reports/profit-loss' },
+      { label: 'Gastos', route: '/admin/expenses' },
+      { label: 'Categorías de gasto', route: '/admin/expense-categories' }
+    ],
+    relatedArticles: ['profit-loss-report', 'expenses-list', 'expense-categories-list'],
+    tags: ['presupuesto', 'gastos', 'control', 'tope', 'categorías', 'aviso', 'ejercido']
+  },
+  {
+    id: 'pricelists',
+    routePatterns: ['/admin/pricelists', '/admin/pricelists/create', '/admin/pricelists/:id'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Listas de precios por cliente y por volumen',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Da a cada cliente su precio y premia las compras grandes con escalones por volumen, sin cambiar el precio a mano en cada orden.',
+    description: 'Una lista de precios guarda, por producto, el precio que aplica desde cierta cantidad (por ejemplo: 1 a 9 piezas a $100, desde 10 a $90 y desde 50 a $80). La asignas a un cliente desde su ficha en Contactos, o marcas una como predeterminada para todos los clientes sin lista. Al capturar una orden de venta, la línea toma el precio de la lista en cuanto eliges el producto y lo ajusta si cambias la cantidad.',
+    importance: 'Distribuidores, mayoristas y negocios con clientes frecuentes suelen tener precios distintos para cada tipo de cliente. Sin listas, cada vendedor recuerda o calcula el precio a mano y se cuelan errores y descuentos de más. Con la lista, el precio correcto sale solo y queda igual para todo el equipo.',
+    tips: [
+      'El precio de la línea sigue este orden: lista asignada al cliente, luego la lista predeterminada de la empresa y, si ninguna tiene el producto, el precio de venta del producto.',
+      'Cada renglón es un escalón: el precio aplica desde la cantidad mínima. Si la orden lleva 25 piezas y tienes escalones desde 1, 10 y 50, se usa el de 10.',
+      'La lista sugiere, no obliga: si cambias el precio o el descuento a mano en la línea, Flowbit ya no lo sobrescribe al cambiar la cantidad.',
+      'Usa la vigencia para promociones: un escalón con fechas solo aplica en órdenes cuya fecha cae dentro de ese rango.',
+      'Solo el owner y los administradores crean listas, capturan precios y las asignan a clientes. El resto del equipo las ve aplicadas en sus órdenes.',
+      'Las listas aplican en órdenes de venta del panel. El punto de venta y la tienda en línea siguen usando el precio del producto.'
+    ],
+    process: [
+      { step: 1, title: 'Crea la lista', description: 'En Ventas / Compras › Listas de precios, pulsa «Nueva lista» y ponle un nombre como «Mayoreo».' },
+      { step: 2, title: 'Captura los precios', description: 'Dentro de la lista, pulsa «Editar precios», agrega un renglón por producto y cantidad mínima, y guarda.' },
+      { step: 3, title: 'Asígnala', description: 'Abre al cliente en Contactos y elige la lista en la tarjeta «Lista de precios». O marca la lista como predeterminada.' },
+      { step: 4, title: 'Vende', description: 'Crea una orden de venta para ese cliente: al agregar el producto, el precio sale de su lista y debajo verás de qué lista vino.' }
+    ],
+    faqs: [
+      { question: '¿Qué pasa con las órdenes que ya capturé?', answer: 'Nada. La lista solo sugiere el precio al agregar o editar una línea; las líneas guardadas conservan su precio.' },
+      { question: '¿Puedo dar un descuento en lugar de un precio fijo?', answer: 'Sí. Cada renglón tiene precio y % de descuento; la línea de la orden toma los dos. Si solo quieres descuento, deja el precio base y captura el porcentaje.' },
+      { question: '¿Un cliente puede tener dos listas?', answer: 'No. Cada cliente tiene una lista por empresa. Si quieres combinar precios, agrégalos a la misma lista.' },
+      { question: '¿Y si archivo una lista?', answer: 'Deja de aplicarse en órdenes nuevas y sus clientes vuelven a la predeterminada. Puedes restaurarla cuando quieras.' }
+    ],
+    relatedModules: [
+      { label: 'Listas de precios', route: '/admin/pricelists' },
+      { label: 'Contactos', route: '/admin/partners' },
+      { label: 'Órdenes', route: '/admin/orders' }
+    ],
+    relatedArticles: ['orders-create', 'partners-detail', 'products-list'],
+    tags: ['lista de precios', 'mayoreo', 'precio por cliente', 'descuento por volumen', 'escalones', 'tarifa']
   },
   {
     id: 'receivables-aging',
@@ -879,7 +1024,9 @@ export const ARTICLES: DocArticle[] = [
       'Cambia a «Por pagar (proveedores)» para ver tus compras pendientes de pago con la misma antigüedad.',
       'Imprime el estado de cuenta (o guárdalo como PDF) y envíalo al cliente antes de llamarle.',
       'Las cifras salen del libro de cobros: al registrar un abono en la orden, el reporte se actualiza solo.',
-      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.'
+      'Captura el «Límite de crédito» en la ficha del cliente (0 = sin límite). La ficha y las órdenes de venta muestran el badge «Vencido» con el monto atrasado y un aviso ámbar cuando el saldo abierto más la venta nueva rebasa el límite.',
+      'El badge «Vencido» también aparece en el listado de Contactos y en el selector de clientes del punto de venta: antes de venderle a crédito, revisa si ya te debe.',
+      'Si quieres que el límite de crédito sea una regla y no solo un aviso, activa «Bloquear órdenes que excedan el límite de crédito» en Configuración (solo owner o admin). Un owner o admin puede autorizar una venta puntual con «Confirmar de todos modos».'
     ],
     process: [
       { step: 1, title: 'Revisa el total vencido', description: 'Las tarjetas superiores muestran cuánto está al corriente, cuánto vencido y cuánto tiene más de 90 días.' },
@@ -906,7 +1053,11 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿El límite de crédito impide venderle a un cliente?',
-        answer: 'No. Es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+        answer: 'Por defecto no: es solo un aviso. Al capturar una venta, Flowbit suma el saldo abierto del cliente y el total de la orden; si rebasa su límite de crédito, muestra un aviso ámbar junto a los totales, pero puedes guardar y confirmar la orden. Si el owner o un admin activa «Bloquear órdenes que excedan el límite de crédito» en Configuración, esa venta ya no se puede confirmar: el sistema explica cuánto se pasa y solo un owner o admin puede autorizarla con «Confirmar de todos modos». Si el cliente tiene saldo vencido, verás además el badge «Vencido» con el monto, que abre su estado de cuenta.'
+      },
+      {
+        question: '¿El bloqueo por límite de crédito afecta al punto de venta o a las compras?',
+        answer: 'No. Solo aplica al confirmar órdenes de venta desde el panel. Los tickets del punto de venta se cobran al momento y no dejan saldo; las compras no generan cuentas por cobrar. Tampoco frena a un cliente que acepta en línea una cotización que ya le compartiste.'
       }
     ],
     relatedModules: [
@@ -916,7 +1067,50 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Reporte de ventas', route: '/admin/reports/sales' }
     ],
     relatedArticles: ['sales-report', 'orders-detail', 'partners-list'],
-    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes']
+    tags: ['cobranza', 'cuentas por cobrar', 'cuentas por pagar', 'antigüedad de saldos', 'estado de cuenta', 'cartera', 'vencido', 'proveedores', 'clientes', 'límite de crédito', 'bloqueo']
+  },
+  {
+    id: 'cash-flow-forecast',
+    routePatterns: ['/admin/reports/cash-flow'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Flujo de efectivo proyectado',
+    viewType: 'analytics',
+    level: 'intermedio',
+    isNew: true,
+    summary: '¿Te alcanza el dinero las próximas semanas? Cobros y pagos esperados, semana por semana, con el saldo que te quedaría.',
+    description: 'Proyección de las próximas 4, 8, 12 o 26 semanas a partir de lo que ya registraste: lo que te deben tus clientes en la fecha en que vence, lo que debes a proveedores, los gastos aprobados que aún no pagas y las nóminas calculadas o aprobadas por pagar. Escribes cuánto dinero tienes hoy y Flowbit calcula el saldo al cierre de cada semana, marca en rojo las semanas en que no alcanza y muestra aparte lo que ya venció.',
+    importance: 'Un negocio puede tener utilidad y aun así quedarse sin efectivo: basta una venta grande a 60 días y una quincena en medio. El estado de resultados te dice qué pasó; el flujo proyectado te avisa con semanas de anticipación para que adelantes cobros, negocies plazos o pospongas un gasto antes de que sea urgente.',
+    tips: [
+      'Escribe el saldo inicial sumando bancos y caja. No se guarda en Flowbit, solo se recuerda en tu navegador.',
+      'Captura la «Fecha de pago» en tus órdenes de venta y de compra: es la fecha en que el reporte espera el cobro o el pago. Sin ella se usa la fecha de confirmación.',
+      'Lo vencido aparece aparte y no se suma a ninguna semana, porque no sabes cuándo lo vas a cobrar. Trabájalo desde Cuentas por cobrar.',
+      'Solo cuentan los gastos en estado «Aprobado»: los borradores todavía no son un compromiso y los pagados ya salieron.',
+      'La nómina entra por su neto a pagar en la fecha de pago del periodo. Las cuotas del IMSS e INFONAVIT no se incluyen todavía.',
+      'Pulsa una semana para ver cada cobro y pago con enlace a su orden, gasto o nómina.',
+      'Exporta el CSV y compártelo con tu contador o tu banco cuando pidas una línea de crédito.'
+    ],
+    process: [
+      { step: 1, title: 'Escribe tu saldo de hoy', description: 'Suma lo que tienes en bancos y caja y escríbelo en «Saldo inicial».' },
+      { step: 2, title: 'Elige el horizonte', description: '12 semanas es un buen punto de partida; usa 4 para el día a día y 26 para planear.' },
+      { step: 3, title: 'Busca la primera semana en rojo', description: 'El aviso superior te dice cuándo el saldo quedaría negativo.' },
+      { step: 4, title: 'Actúa con tiempo', description: 'Abre las partidas de esa semana: llama a los clientes, mueve el pago a un proveedor o pospone un gasto aprobado.' }
+    ],
+    faqs: [
+      { question: '¿Por qué una venta no aparece?', answer: 'Solo cuentan las órdenes confirmadas con saldo pendiente. Los borradores, las canceladas, las archivadas, las pagadas y las condonadas no se proyectan.' },
+      { question: '¿Usa los presupuestos de gasto?', answer: 'Todavía no. Sumar el presupuesto y además los gastos aprobados contaría dos veces lo mismo. Por ahora el reporte usa solo lo que ya está aprobado.' },
+      { question: '¿Quién puede verlo?', answer: 'Solo el owner y los administradores de la empresa.' },
+      { question: '¿Qué pasa con las órdenes en otra moneda?', answer: 'Se convierten a la moneda de la empresa con el tipo de cambio de la orden, igual que en Cuentas por cobrar.' }
+    ],
+    relatedModules: [
+      { label: 'Cuentas por cobrar', route: '/admin/reports/receivables' },
+      { label: 'Gastos', route: '/admin/expenses' },
+      { label: 'Nómina', route: '/admin/payroll' },
+      { label: 'Estado de resultados', route: '/admin/reports/profit-loss' }
+    ],
+    relatedArticles: ['receivables-aging', 'profit-loss-report', 'expenses-list'],
+    tags: ['flujo de efectivo', 'liquidez', 'caja', 'proyección', 'cobros', 'pagos', 'tesorería', 'semanas']
   },
 
   // ─── PICKINGS ─────────────────────────────────────────────────────────────────
@@ -1022,7 +1216,8 @@ export const ARTICLES: DocArticle[] = [
       'Las tareas del proyecto definen el trabajo específico a realizar por el equipo.',
       'El porcentaje de avance se calcula automáticamente en base a tareas completadas.',
       'Vincula el proyecto a un socio (cliente) para mejor trazabilidad comercial.',
-      'Usa los tipos de proyecto para clasificar: Desarrollo, Consultoría, Mantenimiento, Implementación.'
+      'Usa los tipos de proyecto para clasificar: Desarrollo, Consultoría, Mantenimiento, Implementación.',
+      '¿Repites el mismo trabajo con cada cliente? Abre un proyecto parecido y elige «Usar como plantilla» en su menú: se copian sus tareas con las fechas ajustadas.'
     ],
     process: [
       { step: 1, title: 'Crear Proyecto', description: 'Define nombre, tipo, cliente, fechas y responsable del proyecto.' },
@@ -1052,9 +1247,13 @@ export const ARTICLES: DocArticle[] = [
       'El nombre del proyecto debe ser claro y único para facilitar su identificación en listados.',
       'Define las fechas de inicio y fin desde el principio, aunque sean estimadas; se pueden ajustar.',
       'El tipo de proyecto ayuda a clasificar y filtrar en reportes por categoría de servicio.',
-      'Asigna un socio (cliente) para vincular el proyecto a la relación comercial correcta.'
+      'Asigna un socio (cliente) para vincular el proyecto a la relación comercial correcta.',
+      'Con «Partir de un proyecto existente» copias las tareas de otro proyecto en lugar de capturarlas una por una.',
+      'Al cambiar la fecha de inicio, las fechas de las tareas copiadas se recorren los mismos días. Son días naturales: revisa que ninguna entrega caiga en fin de semana.',
+      'Arma un proyecto modelo con tu proceso ideal (por ejemplo, «Instalación estándar») y úsalo como punto de partida de los demás.'
     ],
     fields: [
+      { label: 'Partir de un proyecto existente', required: false, type: 'relation', description: 'Proyecto del que se copian los datos generales y las tareas con su descripción, prioridad, horas y costo estimados.', tip: 'Abre «tareas por crear» para revisar nombres, responsables y vencimientos antes de guardar.' },
       { label: 'Nombre del Proyecto', required: true, type: 'text', description: 'Nombre identificador del proyecto.', tip: 'Usa un nombre descriptivo: "Implementación ERP Empresa XYZ Q3-2024".' },
       { label: 'Tipo de Proyecto', required: false, type: 'select', description: 'Categoría del proyecto: Desarrollo, Consultoría, Mantenimiento, Implementación, etc.', tip: 'Los tipos se configuran en el catálogo de Tipos de Proyecto; crea los que necesites.' },
       { label: 'Socio / Cliente', required: false, type: 'relation', description: 'Socio para quien se realiza el proyecto (cliente).', tip: 'Vincula el proyecto al cliente para relacionarlo con órdenes y actividades CRM.' },
@@ -1063,12 +1262,17 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Fecha de Fin', required: false, type: 'date', description: 'Fecha planificada de entrega o cierre del proyecto.', tip: 'Esta fecha se usa como límite en la vista de Gantt; defínela con el cliente desde el inicio.' },
       { label: 'Descripción / Alcance', required: false, type: 'textarea', description: 'Alcance, objetivos, entregables y restricciones del proyecto.', tip: 'Documenta aquí los detalles del alcance: qué incluye, qué no incluye y criterios de aceptación.' }
     ],
+    faqs: [
+      { question: '¿Qué no se copia al partir de otro proyecto?', answer: 'El avance, las horas y los costos reales, las notas, las órdenes vinculadas, el enlace público y las tareas canceladas o archivadas. Todas las tareas nuevas quedan sin iniciar.' },
+      { question: '¿Quién queda como responsable de las tareas copiadas?', answer: 'La misma persona que en el original. Si desmarcas «Conservar el responsable de cada tarea», o esa persona ya no está entre tus contactos, queda el responsable del proyecto nuevo.' },
+      { question: '¿Cambia algo en el proyecto original?', answer: 'No. La copia es independiente: puedes editarla o archivarla sin afectar al original.' }
+    ],
     relatedModules: [
       { label: 'Lista de Proyectos', route: '/admin/projects' },
       { label: 'Tareas', route: '/admin/tasks' },
       { label: 'Socios', route: '/admin/partners' }
     ],
-    tags: ['proyecto', 'crear', 'nuevo', 'planificación', 'alcance', 'cliente']
+    tags: ['proyecto', 'crear', 'nuevo', 'planificación', 'alcance', 'cliente', 'plantilla', 'duplicar', 'copiar']
   },
   {
     id: 'projects-detail',
@@ -1084,6 +1288,7 @@ export const ARTICLES: DocArticle[] = [
       'La vista de Gantt muestra las tareas en un cronograma visual para identificar retrasos.',
       'Cambia el estado del proyecto desde el menú de opciones (Activo, Pausado, Completado).',
       'El avance se recalcula automáticamente al completar tareas; no necesitas actualizarlo manualmente.',
+      'Con «Usar como plantilla» en el menú de opciones creas un proyecto nuevo con las mismas tareas y fechas ajustadas.',
       'Agrega notas o comentarios para documentar decisiones importantes del proyecto.'
     ],
     relatedModules: [
@@ -1131,7 +1336,8 @@ export const ARTICLES: DocArticle[] = [
       'Actualiza el estado conforme avances: Pendiente → En Proceso → Completada.',
       'Agrega notas o comentarios para documentar el avance, decisiones y obstáculos encontrados.',
       'Al completar la tarea, el porcentaje de avance del proyecto se actualiza automáticamente.',
-      'Si la tarea tiene dependencias, completa primero las tareas previas relacionadas.'
+      'Si la tarea tiene dependencias, completa primero las tareas previas relacionadas.',
+      'En «Horas registradas» anota el tiempo que le dedicas: la suma reemplaza a las «Horas reales» y la barra la compara con lo estimado.'
     ],
     fields: [
       { label: 'Nombre de la Tarea', required: true, type: 'text', description: 'Descripción breve y accionable de lo que hay que hacer.', tip: 'Usa verbos de acción: "Desarrollar módulo de pagos", "Revisar propuesta con cliente XYZ".' },
@@ -1149,6 +1355,55 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Agenda', route: '/admin/agenda' }
     ],
     tags: ['tarea', 'detalle', 'estado', 'responsable', 'avance', 'prioridad']
+  },
+  {
+    id: 'project-timesheets',
+    routePatterns: ['/admin/timesheets'],
+    module: 'tasks',
+    moduleLabel: 'Tareas',
+    moduleEmoji: '✅',
+    title: 'Registro de horas (Mis horas)',
+    viewType: 'list',
+    level: 'basico',
+    isNew: true,
+    summary: 'Registra cuántas horas dedicas a cada tarea y compara lo trabajado contra lo estimado.',
+    description: 'Cada registro dice quién trabajó, en qué tarea, qué día y cuántas horas, con una descripción opcional y si el tiempo es facturable. «Mis horas» muestra tu semana de lunes a domingo en una cuadrícula tarea × día con totales por día y por tarea; en el detalle de cada tarea tienes el formulario «Registrar horas» y la lista de registros.',
+    importance: 'Sin registro de horas, las «Horas reales» de una tarea son un número que alguien escribe de memoria al final. Registrando a diario sabes, a mitad del proyecto, si una tarea va a costar más de lo estimado, cuánto tiempo es facturable al cliente y en qué se le va la semana a cada persona.',
+    tips: [
+      'Registra al terminar cada bloque de trabajo o al final del día: es más preciso que reconstruir la semana el viernes.',
+      'Las horas aceptan decimales o formato de reloj: «1.5», «1,5» y «1:30» significan lo mismo. Máximo 24 por registro.',
+      'En «Mis horas» toca una celda de la cuadrícula para llenar el formulario con esa tarea y ese día.',
+      'Cuando una tarea tiene registros, sus «Horas reales» son la suma de los registros y ya no se editan a mano. Las tareas sin registros conservan el valor capturado.',
+      'La barra de horas se pone ámbar al llegar al 80 % de lo estimado y roja al pasarse: es la señal para ajustar la estimación o hablar con el cliente.',
+      'Desmarca «Facturable» en reuniones internas, retrabajos o capacitación: así el total facturable de la semana refleja lo que puedes cobrar.',
+      'Si eres owner o admin, en «Mis horas» elige a otra persona en «Persona» para revisar su semana o registrar horas a su nombre.'
+    ],
+    process: [
+      { step: 1, title: 'Abre «Mis horas»', description: 'En el grupo Proyectos del menú. Verás la semana actual, de lunes a domingo.' },
+      { step: 2, title: 'Elige tarea, fecha y horas', description: 'Busca la tarea por su nombre o el del proyecto, confirma la fecha y escribe las horas.' },
+      { step: 3, title: 'Describe y marca si es facturable', description: 'Una línea basta: «Revisión de diseño con el cliente». Desmarca «Facturable» si no se cobra.' },
+      { step: 4, title: 'Revisa el avance', description: 'En el detalle de la tarea y del proyecto, compara las horas registradas contra las estimadas.' }
+    ],
+    fields: [
+      { label: 'Tarea', required: true, type: 'relation', description: 'Tarea del proyecto en la que trabajaste.', tip: 'En «Mis horas» la lista muestra las tareas activas que no están canceladas.' },
+      { label: 'Fecha', required: true, type: 'date', description: 'Día en que hiciste el trabajo.', tip: 'Puedes registrar días pasados; la semana cambia sola para mostrar el registro.' },
+      { label: 'Horas', required: true, type: 'number', description: 'Tiempo dedicado, mayor a 0 y de hasta 24 horas.', tip: 'Usa «0:45» para tres cuartos de hora.' },
+      { label: 'Descripción', required: false, type: 'text', description: 'Qué hiciste en ese tiempo.', tip: 'Ayuda a explicar las horas al cliente o en la revisión del proyecto.' },
+      { label: 'Facturable', required: false, type: 'boolean', description: 'Si ese tiempo se le puede cobrar al cliente. Viene marcado.', tip: 'El resumen semanal separa horas facturables y no facturables.' }
+    ],
+    faqs: [
+      { question: '¿Quién ve mis horas?', answer: 'Tú ves tus registros. El owner y los administradores de la empresa ven los de todo el equipo; los demás miembros no ven los tuyos.' },
+      { question: '¿Puedo borrar un registro?', answer: 'Puedes quitarlo con el ícono de archivo: deja de sumar en la tarea, pero queda en el historial (y en la exportación de datos).' },
+      { question: '¿Por qué ya no puedo editar las «Horas reales» de una tarea?', answer: 'Porque la tarea tiene horas registradas: desde ese momento las horas reales son la suma de los registros y Flowbit las calcula solo.' },
+      { question: '¿Calcula el costo de las horas o las factura?', answer: 'Todavía no. Por ahora registra tiempo y lo marca como facturable o no; el costo por hora y la facturación de horas no están disponibles.' }
+    ],
+    relatedModules: [
+      { label: 'Mis horas', route: '/admin/timesheets' },
+      { label: 'Tareas', route: '/admin/tasks' },
+      { label: 'Proyectos', route: '/admin/projects' }
+    ],
+    relatedArticles: ['tasks-detail', 'tasks-list', 'projects-create'],
+    tags: ['horas', 'registro de horas', 'timesheet', 'tiempo', 'facturable', 'estimado', 'semana', 'mis horas']
   },
 
   // ─── APROBACIONES ─────────────────────────────────────────────────────────────
@@ -2141,6 +2396,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Una gestión correcta del equipo garantiza que cada persona tenga el acceso apropiado y que la información sensible esté protegida. Los roles determinan las capacidades de cada miembro.',
     tips: [
       'Invita a colaboradores por email; recibirán una notificación para aceptar la invitación.',
+      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, verá la invitación en cuanto se registre y confirme ese correo.',
       'Los roles determinan los permisos: Owner > Admin > Member > Viewer.',
       'El Owner tiene control total incluyendo facturación; limita el número de Owners.',
       'Los Viewer solo pueden consultar; no pueden crear ni modificar información.',
@@ -2171,6 +2427,7 @@ export const ARTICLES: DocArticle[] = [
     tips: [
       'Puedes pertenecer a múltiples empresas con un solo login de Flowbit.',
       'Acepta solo invitaciones de empresas que reconozcas y en las que debas colaborar.',
+      'Las invitaciones llegan al correo con el que inicias sesión, no al que escribas en tu perfil. Si no ves una, pide que la envíen a ese correo.',
       'Al aceptar, la empresa aparece en tu selector de empresa del header (esquina superior).',
       'Rechazar una invitación no afecta tu cuenta ni tus otras empresas.'
     ],
@@ -2243,13 +2500,142 @@ export const ARTICLES: DocArticle[] = [
       'Si tienes varias empresas, aquí se edita la empresa en uso (la que muestra el selector del encabezado). Cambia de empresa para configurar otra.',
       'Configura la moneda predeterminada para que se use en nuevas órdenes y solicitudes.',
       'La zona horaria afecta las fechas y horarios en notificaciones y reportes.',
-      'Los datos fiscales (RFC, dirección fiscal) son necesarios para emitir documentos oficiales.'
+      'Los datos fiscales (RFC, dirección fiscal) son necesarios para emitir documentos oficiales.',
+      'En «Órdenes: términos y condiciones predeterminados» (owner o admin) escribe un texto para ventas y otro para compras. Se precargan en cada orden nueva del panel y salen en la orden impresa y en la cotización en línea. No cambian las órdenes que ya existen.'
     ],
     relatedModules: [
       { label: 'Equipo', route: '/admin/team' },
-      { label: 'Mis empresas', route: '/admin/companies' }
+      { label: 'Mis empresas', route: '/admin/companies' },
+      { label: 'Exportar datos', route: '/admin/data-export' }
     ],
-    tags: ['configuración', 'empresa', 'ajustes', 'preferencias', 'fiscal', 'RFC']
+    tags: ['configuración', 'empresa', 'ajustes', 'preferencias', 'fiscal', 'RFC', 'términos y condiciones']
+  },
+  {
+    id: 'data-export',
+    routePatterns: ['/admin/data-export'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Exportar todos los datos de la empresa',
+    viewType: 'config',
+    level: 'basico',
+    isNew: true,
+    summary: 'Con un clic descargas todos los datos de tu empresa en un ZIP de archivos CSV: tus datos son tuyos.',
+    description: 'Genera un archivo ZIP con un CSV por cada tabla de tu empresa (contactos, productos, órdenes, pagos, gastos y presupuestos, inventario y conteos físicos, CRM, proyectos, punto de venta, aprobaciones, sitio web, Recursos Humanos y, si lo pides, nómina) y un LEEME.txt que explica cada archivo y cuántas filas trae. Está en Configuración → Exportar datos.',
+    importance: 'Flowbit es software libre y no te encierra: puedes respaldar tu información, entregarla a tu contador o auditor, o llevarla a otra herramienta cuando quieras, sin pedir permiso ni pagar por ello.',
+    tips: [
+      'Solo el propietario o un administrador puede exportar todos los datos.',
+      'Los datos privados de empleados (CURP, NSS, cuentas bancarias, salarios y recibos de nómina) solo se incluyen si marcas la casilla correspondiente. Guarda ese ZIP en un lugar seguro.',
+      'Los archivos abren directo en Excel, Google Sheets o LibreOffice. Las columnas «id» y «…_id» relacionan un archivo con otro (por ejemplo, las líneas de orden con su orden).',
+      'No hay límite de 1000 filas: cada tabla se lee completa por bloques.',
+      'Si alguna tabla no se pudo leer, el ZIP se genera de todos modos y el LEEME.txt dice cuál faltó y por qué.',
+      'Haz una exportación mensual como respaldo propio, además de los respaldos de la plataforma.'
+    ],
+    process: [
+      { step: 1, title: 'Abre la exportación', description: 'Ve a Configuración y presiona «Exportar datos», o búscalo con Ctrl+K.' },
+      { step: 2, title: 'Decide si incluyes datos privados', description: 'Marca la casilla solo si necesitas la información personal y de nómina de tus empleados.' },
+      { step: 3, title: 'Descarga el ZIP', description: 'Presiona «Descargar ZIP» y espera a que termine la barra de progreso. El archivo se llama flowbit-tu-empresa-fecha.zip.' }
+    ],
+    faqs: [
+      { question: '¿Puedo volver a importar estos archivos?', answer: 'Los nombres de columna son los mismos de la base de datos, así que sirven para migrar a otra herramienta o para reimportar contactos y productos con la importación CSV.' },
+      { question: '¿Un miembro del equipo puede llevarse los datos?', answer: 'No. La página solo funciona para propietarios y administradores, y la base de datos aplica las mismas reglas de acceso que en el resto del panel.' },
+      { question: '¿Hay algo que no venga en el ZIP?', answer: 'Solo lo que no conviene o no sirve llevarse: contraseñas y NIP (el NIP de cada empleado en el kiosco, el token del kiosco y la contraseña de tu correo SMTP), los resúmenes que Flowbit recalcula solos (como la existencia por almacén, que sale del kardex) y las visitas anónimas de la tienda y del blog. Los archivos subidos (imágenes, adjuntos) vienen como registros, sin el archivo.' }
+    ],
+    relatedModules: [
+      { label: 'Exportar datos', route: '/admin/data-export' },
+      { label: 'Configuración', route: '/admin/settings' }
+    ],
+    relatedArticles: ['settings'],
+    tags: ['exportar', 'respaldo', 'backup', 'zip', 'csv', 'portabilidad', 'migrar', 'datos', 'descargar']
+  },
+  {
+    id: 'audit-log',
+    routePatterns: ['/admin/audit-log'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Bitácora de auditoría: quién cambió qué y cuándo',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Flowbit guarda quién creó, cambió o borró cada orden, pago, producto, gasto y nómina, con el valor de antes y el de después.',
+    description: 'La bitácora registra sola cada alta, cambio y borrado en órdenes, pagos de órdenes, productos, gastos, salarios, periodos de nómina y datos privados de empleados. De cada cambio guarda quién lo hizo, cuándo y qué campos cambiaron (antes → después). La consultas completa en Sistema → Bitácora de auditoría, y la de un solo registro en la sección «Historial de cambios» al final de la orden, el producto o el gasto.',
+    importance: 'Cuando un precio, un pago o un salario no cuadra, la pregunta siempre es «¿quién lo cambió?». Con la bitácora la respuesta está a dos clics, sin depender de la memoria del equipo. También es la evidencia que piden un contador o un auditor.',
+    tips: [
+      'Solo el propietario y los administradores ven la bitácora. Un miembro del equipo no la ve ni puede borrarla: nadie la edita desde el panel.',
+      'La CURP, el NSS, la CLABE, la cuenta bancaria, la fecha de nacimiento y las notas de RR. HH. se registran como «cambió (dato protegido)», nunca con su valor.',
+      'Un cambio marcado como «automático» lo hizo el sistema: un pago con tarjeta de la tienda en línea, una tarea programada o un recálculo de la base.',
+      'Los cambios de existencias y de costo promedio no aparecen aquí: el libro de movimientos de inventario ya los registra con su origen.',
+      'Archivar y restaurar se muestran con esas palabras. Así distingues un registro archivado de uno borrado.',
+      'Filtra por tipo de registro y por fechas para encontrar rápido un cambio. La vista muestra los 200 más recientes del filtro.',
+      'La bitácora empieza a contar desde que se activa: los cambios anteriores no aparecen.'
+    ],
+    process: [
+      { step: 1, title: 'Abre la bitácora', description: 'Ve a Sistema → Bitácora de auditoría, o búscala con Ctrl+K.' },
+      { step: 2, title: 'Filtra', description: 'Elige el tipo de registro (orden, producto, gasto…), la acción y el rango de fechas.' },
+      { step: 3, title: 'Revisa el cambio', description: 'Cada renglón dice quién, qué hizo y cuándo, con los campos que cambiaron. Presiona el nombre del registro para abrirlo.' },
+      { step: 4, title: 'Historial de un registro', description: 'Dentro de una orden, un producto o un gasto, abre «Historial de cambios» al final de la página para ver solo los suyos.' }
+    ],
+    faqs: [
+      { question: '¿Puedo borrar o corregir un renglón de la bitácora?', answer: 'No. La bitácora no se edita desde el panel ni desde la API: así sirve como evidencia. Si un dato quedó mal, corrígelo en el registro y la bitácora guardará también esa corrección.' },
+      { question: '¿Hace más lento guardar una orden?', answer: 'No de forma perceptible: cada cambio agrega un renglón pequeño, solo con los campos que cambiaron. Y si la bitácora fallara, la orden se guarda de todos modos.' },
+      { question: '¿Se incluye en la exportación de datos?', answer: 'Sí, en Exportar datos, junto con los datos privados de nómina, porque puede contener salarios. Solo se descarga si marcas esa casilla.' }
+    ],
+    relatedModules: [
+      { label: 'Bitácora de auditoría', route: '/admin/audit-log' },
+      { label: 'Exportar datos', route: '/admin/data-export' },
+      { label: 'Equipo', route: '/admin/team' }
+    ],
+    relatedArticles: ['data-export', 'settings'],
+    tags: ['auditoría', 'bitácora', 'historial', 'cambios', 'quién cambió', 'seguridad', 'trazabilidad', 'log']
+  },
+  {
+    id: 'email-notifications',
+    routePatterns: ['/admin/notifications'],
+    module: 'core',
+    moduleLabel: 'General',
+    moduleEmoji: '🏠',
+    title: 'Notificaciones por correo',
+    viewType: 'config',
+    level: 'basico',
+    isNew: true,
+    summary: 'Recibe un correo cada vez que entra un cobro, un cliente responde una cotización, llega una solicitud de aprobación o se registra un gasto, con un botón que abre el registro en Flowbit.',
+    description: 'Activa avisos por correo para tu empresa y elige qué eventos los generan: cotizaciones aceptadas, rechazadas o por vencer, cobros de clientes, pagos a proveedores, solicitudes de aprobación enviadas o resueltas, gastos registrados y gastos pagados. Los correos llegan al correo de la empresa o a la lista de destinatarios que definas, y cada uno trae el botón «Ver en Flowbit» que abre la orden, la solicitud o el gasto. Está en Sistema → Notificaciones.',
+    importance: 'No todos en la empresa entran al panel a diario. Con los avisos por correo el dueño se entera de cada cobro sin abrir Flowbit, un aprobador ve la solicitud en su bandeja aunque no revise la campana, y los gastos no pasan desapercibidos.',
+    tips: [
+      'Lo más fácil es dejar el «Servidor de Flowbit»: no hay que configurar nada y las respuestas a los avisos llegan al correo de tu empresa.',
+      'El servidor de Flowbit tiene un tope diario de correos por empresa. Si tu empresa genera muchos avisos, usa tu propio servidor (SMTP) y no tendrás ese límite.',
+      'Con Gmail necesitas una «contraseña de aplicación» (requiere verificación en dos pasos). Tu contraseña normal de Gmail no funciona.',
+      'Deja vacía la lista de destinatarios para usar el correo de la empresa (Configuración de Empresa). Si escribes correos, solo llegan a esos.',
+      'Usa «Enviar correo de prueba» después de configurar: si algo falla, el mensaje dice qué revisar (usuario, contraseña, puerto o cifrado).',
+      'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
+      'En «Ventas», «Cotización aceptada» te avisa que una venta quedó confirmada y toca surtir y cobrar. «Cotización por vencer» llega una sola vez, cuando a una cotización compartida sin respuesta le quedan 3 días o menos.',
+      'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
+      'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».',
+      'Los avisos los firma Bit, el mismo asistente del manual: cada correo trae un saludo según lo que pasó, el resumen del registro y el botón para abrirlo.',
+      '¿Alguien no recibió un aviso o lo borró? Abre la orden, la solicitud o el gasto y elige «Reenviar notificación» en el menú de opciones. Sale al momento a los destinatarios actuales.'
+    ],
+    process: [
+      { step: 1, title: 'Abre Notificaciones', description: 'Ve a Sistema → Notificaciones, o búscalo con Ctrl+K. Solo el propietario o un administrador lo ven.' },
+      { step: 2, title: 'Actívalas y elige eventos', description: 'Enciende «Avisos por correo» y marca los eventos que quieres recibir.' },
+      { step: 3, title: 'Revisa destinatarios', description: 'Deja vacío para usar el correo de la empresa, o escribe hasta 10 correos separados por coma.' },
+      { step: 4, title: 'Elige el servidor', description: 'Servidor de Flowbit (sin configurar nada) o tu propio SMTP: elige tu proveedor (Gmail, Outlook, Zoho, Brevo, Resend), escribe usuario, contraseña y remitente.' },
+      { step: 5, title: 'Guarda y prueba', description: 'Presiona «Guardar» y luego «Enviar correo de prueba». Revisa tu bandeja de entrada y la de spam.' }
+    ],
+    faqs: [
+      { question: '¿Cuánto tarda en llegar un aviso?', answer: 'Los avisos se envían en tandas cada pocos minutos. El correo de prueba sale al momento.' },
+      { question: '¿Dónde queda mi contraseña SMTP?', answer: 'Se guarda cifrada en el servidor y nunca vuelve a mostrarse, ni a ti ni a tu equipo. Para cambiarla, escribe una nueva.' },
+      { question: '¿Por qué el aviso dice «Omitido»?', answer: 'No había destinatarios (la empresa no tiene correo y la lista está vacía) o se alcanzó el tope diario del servidor de Flowbit. Corrige el motivo y presiona «Reintentar».' },
+      { question: 'El enlace abre otra empresa', answer: 'El botón «Ver en Flowbit» cambia solo a la empresa correcta si tienes varias. Si no tienes acceso a esa empresa, verás tu empresa en uso.' },
+      { question: '¿Cómo reenvío un aviso?', answer: 'En el detalle de la orden, la solicitud o el gasto, abre el menú de opciones y elige «Reenviar notificación». Solo lo ven el propietario y los administradores. Se reenvía el último aviso del registro, marcado como «Reenvío», hasta 3 veces por hora.' },
+      { question: '¿Por qué no veo «Reenviar notificación»?', answer: 'Solo aparece para el propietario o un administrador, y cuando el registro ya pudo generar avisos: una orden confirmada o una solicitud ya enviada. Si el registro nunca tuvo aviso (por ejemplo, el evento estaba apagado), Flowbit te lo dirá al intentarlo.' }
+    ],
+    relatedModules: [
+      { label: 'Notificaciones', route: '/admin/notifications' },
+      { label: 'Configuración', route: '/admin/settings' }
+    ],
+    relatedArticles: ['settings'],
+    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos', 'reenviar', 'bit', 'cotizaciones', 'ventas']
   },
 
   // ─── MULTIEMPRESA ─────────────────────────────────────────────────────────────
@@ -2264,7 +2650,7 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Con una sola cuenta puedes llevar varias empresas, cada una con sus propios datos, y cambiar entre ellas desde el encabezado.',
-    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión y entras a su configuración o a su equipo. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
+    description: '«Mis empresas» reúne todas las empresas en las que trabajas: las que creaste y las que te invitaron. Desde ahí creas una empresa nueva, eliges en cuál trabajar, marcas la que se abre al iniciar sesión, entras a su configuración o a su equipo, sales de las que ya no usas y archivas las propias que no necesitas. Cada empresa es independiente: contactos, productos, órdenes, inventario, tienda, sitio web, empleados y nómina no se comparten entre empresas.',
     importance: 'Si tienes más de un negocio, o llevas la administración de varios clientes, no necesitas una cuenta por cada uno. Entras una vez y cambias de empresa en un clic, sin riesgo de mezclar información.',
     tips: [
       'El selector de empresa del encabezado también tiene los accesos «Mis empresas» y «Nueva empresa».',
@@ -2273,7 +2659,9 @@ export const ARTICLES: DocArticle[] = [
       'Una empresa nueva empieza vacía. Al entrar verás «Primeros pasos» en el dashboard para configurarla.',
       'Al crear una empresa quedas como propietario. Invita a tu equipo desde Equipo: cada empresa tiene sus propios miembros y roles.',
       'Puedes tener hasta 10 empresas propias. Las empresas a las que te invitan no cuentan para ese límite.',
-      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.'
+      'Configuración siempre muestra la empresa en uso. Revisa el nombre en el encabezado antes de editar.',
+      '¿Creaste una empresa de prueba? Archívala: desaparece del selector y libera un lugar de tu límite, sin borrar nada. La restauras desde la sección «Archivadas».',
+      'Si te invitaron a una empresa y ya no colaboras con ella, pulsa «Salir». Para volver, alguien del equipo tiene que invitarte de nuevo.'
     ],
     fields: [
       { label: 'Nombre', required: true, type: 'text', description: 'Nombre con el que identificas la empresa (2 a 120 caracteres). Aparece en el selector del encabezado.' },
@@ -2301,7 +2689,15 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Puedo eliminar una empresa?',
-        answer: 'Todavía no desde el panel. Si creaste una empresa por error, simplemente no la uses; no afecta a las demás.'
+        answer: 'Puedes archivarla, si eres propietario. Una empresa archivada desaparece del selector para todo su equipo y deja de contar para tu límite de 10, pero sus datos se conservan: la restauras en un clic desde «Archivadas». No se borra definitivamente para que nadie pierda información por error.'
+      },
+      {
+        question: '¿Cómo salgo de una empresa a la que me invitaron?',
+        answer: 'En Mis empresas pulsa «Salir» en la tarjeta de esa empresa. Si eres el único propietario no podrás salir: primero da el rol de propietario a otra persona en Equipo, o archiva la empresa.'
+      },
+      {
+        question: '¿Por qué no veo los botones «Salir» y «Archivar»?',
+        answer: 'Aparecen cuando tienes más de una empresa activa. Flowbit no te deja sin ninguna empresa: crea o restaura otra antes.'
       },
       {
         question: '¿Qué diferencia hay entre «En uso» y «Predeterminada»?',
@@ -2314,7 +2710,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Equipo', route: '/admin/team' }
     ],
     relatedArticles: ['settings'],
-    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector']
+    tags: ['multiempresa', 'empresas', 'nueva empresa', 'crear empresa', 'cambiar de empresa', 'sucursal', 'negocios', 'predeterminada', 'selector', 'archivar empresa', 'salir de empresa', 'restaurar']
   },
 
   // ─── MANUAL ───────────────────────────────────────────────────────────────────
@@ -2921,8 +3317,68 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Métodos de pago', route: '/admin/payment-methods' },
       { label: 'Órdenes', route: '/admin/orders' }
     ],
-    relatedArticles: ['storefront-settings', 'storefront-fulfillment', 'payment-methods-list'],
+    relatedArticles: ['storefront-settings', 'storefront-fulfillment', 'payment-methods-list', 'storefront-payment-events'],
     tags: ['stripe', 'tarjeta', 'pago', 'pasarela', 'cobro', 'checkout', 'webhook', 'seguridad']
+  },
+  {
+    id: 'storefront-payment-events',
+    routePatterns: [],
+    module: 'storefront',
+    moduleLabel: 'Tienda en línea',
+    moduleEmoji: '🛍️',
+    title: 'Pagos en línea: ¿funciona mi webhook de Stripe?',
+    viewType: 'config',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Revisa en Ajustes de tienda cada evento de Stripe que recibió tu tienda y descubre en segundos si el webhook está fallando.',
+    description: 'La sección «Pagos en línea» de Ajustes de tienda muestra los últimos eventos de Stripe que procesó tu tienda: el aviso del webhook y la verificación que se hace cuando el cliente regresa del pago. Cada renglón dice qué orden tocó, por cuánto y con qué resultado.',
+    importance: 'Un webhook mal configurado no avisa: los pagos se siguen confirmando cuando el cliente regresa a la tienda, pero el que cierra la pestaña deja la orden sin pagar y te enteras días después. Con la bitácora lo detectas el mismo día y sabes exactamente qué corregir.',
+    tips: [
+      'Después de configurar el webhook, haz una compra de prueba: debe aparecer un renglón «Webhook de Stripe» con resultado «Pago registrado» o «Ya estaba pagada».',
+      'Si solo ves renglones «Regreso del cliente» y nunca del webhook, Stripe no está llegando a Flowbit: revisa la URL del endpoint en Stripe → Developers → Webhooks.',
+      '«La firma no coincide» casi siempre es un signing secret de otro modo (prueba vs. producción) o de otro endpoint: copia de nuevo el whsec_ del endpoint correcto.',
+      '«Ya estaba pagada» es normal: el webhook y el regreso del cliente llegan casi juntos y el pago se registra una sola vez.',
+      'Usa el filtro «Error» una vez por semana: si aparece algo, Stripe reintentará los eventos que fallaron, pero conviene saber por qué.',
+      'El aviso «Webhook sin eventos en 7 días» es normal si no vendiste con tarjeta esa semana; si sí vendiste, es señal de que el webhook dejó de llegar.'
+    ],
+    fields: [
+      { label: 'Fecha', required: false, type: 'date', description: 'Cuándo procesó Flowbit el evento.' },
+      { label: 'Evento', required: false, type: 'text', description: 'Tipo de evento de Stripe (pago completado, pago diferido acreditado) o «Verificación al regresar», y quién lo registró: el webhook o el regreso del cliente.' },
+      { label: 'Orden', required: false, type: 'relation', description: 'La orden de tu tienda a la que corresponde el pago, con enlace a su detalle.' },
+      { label: 'Monto', required: false, type: 'number', description: 'El monto que reportó Stripe para la sesión de pago.' },
+      { label: 'Resultado', required: false, type: 'select', description: 'Pago registrado, Ya estaba pagada, Ignorado o Error, con el motivo cuando aplica.', tip: 'Filtra por resultado con los botones sobre la tabla.' }
+    ],
+    process: [
+      { step: 1, title: 'Abre', description: 'Ajustes de tienda → Pagos en línea.' },
+      { step: 2, title: 'Revisa el aviso', description: 'Funcionando, sin eventos o con error.' },
+      { step: 3, title: 'Filtra', description: 'Busca los eventos con «Error».' },
+      { step: 4, title: 'Corrige', description: 'Ajusta URL o signing secret en Stripe.' },
+      { step: 5, title: 'Comprueba', description: 'Compra de prueba y «Actualizar».' }
+    ],
+    faqs: [
+      {
+        question: '¿Se guardan los datos de la tarjeta o el mensaje completo de Stripe?',
+        answer: 'No. Solo se guarda el tipo de evento, el identificador de la sesión de pago, la orden, el monto, el resultado y el motivo. Nada de tarjeta ni del contenido completo del aviso.'
+      },
+      {
+        question: '¿Por cuánto tiempo se conservan los eventos?',
+        answer: '90 días. Los más antiguos se borran solos cuando llega un evento nuevo de tu tienda.'
+      },
+      {
+        question: '¿Quién puede ver esta sección?',
+        answer: 'Solo el owner y los admin de la empresa. Los miembros no la ven.'
+      },
+      {
+        question: 'Veo «Evento sin verificar» con error. ¿Me están atacando?',
+        answer: 'Casi siempre es un signing secret equivocado o faltante: Stripe sí llega, pero Flowbit no puede comprobar la firma y no aplica nada. Si el secreto es correcto, es un aviso que no vino de tu cuenta de Stripe y se descartó sin tocar ninguna orden.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Ajustes de tienda', route: '/admin/storefront' },
+      { label: 'Órdenes', route: '/admin/orders' }
+    ],
+    relatedArticles: ['storefront-stripe', 'storefront-settings', 'storefront-fulfillment'],
+    tags: ['stripe', 'webhook', 'pagos', 'bitácora', 'eventos', 'diagnóstico', 'tarjeta']
   },
   {
     id: 'storefront-analytics',
@@ -3779,14 +4235,16 @@ export const ARTICLES: DocArticle[] = [
     level: 'basico',
     isNew: true,
     summary: 'Qué productos pedir, cuánto y a qué proveedor, con las órdenes de compra listas en borrador en un clic.',
-    description: 'Lista los productos cuyo disponible (existencia menos lo reservado para entregas) está por debajo del mínimo, calcula cuánto pedir para volver al máximo y agrupa todo por proveedor habitual para crear las órdenes de compra.',
+    description: 'Lista los productos cuyo disponible (existencia menos lo reservado para entregas) está por debajo del mínimo, calcula cuánto pedir para volver al máximo y agrupa todo por el proveedor elegido en cada producto (el preferido o el más barato) para crear las órdenes de compra.',
     importance: 'Saber que algo se está agotando no basta: hay que decidir cuánto pedir y a quién. Esta vista hace esa cuenta por ti y te deja las órdenes de compra en borrador, así reabasteces en minutos y no al día siguiente de quedarte sin producto.',
     tips: [
       'Solo aparecen productos con stock mínimo capturado. Si falta alguno, define su mínimo en la ficha del producto.',
       'El disponible descuenta lo reservado: una entrega preparada que aún no sale ya cuenta como vendida.',
       'La cantidad sugerida repone hasta el stock máximo. Sin máximo, repone hasta el doble del mínimo.',
-      'Asigna el proveedor habitual en cada producto: los productos sin proveedor se muestran aparte y no entran en ninguna orden.',
-      'Las órdenes se crean en borrador con el costo del producto como precio. Revísalas y ajusta precios antes de confirmarlas.',
+      'Registra los proveedores en la sección «Proveedores» de cada producto: los productos sin proveedor se muestran aparte y no entran en ninguna orden.',
+      'Si un producto tiene varios proveedores, se sugiere el preferido o, si no hay, el de menor costo. Cámbialo en el selector de la línea y el producto pasa a la orden de ese proveedor.',
+      'El costo y la cantidad mínima de compra salen del proveedor elegido; si no capturaste su costo, se usa el del producto.',
+      'Las órdenes se crean en borrador. Revisa precios y cantidades antes de confirmarlas.',
       'Usa «Marcar todos» o «Quitar todos» por proveedor para decidir qué pedir hoy y qué dejar para después.'
     ],
     process: [
@@ -3811,7 +4269,11 @@ export const ARTICLES: DocArticle[] = [
       },
       {
         question: '¿Por qué un producto no aparece en ninguna orden?',
-        answer: 'Porque no tiene proveedor habitual. Ábrelo con el enlace «Asignar», captura su proveedor y vuelve a esta vista.'
+        answer: 'Porque no tiene proveedor. Ábrelo con el enlace «Asignar», agrega su proveedor en la sección «Proveedores» y vuelve a esta vista.'
+      },
+      {
+        question: '¿Cómo comparo proveedores de un mismo producto?',
+        answer: 'En la ficha del producto, sección «Proveedores», captura el costo, los días de entrega, la cantidad mínima y el SKU de cada uno. Aquí verás el selector con costo y entrega de cada proveedor para decidir a quién comprar.'
       }
     ],
     relatedModules: [
@@ -3820,7 +4282,108 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Productos', route: '/admin/products' }
     ],
     relatedArticles: ['inventory-report', 'orders-detail', 'products-detail'],
-    tags: ['reabastecimiento', 'compras', 'orden de compra', 'proveedor', 'stock mínimo', 'inventario', 'surtir']
+    tags: ['reabastecimiento', 'compras', 'orden de compra', 'proveedor', 'varios proveedores', 'costo de proveedor', 'stock mínimo', 'inventario', 'surtir']
+  },
+  {
+    id: 'inventory-count',
+    routePatterns: ['/admin/inventory/counts', '/admin/inventory/counts/:id'],
+    module: 'pickings',
+    moduleLabel: 'Pickings / Movimientos',
+    moduleEmoji: '🚚',
+    title: 'Conteo físico de inventario',
+    viewType: 'scan',
+    level: 'basico',
+    isNew: true,
+    summary: 'Cuenta tu almacén desde el celular, ve las diferencias en unidades y en dinero, y ajusta todo en un solo paso.',
+    description: 'Un conteo toma una foto de la existencia de cada producto del almacén al iniciar. Tú capturas lo que cuentas, buscando por nombre o escaneando el código, y el sistema compara contra esa foto. Al aplicar, cada diferencia se registra como ajuste en el libro de inventario.',
+    importance: 'Tarde o temprano el sistema y el estante dejan de coincidir: mermas, errores de captura o robos. Contar en papel y luego ajustar producto por producto es lento y propenso a errores. El conteo guiado lo hace en un flujo y deja rastro de cada diferencia, con su costo.',
+    tips: [
+      'La existencia esperada se congela al iniciar. Puedes seguir vendiendo mientras cuentas: esas ventas no se pierden al aplicar.',
+      'Con un lector de códigos de barras, escanea en el buscador: la línea del producto se selecciona sola y solo escribes la cantidad.',
+      'Usa «✓ Igual» cuando lo contado coincide con lo esperado: ahorra teclear en los productos que cuadran.',
+      'Haz conteos cíclicos por categoría: una categoría por semana es más fácil que cerrar la tienda un día para contar todo.',
+      'Varias personas pueden capturar en el mismo conteo desde su celular. Solo un owner o admin lo aplica.',
+      'Marca «Tratar los productos sin contar como 0» solo si recorriste todo el almacén. Si no, los productos sin capturar quedan igual.',
+      'Revisa el filtro «Con diferencia» antes de aplicar: una diferencia grande suele ser un error de conteo, no de inventario.',
+      '¿Cuentas en papel? Imprime la «Hoja de conteo»: sale sin la existencia esperada para que nadie cuente «hacia el número». Anota y captura después.',
+      'Al terminar, imprime el «Reporte de diferencias» y fírmalo con quien autorizó: queda como respaldo de mermas para tu contador o auditoría.'
+    ],
+    process: [
+      { step: 1, title: 'Inicia', description: 'Elige almacén y, si quieres, una categoría.' },
+      { step: 2, title: 'Cuenta', description: 'Busca o escanea y captura cantidades.' },
+      { step: 3, title: 'Revisa', description: 'Filtra las diferencias y recuenta las dudosas.' },
+      { step: 4, title: 'Aplica', description: 'Un owner o admin registra los ajustes.' }
+    ],
+    wizard: {
+      id: 'wz-inventory-count',
+      title: 'Haz tu primer conteo físico',
+      description: 'De la foto del sistema al inventario cuadrado en cuatro pasos.',
+      estimatedMinutes: 20,
+      steps: [
+        {
+          id: 'start',
+          title: 'Inicia el conteo',
+          description: 'En Conteo físico pulsa «Nuevo conteo», elige el almacén y, si solo vas a contar una parte, la categoría.',
+          action: { label: 'Abrir conteo físico', route: '/admin/inventory/counts' },
+          checklist: ['Almacén elegido', 'Categoría (opcional) para un conteo parcial'],
+          tip: 'Cada almacén admite un conteo en curso a la vez, para no ajustar dos veces lo mismo.'
+        },
+        {
+          id: 'count',
+          title: 'Cuenta y captura',
+          description: 'Recorre el almacén. Para cada producto, búscalo o escanea su código y escribe la cantidad que encontraste. Enter guarda.',
+          checklist: ['Productos que cuadran marcados con «✓ Igual»', 'Cantidades capturadas en los demás'],
+          tip: 'Abre el mismo conteo en el celular de cada persona para contar en paralelo.'
+        },
+        {
+          id: 'review',
+          title: 'Revisa las diferencias',
+          description: 'Usa el filtro «Con diferencia». Recuenta los productos con diferencias grandes o de mucho valor antes de aplicar.',
+          checklist: ['Diferencias grandes recontadas', 'Productos «Sin contar» revisados'],
+          warning: 'Si marcas «Tratar los productos sin contar como 0», todo lo que no capturaste se da de baja.'
+        },
+        {
+          id: 'apply',
+          title: 'Aplica los ajustes',
+          description: 'Un owner o admin pulsa «Aplicar ajustes». Cada diferencia queda en el libro de inventario con el folio del conteo y su costo.',
+          action: { label: 'Ver el inventario', route: '/admin/inventory' },
+          tip: 'Abre la trazabilidad de un producto para ver el ajuste con la referencia CNT-…'
+        }
+      ]
+    },
+    faqs: [
+      {
+        question: '¿Qué pasa si vendo mientras cuento?',
+        answer: 'Nada se pierde. La diferencia se calcula contra la existencia del inicio del conteo y se suma a la existencia de hoy. Si había 100, contaste 97 y vendiste 5 mientras contabas, el almacén queda en 92.'
+      },
+      {
+        question: '¿Con qué costo se valoran las diferencias?',
+        answer: 'Con el costo promedio de cada producto al iniciar el conteo. Los sobrantes entran al inventario con ese costo y los faltantes salen al promedio vigente, igual que cualquier ajuste.'
+      },
+      {
+        question: '¿Por qué un faltante dice «Se ajustará hasta 0»?',
+        answer: 'Porque salió mercancía durante el conteo y hoy hay menos de lo que faltaría descontar. El sistema nunca deja un almacén en negativo: ajusta solo hasta cero.'
+      },
+      {
+        question: '¿Por qué la hoja de conteo no muestra cuánto debería haber?',
+        answer: 'Para no influir en quien cuenta: si ve el número esperado, tiende a confirmarlo sin contar bien. Si de verdad lo necesitas, marca «Incluir existencia esperada» antes de imprimir.'
+      },
+      {
+        question: '¿Puedo deshacer un conteo aplicado?',
+        answer: 'No. El libro de inventario es inmutable. Si algo quedó mal, haz otro conteo de esos productos o un ajuste manual con su motivo.'
+      },
+      {
+        question: '¿Quién puede capturar y quién puede aplicar?',
+        answer: 'Cualquier persona del equipo puede capturar cantidades. Aplicar o cancelar un conteo lo hace un owner o admin.'
+      }
+    ],
+    relatedModules: [
+      { label: 'Inventario', route: '/admin/inventory' },
+      { label: 'Almacenes', route: '/admin/warehouses' },
+      { label: 'Productos', route: '/admin/products' }
+    ],
+    relatedArticles: ['inventory-report', 'inventory-traceability', 'pickings-scan'],
+    tags: ['conteo', 'conteo físico', 'inventario físico', 'toma de inventario', 'auditoría', 'ajuste', 'merma', 'diferencias', 'escáner', 'código de barras']
   },
   {
     id: 'inventory-traceability',

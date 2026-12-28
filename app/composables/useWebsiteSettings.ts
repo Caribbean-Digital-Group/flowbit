@@ -1,5 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteSettingsRow, WebsiteSettingsUpdate } from '~/types/website.types'
+import type { WebsiteSettingsRow, WebsiteSettingsUpdate } from '~/types/website.types'
 
 export interface WebsiteAdminStats {
   pages_published: number
@@ -22,7 +21,7 @@ export interface WebsiteAdminStats {
  * El cast del cliente es temporal hasta regenerar database.types.ts.
  */
 export const useWebsiteSettings = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getByCompany = async (companyId: string): Promise<WebsiteSettingsRow | null> => {
@@ -37,12 +36,12 @@ export const useWebsiteSettings = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo cargar la configuración del sitio.')
       return null
     }
-    return data
+    return data ? toWebsiteSettingsRow(data) : null
   }
 
   const initialize = async (companyId: string): Promise<{ status: string } | null> => {
     if (!companyId) return null
-    const { data, error } = await supabase.rpc('initialize_website' as never, { p_company_id: companyId } as never)
+    const { data, error } = await supabase.rpc('initialize_website', { p_company_id: companyId })
     if (error) {
       console.error('Error initializing website:', error)
       lastError.value = websiteErrorMessage(error, 'No se pudo crear el sitio.')
@@ -66,12 +65,12 @@ export const useWebsiteSettings = () => {
       return null
     }
     lastError.value = null
-    return data
+    return data ? toWebsiteSettingsRow(data) : null
   }
 
   const getStats = async (companyId: string): Promise<WebsiteAdminStats | null> => {
     if (!companyId) return null
-    const { data, error } = await supabase.rpc('get_website_admin_stats' as never, { p_company_id: companyId } as never)
+    const { data, error } = await supabase.rpc('get_website_admin_stats', { p_company_id: companyId })
     if (error) {
       console.error('Error fetching website stats:', error)
       return null

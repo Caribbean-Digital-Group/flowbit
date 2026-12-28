@@ -40,10 +40,12 @@ useSeoMeta({
   twitterDescription: () => feature.value?.seoDescription
 })
 
-// unhead 2 quitó `keywords` de useSeoMeta: va como meta normal
+// `keywords` ya no está en useSeoMeta (unhead v3): va como meta normal.
+const keywordsContent = computed(() => feature.value?.keywords.join(', ') ?? '')
+
 useHead({
-  meta: [{ name: 'keywords', content: () => feature.value?.keywords.join(', ') }],
   link: [{ rel: 'canonical', href: canonical }],
+  meta: [{ name: 'keywords', content: keywordsContent }],
   script: [
     {
       type: 'application/ld+json',

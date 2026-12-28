@@ -810,7 +810,7 @@ const formatCurrency = (value: number): string => {
         </div>
       </div>
 
-      <!-- Crédito del cliente: badge «Vencido» y aviso de límite (solo aviso, no bloquea).
+      <!-- Crédito del cliente: badge «Vencido» y aviso de límite (el bloqueo opcional lo aplica post_order, TRY-45).
            Una orden en borrador aún no está en el saldo abierto, así que se suma su total;
            una confirmada ya está incluida en el saldo y no se vuelve a sumar. -->
       <div v-if="showCreditStatus" class="flex justify-end mt-4">
@@ -1192,6 +1192,8 @@ const formatCurrency = (value: number): string => {
                   :order-type="formData.order_type"
                   :catalog-tax-fallback="formData.tax_rate"
                   :price-includes-tax="formData.tax_included"
+                  :partner-id="formData.partner_id"
+                  :price-date="formData.order_date"
                 />
               </div>
 

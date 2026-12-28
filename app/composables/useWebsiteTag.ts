@@ -1,9 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteTagRow, WebsiteTagUpdate } from '~/types/website.types'
+import type { WebsiteTagRow, WebsiteTagUpdate } from '~/types/website.types'
 
 /** Etiquetas del blog (website_tag). Se crean también al vuelo desde el editor de posts. */
 export const useWebsiteTag = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string): Promise<WebsiteTagRow[]> => {

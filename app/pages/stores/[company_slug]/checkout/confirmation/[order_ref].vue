@@ -256,7 +256,7 @@ useHead(() => ({
           <div>
             <span class="sf-subtle">Fecha:</span>
             <span class="font-medium sf-text-strong ml-1">
-              {{ new Date(order.order_date).toLocaleDateString('es-MX', { day: 'numeric', month: 'long', year: 'numeric' }) }}
+              {{ formatCalendarDate(order.order_date, { day: 'numeric', month: 'long', year: 'numeric' }) }}
             </span>
           </div>
           <div>

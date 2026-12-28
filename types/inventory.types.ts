@@ -1,32 +1,35 @@
 /**
- * Tipos del módulo de trazabilidad de inventario.
+ * Alias de dominio del módulo de inventario sobre los tipos generados
+ * (`types/database.types.ts`).
  *
- * `types/database.types.ts` no puede regenerarse desde esta sesión, así que
- * este shim replica el shape de las tablas y vistas creadas en la migración
- * `20260911120000_create_inventory_traceability_module`.
+ * Las columnas de tablas y enums salen siempre de los tipos generados: aquí no
+ * se copian. Si una migración cambia `stock_move`, `inventory_settings` o las
+ * vistas, corre `npm run db:types` y TypeScript marcará los usos a ajustar.
  *
- * Tras correr `npm run db:types` pueden sustituirse por `Tables<'stock_move'>`
- * y este archivo puede eliminarse.
+ * Las vistas (`v_product_stock`, `v_stock_moves`) se generan con todas sus
+ * columnas anulables. Las pantallas trabajan con una forma ya normalizada
+ * (`ProductStockView`, `StockMoveView`) que arman `toProductStockView()` y
+ * `toStockMoveView()` en `app/utils/inventoryRows.ts`.
+ *
+ * El resto del archivo describe el JSON que devuelven los RPC (`Returns: Json`
+ * en los tipos generados).
  */
-import type { Database } from './database.types'
+import type { Enums, Tables, TablesInsert } from './database.types'
 
-export type StockMoveType = 'in' | 'out'
+export type StockMoveType = Enums<'stock_move_type'>
 
-export type StockMoveOrigin =
-  | 'initial'
-  | 'purchase'
-  | 'sale'
-  | 'pos'
-  | 'storefront'
-  | 'return_in'
-  | 'return_out'
-  | 'adjustment'
-  | 'manual'
-  | 'transfer'
+export type StockMoveOrigin = Enums<'stock_move_origin'>
 
+/** Semáforo de existencias. La vista lo calcula como `text`; se valida al leer. */
 export type StockStatus = 'ok' | 'low' | 'out' | 'negative'
 
-export type StockMoveRow = {
+export type StockMoveRow = Tables<'stock_move'>
+
+/**
+ * Fila de `v_stock_moves` normalizada: el asiento con los nombres ya resueltos.
+ * Los importes y saldos llegan siempre como número.
+ */
+export type StockMoveView = {
   id: string
   company_id: string
   product_id: string
@@ -49,21 +52,17 @@ export type StockMoveRow = {
   occurred_at: string
   created_at: string | null
   created_by: string | null
-}
-
-/** Fila de `v_stock_moves`: el asiento con los nombres ya resueltos. */
-export type StockMoveView = StockMoveRow & {
   product_name: string
   product_sku: string | null
   warehouse_name: string | null
   warehouse_code: string | null
   picking_name: string | null
-  picking_type: string | null
+  picking_type: Enums<'picking_type'> | null
   order_name: string | null
-  order_type: string | null
+  order_type: Enums<'order_type'> | null
 }
 
-/** Fila de `v_product_stock`: existencias, valoración y semáforo. */
+/** Fila de `v_product_stock` normalizada: existencias, valoración y semáforo. */
 export type ProductStockView = {
   id: string
   company_id: string
@@ -72,10 +71,10 @@ export type ProductStockView = {
   barcode: string | null
   category_id: string | null
   category_name: string | null
-  product_type: string
-  status: string
+  product_type: Enums<'product_type'> | null
+  status: Enums<'product_status'> | null
   is_stockable: boolean | null
-  tracking: string | null
+  tracking: Enums<'product_tracking'> | null
   stock_quantity: number
   stock_min: number
   stock_max: number | null
@@ -92,21 +91,9 @@ export type ProductStockView = {
   updated_at: string | null
 }
 
-export type InventorySettingsRow = {
-  id: string
-  company_id: string
-  auto_restock_tasks: boolean
-  restock_responsible_partner_id: string | null
-  restock_project_id: string | null
-  restock_lead_days: number
-  active: boolean | null
-  created_at: string | null
-  updated_at: string | null
-  created_by: string | null
-  updated_by: string | null
-}
+export type InventorySettingsRow = Tables<'inventory_settings'>
 
-export type InventorySettingsUpdate = Partial<InventorySettingsRow> & { company_id: string }
+export type InventorySettingsUpdate = TablesInsert<'inventory_settings'>
 
 // ── Formas devueltas por los RPC ────────────────────────────────────────────
 
@@ -225,31 +212,4 @@ export interface RestockTaskResult {
   status: 'ok'
   pending_tasks: number
   closed_tasks: number
-}
-
-/**
- * Cliente de Supabase extendido con las tablas y vistas del inventario,
- * para conservar la inferencia de tipos sin recurrir a `any`.
- */
-export type InventoryDatabase = Omit<Database, 'public'> & {
-  public: Omit<Database['public'], 'Tables' | 'Views'> & {
-    Tables: Database['public']['Tables'] & {
-      stock_move: {
-        Row: StockMoveRow
-        Insert: Partial<StockMoveRow> & { company_id: string; product_id: string }
-        Update: Partial<StockMoveRow>
-        Relationships: []
-      }
-      inventory_settings: {
-        Row: InventorySettingsRow
-        Insert: InventorySettingsUpdate
-        Update: Partial<InventorySettingsRow>
-        Relationships: []
-      }
-    }
-    Views: Database['public']['Views'] & {
-      v_stock_moves: { Row: StockMoveView; Relationships: [] }
-      v_product_stock: { Row: ProductStockView; Relationships: [] }
-    }
-  }
 }

@@ -21,6 +21,12 @@ export const QUOTE_NAME_MAX = 120
 export const QUOTE_NOTE_MAX = 1000
 /** Vigencia sugerida al compartir. */
 export const QUOTE_DEFAULT_VALIDITY_DAYS = 15
+/**
+ * Días de anticipación del aviso «Cotización por vencer» (TRY-124): campana
+ * del panel y correo. Mismo valor que el `p_days` por defecto de
+ * `enqueue_expiring_quote_notifications` (migración `20261217120000_add_quote_notifications.sql`).
+ */
+export const QUOTE_EXPIRY_NOTICE_DAYS = 3
 
 export const QUOTE_STATUS_LABELS: Record<QuoteEffectiveStatus, string> = {
   shared: 'Esperando respuesta',
@@ -75,6 +81,36 @@ export const effectiveQuoteStatus = (
   if (orderState !== 'draft') return 'closed'
   if (isQuoteExpired(validUntil, now)) return 'expired'
   return 'shared'
+}
+
+/**
+ * Días que le quedan a una cotización (0 = vence hoy). `null` sin vigencia o
+ * ya vencida. Compara fechas de calendario en hora local.
+ */
+export const quoteDaysLeft = (validUntil: string | null | undefined, now: Date = new Date()): number | null => {
+  if (!validUntil || !/^\d{4}-\d{2}-\d{2}/.test(validUntil)) return null
+  const [y, m, d] = validUntil.slice(0, 10).split('-').map(Number) as [number, number, number]
+  const end = Date.UTC(y, m - 1, d)
+  const today = Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())
+  const days = Math.round((end - today) / 86_400_000)
+  return days >= 0 ? days : null
+}
+
+/** ¿Entra en el aviso «por vencer»? Vigente y con `QUOTE_EXPIRY_NOTICE_DAYS` días o menos. */
+export const isQuoteExpiringSoon = (
+  validUntil: string | null | undefined,
+  now: Date = new Date(),
+  noticeDays = QUOTE_EXPIRY_NOTICE_DAYS
+): boolean => {
+  const left = quoteDaysLeft(validUntil, now)
+  return left !== null && left <= noticeDays
+}
+
+/** «Vence hoy», «Vence mañana», «Vence en 3 días». */
+export const quoteExpiryLabel = (daysLeft: number): string => {
+  if (daysLeft <= 0) return 'Vence hoy'
+  if (daysLeft === 1) return 'Vence mañana'
+  return `Vence en ${daysLeft} días`
 }
 
 /** Solo una cotización compartida, vigente y en borrador admite respuesta. */

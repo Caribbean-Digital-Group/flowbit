@@ -1,17 +1,14 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
   ExpenseCategoryInsert,
   ExpenseCategoryRow,
-  ExpenseCategoryUpdate,
-  ExpenseDatabase
+  ExpenseCategoryUpdate
 } from '~/types/expense.types'
 
 /**
  * CRUD del catálogo de categorías de gasto (expense_category).
- * El cast del cliente es temporal hasta regenerar database.types.ts.
  */
 export const useExpenseCategory = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<ExpenseDatabase>
+  const supabase = useSupabase()
 
   const getByCompany = async (
     companyId: string,

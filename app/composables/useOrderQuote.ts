@@ -4,7 +4,8 @@ import type {
   QuoteEventType,
   QuoteStoredStatus
 } from '~/utils/quote'
-import { isQuoteStoredStatus, isQuoteToken } from '~/utils/quote'
+import { isQuoteExpiringSoon, isQuoteStoredStatus, isQuoteToken, QUOTE_EXPIRY_NOTICE_DAYS } from '~/utils/quote'
+import { localDateKey } from '~/utils/dates'
 
 /**
  * Cotizaciones compartibles (TRY-29).
@@ -44,6 +45,15 @@ export interface QuoteResponseNotice {
   quote_status: 'accepted' | 'rejected'
   quote_response_name: string | null
   quote_responded_at: string
+}
+
+/** Cotización compartida sin respuesta que vence pronto (campana, TRY-124). */
+export interface QuoteExpiringNotice {
+  id: string
+  name: string | null
+  customer_name: string | null
+  quote_valid_until: string
+  quote_viewed_at: string | null
 }
 
 export interface PublicQuoteLine {
@@ -227,6 +237,44 @@ export const useOrderQuote = () => {
     return (data ?? []).filter((row) => row.quote_status === 'accepted' || row.quote_status === 'rejected')
   }
 
+  /**
+   * Cotizaciones compartidas, en borrador y sin respuesta que vencen entre hoy
+   * y hoy + `QUOTE_EXPIRY_NOTICE_DAYS` (campana). Se calcula al vuelo: no hay
+   * aviso guardado que marcar como visto; desaparece al responder, revocar,
+   * confirmar o extender la vigencia.
+   */
+  const getExpiringQuotes = async (companyId: string, limit = 20): Promise<QuoteExpiringNotice[]> => {
+    const now = new Date()
+    const until = new Date(now.getFullYear(), now.getMonth(), now.getDate() + QUOTE_EXPIRY_NOTICE_DAYS)
+    const { data, error } = await supabase
+      .from('order')
+      .select('id, name, customer_name, quote_valid_until, quote_viewed_at, partner:partner!order_partner_id_fkey(name, display_name)')
+      .eq('company_id', companyId)
+      .eq('quote_status', 'shared')
+      .eq('order_state', 'draft')
+      .eq('active', true)
+      .gte('quote_valid_until', localDateKey(now))
+      .lte('quote_valid_until', localDateKey(until))
+      .order('quote_valid_until', { ascending: true })
+      .limit(limit)
+
+    if (error) {
+      console.error('Error fetching expiring quotes:', error)
+      return []
+    }
+    return (data ?? []).flatMap((row) =>
+      row.quote_valid_until && isQuoteExpiringSoon(row.quote_valid_until, now)
+        ? [{
+            id: row.id,
+            name: row.name,
+            customer_name: row.partner?.display_name?.trim() || row.partner?.name || row.customer_name,
+            quote_valid_until: row.quote_valid_until,
+            quote_viewed_at: row.quote_viewed_at
+          }]
+        : []
+    )
+  }
+
   // ─── Cliente (página pública /q/[token]) ─────────────────────────────────
 
   const getPublicQuote = async (token: string): Promise<PublicQuoteResult> => {
@@ -280,6 +328,7 @@ export const useOrderQuote = () => {
     revokeQuote,
     markQuoteResponseSeen,
     getUnseenQuoteResponses,
+    getExpiringQuotes,
     getPublicQuote,
     respondToQuote
   }

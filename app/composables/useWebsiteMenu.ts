@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  WebsiteDatabase,
   WebsiteMenuRow,
   WebsiteMenuItemRow,
   WebsiteMenuItemInsert,
@@ -12,7 +10,7 @@ import type {
  * Los dos menús (main, footer) los crea initialize_website. Solo admins escriben.
  */
 export const useWebsiteMenu = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getMenus = async (companyId: string): Promise<WebsiteMenuRow[]> => {
@@ -44,7 +42,7 @@ export const useWebsiteMenu = () => {
       console.error('Error fetching menu items:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsiteMenuItemRow)
   }
 
   const createItem = async (item: WebsiteMenuItemInsert): Promise<WebsiteMenuItemRow | null> => {
@@ -59,7 +57,7 @@ export const useWebsiteMenu = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo crear el elemento del menú.')
       return null
     }
-    return data
+    return toWebsiteMenuItemRow(data)
   }
 
   const updateItem = async (id: string, companyId: string, updates: WebsiteMenuItemUpdate): Promise<WebsiteMenuItemRow | null> => {
@@ -77,7 +75,7 @@ export const useWebsiteMenu = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo guardar el elemento del menú.')
       return null
     }
-    return data
+    return data ? toWebsiteMenuItemRow(data) : null
   }
 
   const removeItem = async (id: string, companyId: string): Promise<boolean> => {

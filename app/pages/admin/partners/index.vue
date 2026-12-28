@@ -30,6 +30,8 @@ const columns: Column[] = [
       labels: { active: 'Activo', inactive: 'Inactivo' }
     }
   },
+  // Badge «Vencido» (TRY-45): saldo de ventas con días de atraso.
+  { key: 'collection', label: 'Cobranza', type: 'text' },
   { key: 'employee', label: 'Empleado', type: 'text' },
   { key: 'phone', label: 'Teléfono', type: 'text' },
   { key: 'created_at', label: 'Alta', type: 'date' }
@@ -40,9 +42,13 @@ const { selectedCompanyId } = storeToRefs(authStore)
 
 const { getPartnersByCompany, archivePartner } = usePartner()
 const { getAll: getEmployees } = useEmployee()
+const { getOverduePartnerIds } = useReceivables()
 
 const partners = ref<Record<string, unknown>[]>([])
 const isLoadingPartners = ref(false)
+/** Contactos con saldo vencido: se cargan aparte para no frenar el listado. */
+const overdueIds = ref<Set<string>>(new Set())
+let overdueSeq = 0
 
 function mapPartnerToTableRow(raw: PartnerRow, employeeIds: Set<string>): Record<string, unknown> {
   const displayName = raw.display_name?.trim() || raw.name
@@ -53,6 +59,7 @@ function mapPartnerToTableRow(raw: PartnerRow, employeeIds: Set<string>): Record
     avatar_url: raw.avatar_url ?? '',
     tipo: raw.company_type === 'company' ? 'Empresa' : 'Persona',
     status: raw.active === false ? 'inactive' : 'active',
+    collection: '',
     employee: employeeIds.has(raw.id) ? 'Sí' : '—',
     phone: raw.phone?.trim() ? raw.phone : '—',
     created_at: raw.created_at ?? ''
@@ -66,6 +73,7 @@ const loadPartners = async () => {
     return
   }
 
+  void loadOverdue(companyId)
   isLoadingPartners.value = true
   try {
     const [list, employees] = await Promise.all([
@@ -78,6 +86,26 @@ const loadPartners = async () => {
     isLoadingPartners.value = false
   }
 }
+
+/**
+ * Una sola llamada a `get_aging_report` por empresa: no se consulta contacto
+ * por contacto. Si falla, simplemente no se muestra el badge.
+ */
+const loadOverdue = async (companyId: string) => {
+  const seq = ++overdueSeq
+  overdueIds.value = new Set()
+  const ids = await getOverduePartnerIds(companyId)
+  if (seq === overdueSeq && companyId === selectedCompanyId.value) overdueIds.value = ids
+}
+
+/** Filas con el badge aplicado (también llega a la exportación CSV). */
+const tableRows = computed(() =>
+  overdueIds.value.size === 0
+    ? partners.value
+    : partners.value.map(row =>
+        overdueIds.value.has(row.id as string) ? { ...row, collection: 'Vencido' } : row
+      )
+)
 
 watch(
   selectedCompanyId,
@@ -135,9 +163,9 @@ const createPartner = () => {
       v-else
       title="Contactos"
       description="Socios vinculados a la empresa seleccionada"
-      :data="partners"
+      :data="tableRows"
       :columns="columns"
-      :search-keys="['name', 'email', 'phone', 'tipo']"
+      :search-keys="['name', 'email', 'phone', 'tipo', 'collection']"
       :selectable="true"
       :exportable="true"
       :creatable="true"
@@ -147,6 +175,22 @@ const createPartner = () => {
       empty-message="No hay contactos asociados a esta empresa o aún no se han registrado."
       @create="createPartner"
     >
+      <template #cell-collection="{ row }">
+        <NuxtLink
+          v-if="row.collection"
+          :to="`/admin/reports/receivables/${row.id as string}`"
+          class="inline-flex items-center gap-1.5 rounded-full bg-rose-600 px-2.5 py-0.5 text-xs font-semibold text-white transition-colors hover:bg-rose-700"
+          title="Ver estado de cuenta"
+          @click.stop
+        >
+          <svg class="h-3.5 w-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+          </svg>
+          Vencido
+        </NuxtLink>
+        <span v-else class="text-slate-300">—</span>
+      </template>
+
       <!-- Acciones personalizadas por fila -->
       <template #actions="{ row }">
         <div class="flex items-center justify-center gap-2">

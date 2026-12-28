@@ -24,8 +24,10 @@ export const createEmptyOrderLineForm = (taxRate = 16.00): OrderLineFormData => 
 
 <script setup lang="ts">
 import type { Tables } from '~/types/database.types'
+import { describeSuggestion, suggestLinePrice } from '~/utils/pricelist'
 
 type Product = Tables<'product'>
+type PricingContext = Awaited<ReturnType<ReturnType<typeof usePricelist>['getPricingContext']>>
 
 interface Props {
   readonly?: boolean
@@ -36,6 +38,10 @@ interface Props {
   catalogTaxFallback?: number
   /** La orden captura precios con IVA incluido (order.tax_included). */
   priceIncludesTax?: boolean
+  /** Cliente de la orden: define la lista de precios (solo ventas). */
+  partnerId?: string | null
+  /** Fecha de la orden (YYYY-MM-DD) para la vigencia de la lista; vacía = hoy. */
+  priceDate?: string | null
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -44,12 +50,15 @@ const props = withDefaults(defineProps<Props>(), {
   companyId: null,
   orderType: 'sale',
   catalogTaxFallback: 16,
-  priceIncludesTax: false
+  priceIncludesTax: false,
+  partnerId: null,
+  priceDate: null
 })
 
 const formData = defineModel<OrderLineFormData>({ required: true })
 
 const { searchProductsByCompany } = useProduct()
+const { getPricingContext } = usePricelist()
 
 const productHits = shallowRef<Product[]>([])
 const showProductDropdown = ref(false)
@@ -121,7 +130,74 @@ function chooseCatalogProduct(p: Product): void {
   catalogLabelSnapshot.value = catalogLabelPrimary(p).trim()
   showProductDropdown.value = false
   productHitActive.value = -1
+  void loadPricelistFor(p.id)
 }
+
+// ---------------------------------------------------------------------------
+// Listas de precios (TRY-41): solo órdenes de venta. La lista sugiere el precio
+// al elegir el producto y al cambiar la cantidad (escalones por volumen); si el
+// usuario cambia el precio o el descuento a mano, ya no se sobrescribe.
+// ---------------------------------------------------------------------------
+const pricingContext = shallowRef<PricingContext | null>(null)
+const basePrice = ref<number | null>(null)
+const autoPrice = ref<{ price: number, discount: number } | null>(null)
+const pricelistHint = ref<string | null>(null)
+
+const pricingDate = (): string => (props.priceDate ? props.priceDate.slice(0, 10) : localDateKey())
+
+function applyPricelistSuggestion(): void {
+  const ctx = pricingContext.value
+  const pid = formData.value.product_id
+  if (!ctx || !pid) return
+
+  const suggestion = suggestLinePrice({
+    productId: pid,
+    quantity: Number(formData.value.quantity),
+    date: pricingDate(),
+    ...ctx
+  })
+  const next = suggestion
+    ? { price: suggestion.unitPrice, discount: suggestion.discountPercent }
+    : { price: basePrice.value ?? formData.value.unit_price, discount: 0 }
+
+  const untouched = !autoPrice.value || (
+    Number(formData.value.unit_price) === autoPrice.value.price &&
+    Number(formData.value.discount_percent) === autoPrice.value.discount
+  )
+  if (untouched) {
+    formData.value.unit_price = next.price
+    formData.value.discount_percent = next.discount
+    autoPrice.value = next
+  }
+  pricelistHint.value = suggestion
+    ? describeSuggestion(suggestion) + (untouched ? '' : ' (no aplicado: cambiaste el precio a mano)')
+    : null
+}
+
+async function loadPricelistFor(productId: string): Promise<void> {
+  pricingContext.value = null
+  pricelistHint.value = null
+  if (props.orderType !== 'sale' || !props.companyId || props.readonly) return
+
+  basePrice.value = Number(formData.value.unit_price)
+  autoPrice.value = { price: Number(formData.value.unit_price), discount: Number(formData.value.discount_percent) }
+
+  const ctx = await getPricingContext(props.companyId, props.partnerId ?? null, productId)
+  // El usuario pudo elegir otro producto mientras se cargaba.
+  if (formData.value.product_id !== productId) return
+  pricingContext.value = ctx
+  applyPricelistSuggestion()
+}
+
+watch(() => formData.value.quantity, () => applyPricelistSuggestion())
+
+watch(() => formData.value.product_id, (pid) => {
+  if (!pid) {
+    pricingContext.value = null
+    pricelistHint.value = null
+    autoPrice.value = null
+  }
+})
 
 async function runProductSearch(trigger: string): Promise<void> {
   const cid = props.companyId
@@ -392,17 +468,20 @@ const formatCurrency = (value: number): string => {
             size="md"
           />
 
-          <FormInput
-            v-model="formData.unit_price"
-            type="number"
-            :label="unitPriceLabel"
-            placeholder="0.00"
-            :readonly="readonly"
-            required
-            :min="0"
-            :step="0.01"
-            size="md"
-          />
+          <div>
+            <FormInput
+              v-model="formData.unit_price"
+              type="number"
+              :label="unitPriceLabel"
+              placeholder="0.00"
+              :readonly="readonly"
+              required
+              :min="0"
+              :step="0.01"
+              size="md"
+            />
+            <p v-if="pricelistHint" class="mt-1 text-xs text-indigo-600">{{ pricelistHint }}</p>
+          </div>
 
           <FormInput
             v-model="formData.unit_cost"

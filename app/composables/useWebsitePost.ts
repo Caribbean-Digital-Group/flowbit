@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  WebsiteDatabase,
   WebsitePostRow,
   WebsitePostInsert,
   WebsitePostUpdate,
@@ -24,7 +22,7 @@ export interface WebsitePostListFilters {
  * set_website_post_tags (crea las que no existan).
  */
 export const useWebsitePost = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string, filters: WebsitePostListFilters = {}): Promise<WebsitePostRow[]> => {
@@ -49,7 +47,7 @@ export const useWebsitePost = () => {
       console.error('Error fetching posts:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsitePostRow)
   }
 
   const getById = async (id: string, companyId: string): Promise<WebsitePostRow | null> => {
@@ -64,7 +62,7 @@ export const useWebsitePost = () => {
       console.error('Error fetching post:', error)
       return null
     }
-    return data
+    return data ? toWebsitePostRow(data) : null
   }
 
   const getTagIds = async (postId: string, companyId: string): Promise<string[]> => {
@@ -91,7 +89,7 @@ export const useWebsitePost = () => {
       return null
     }
     lastError.value = null
-    return data
+    return toWebsitePostRow(data)
   }
 
   const update = async (id: string, companyId: string, updates: WebsitePostUpdate): Promise<WebsitePostRow | null> => {
@@ -110,15 +108,15 @@ export const useWebsitePost = () => {
       return null
     }
     lastError.value = null
-    return data
+    return data ? toWebsitePostRow(data) : null
   }
 
   const setTags = async (postId: string, tagNames: string[]): Promise<boolean> => {
     if (!postId) return false
-    const { data, error } = await supabase.rpc('set_website_post_tags' as never, {
+    const { data, error } = await supabase.rpc('set_website_post_tags', {
       p_post_id: postId,
       p_tag_names: tagNames
-    } as never)
+    })
     if (error) {
       console.error('Error setting post tags:', error)
       lastError.value = websiteErrorMessage(error, 'No se pudieron guardar las etiquetas.')

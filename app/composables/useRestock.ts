@@ -4,12 +4,13 @@ import {
   sumReservedByProduct,
   type RestockInput,
   type RestockSuggestion,
-  type SupplierGroup
+  type SupplierGroup,
+  type SupplierOption
 } from '~/utils/restock'
 
 type ProductRow = Pick<
   Tables<'product'>,
-  'id' | 'name' | 'sku' | 'stock_quantity' | 'stock_min' | 'stock_max' | 'cost_price' | 'default_supplier_id'
+  'id' | 'name' | 'sku' | 'stock_quantity' | 'stock_min' | 'stock_max' | 'cost_price' | 'default_supplier_id' | 'lead_time'
 > & {
   supplier: Pick<Tables<'partner'>, 'id' | 'name' | 'display_name'> | null
 }
@@ -27,7 +28,8 @@ export interface PurchaseOrderResult {
 
 /**
  * Reabastecimiento: productos bajo su mínimo (descontando reservas) y creación
- * de órdenes de compra en borrador agrupadas por proveedor habitual.
+ * de órdenes de compra en borrador agrupadas por el proveedor elegido en cada
+ * línea (preferido o de menor costo entre los de `product_supplier`).
  *
  * El cálculo vive en `app/utils/restock.ts`; aquí solo se lee la base y se usan
  * los RPC existentes `create_order` y `add_order_line`. Documentado en
@@ -37,6 +39,7 @@ export const useRestock = () => {
   const supabase = useSupabase()
   const { getStockAvailability } = useInventory()
   const { createDraftOrder, addOrderLineRpc } = useOrder()
+  const { getOptionsByProducts } = useProductSupplier()
 
   const getSuggestions = async (companyId: string): Promise<RestockSuggestion[]> => {
     if (!companyId) return []
@@ -45,7 +48,7 @@ export const useRestock = () => {
       supabase
         .from('product')
         .select(
-          'id, name, sku, stock_quantity, stock_min, stock_max, cost_price, default_supplier_id, supplier:partner!product_default_supplier_id_fkey(id, name, display_name)'
+          'id, name, sku, stock_quantity, stock_min, stock_max, cost_price, default_supplier_id, lead_time, supplier:partner!product_default_supplier_id_fkey(id, name, display_name)'
         )
         .eq('company_id', companyId)
         .eq('is_stockable', true)
@@ -62,19 +65,39 @@ export const useRestock = () => {
     }
 
     const reserved = sumReservedByProduct(availability)
+    const products = productsResult.data ?? []
+    const optionsByProduct = await getOptionsByProducts(companyId, products.map((row) => row.id))
 
-    const inputs: RestockInput[] = (productsResult.data ?? []).map((row) => ({
-      productId: row.id,
-      name: row.name,
-      sku: row.sku,
-      onHand: row.stock_quantity ?? 0,
-      reserved: reserved.get(row.id) ?? 0,
-      stockMin: row.stock_min,
-      stockMax: row.stock_max,
-      unitCost: row.cost_price,
-      supplierId: row.default_supplier_id,
-      supplierName: row.supplier?.display_name || row.supplier?.name || null
-    }))
+    const inputs: RestockInput[] = products.map((row) => {
+      const supplierName = row.supplier?.display_name || row.supplier?.name || null
+      const options: SupplierOption[] = [...(optionsByProduct.get(row.id) ?? [])]
+      // Proveedor habitual capturado en el producto sin fila en product_supplier:
+      // se ofrece igual, con el costo del producto, para no perderlo.
+      if (row.default_supplier_id && options.length > 0 && !options.some((o) => o.supplierId === row.default_supplier_id)) {
+        options.push({
+          supplierId: row.default_supplier_id,
+          supplierName: supplierName ?? 'Proveedor',
+          unitCost: row.cost_price,
+          leadTimeDays: Math.max(0, row.lead_time ?? 0),
+          minQuantity: 0,
+          preferred: !options.some((o) => o.preferred)
+        })
+      }
+      return {
+        productId: row.id,
+        name: row.name,
+        sku: row.sku,
+        onHand: row.stock_quantity ?? 0,
+        reserved: reserved.get(row.id) ?? 0,
+        stockMin: row.stock_min,
+        stockMax: row.stock_max,
+        unitCost: row.cost_price,
+        supplierId: row.default_supplier_id,
+        supplierName,
+        leadTimeDays: row.default_supplier_id ? (row.lead_time ?? null) : null,
+        supplierOptions: options
+      }
+    })
 
     return buildRestockSuggestions(inputs)
   }

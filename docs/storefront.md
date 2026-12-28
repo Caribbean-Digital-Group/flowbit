@@ -113,12 +113,23 @@ como lista de características en el detalle. Un sistema de variantes con stock
 por combinación requeriría modelado adicional.
 
 ### Tipos de TypeScript
-`types/database.types.ts` no pudo regenerarse desde la sesión (requiere
-credenciales del CLI). `types/storefront.types.ts` es un **shim temporal** que
-extiende `Database` con las tablas nuevas, y los RPCs se llaman con cast
-`as never` (patrón ya usado en `usePublicProject`). Tras correr
-`npm run db:types`, se puede migrar a `Tables<'storefront_settings'>` etc. y
-eliminar el shim.
+Las tablas del storefront ya están en `types/database.types.ts`. Los
+composables del panel (`useStorefrontSettings`, `useStorefrontCoupon`,
+`useStorefrontShippingMethod`) usan el cliente de Supabase sin cast, y
+`types/storefront.types.ts` solo define alias sobre `Tables<'storefront_*'>`
+(TRY-99). Si una migración cambia una de estas tablas, corre
+`npm run db:types` y TypeScript marcará los usos que haya que ajustar.
+
+Dos columnas se estrechan al leerlas, con funciones puras de
+`app/utils/storefront.ts` probadas en `tests/utils/storefront.test.ts`:
+
+- `storefront_coupon.discount_type` (`text`) → `'percent' | 'fixed'` con
+  `toStorefrontDiscountType()`. Un valor desconocido se trata como porcentaje.
+- `storefront_settings.benefits` (`jsonb`) → lista de `{ icon, title, text }`
+  con `toStorefrontBenefits()`. Los elementos mal formados se descartan.
+
+Pendiente de TRY-96: la analítica (`types/analytics.types.ts`) y los RPC
+públicos de `useStorefront` todavía usan sus propios tipos temporales.
 
 ## Archivos principales
 

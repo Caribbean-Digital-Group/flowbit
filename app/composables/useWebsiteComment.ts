@@ -1,9 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteCommentRow, WebsiteCommentStatus } from '~/types/website.types'
+import type { WebsiteCommentRow, WebsiteCommentStatus } from '~/types/website.types'
 
 /** Moderación de comentarios del blog (website_comment). La inserción pública es vía RPC. */
 export const useWebsiteComment = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
 
   const getAllByCompany = async (companyId: string, status?: WebsiteCommentStatus | 'all'): Promise<WebsiteCommentRow[]> => {
     if (!companyId) return []
@@ -20,7 +19,7 @@ export const useWebsiteComment = () => {
       console.error('Error fetching comments:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsiteCommentRow)
   }
 
   const setStatus = async (id: string, companyId: string, status: WebsiteCommentStatus): Promise<boolean> => {

@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  EmployeeDatabase,
   EmployeeDepartmentInsert,
   EmployeeDepartmentRow,
   EmployeeDepartmentUpdate
@@ -8,7 +6,7 @@ import type {
 
 /** Catálogo de departamentos (employee_department), jerárquico por parent_id. */
 export const useEmployeeDepartment = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<EmployeeDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const fail = (context: string, error: { message: string; code?: string }): null => {

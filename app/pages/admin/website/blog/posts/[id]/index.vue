@@ -125,7 +125,7 @@ const persist = async (status?: WebsitePostStatus) => {
       cover_url: f.cover_url.trim() || null,
       cover_alt: f.cover_alt.trim() || null,
       excerpt: f.excerpt.trim() || rendered.excerpt || null,
-      body: JSON.parse(JSON.stringify(body.value ?? { type: 'doc', content: [] })) as Json,
+      body: JSON.parse(JSON.stringify(body.value ?? { type: 'doc', content: [] })) as NonNullable<Json>,
       body_html: rendered.html,
       body_text: rendered.text,
       word_count: rendered.word_count,

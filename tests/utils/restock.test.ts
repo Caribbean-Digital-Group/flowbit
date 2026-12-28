@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   NO_SUPPLIER_LABEL,
+  applySupplierChoice,
+  pickSupplierOption,
   availableQuantity,
   buildRestockSuggestions,
   groupBySupplier,
@@ -8,7 +10,8 @@ import {
   suggestedQuantity,
   sumReservedByProduct,
   targetLevel,
-  type RestockInput
+  type RestockInput,
+  type SupplierOption
 } from '../../app/utils/restock'
 
 const product = (overrides: Partial<RestockInput>): RestockInput => ({
@@ -122,5 +125,98 @@ describe('sumReservedByProduct', () => {
     expect(totals.get('p1')).toBe(5.5)
     expect(totals.get('p2')).toBe(0)
     expect(totals.size).toBe(2)
+  })
+})
+
+const option = (overrides: Partial<SupplierOption>): SupplierOption => ({
+  supplierId: 's1',
+  supplierName: 'Proveedor Uno',
+  unitCost: 5,
+  leadTimeDays: 3,
+  minQuantity: 0,
+  preferred: false,
+  ...overrides
+})
+
+describe('pickSupplierOption', () => {
+  it('devuelve null sin opciones', () => {
+    expect(pickSupplierOption(undefined)).toBeNull()
+    expect(pickSupplierOption([])).toBeNull()
+  })
+
+  it('prefiere el marcado como preferido aunque sea más caro', () => {
+    const picked = pickSupplierOption([
+      option({ supplierId: 'barato', unitCost: 3 }),
+      option({ supplierId: 'pref', unitCost: 9, preferred: true })
+    ])
+    expect(picked?.supplierId).toBe('pref')
+  })
+
+  it('sin preferido, elige el de menor costo; los sin costo al final y a igual costo el más rápido', () => {
+    expect(
+      pickSupplierOption([
+        option({ supplierId: 'sin-costo', unitCost: null }),
+        option({ supplierId: 'caro', unitCost: 8 }),
+        option({ supplierId: 'barato', unitCost: 4 })
+      ])?.supplierId
+    ).toBe('barato')
+    expect(
+      pickSupplierOption([
+        option({ supplierId: 'lento', unitCost: 4, leadTimeDays: 10 }),
+        option({ supplierId: 'rapido', unitCost: 4, leadTimeDays: 2 })
+      ])?.supplierId
+    ).toBe('rapido')
+  })
+})
+
+describe('buildRestockSuggestions con varios proveedores', () => {
+  it('sin opciones conserva el proveedor habitual (comportamiento anterior)', () => {
+    const [s] = buildRestockSuggestions([product({ onHand: 0, stockMin: 10 })])
+    expect(s?.supplierId).toBe('s1')
+    expect(s?.suggestedQuantity).toBe(20)
+    expect(s?.estimatedCost).toBe(100)
+  })
+
+  it('aplica el proveedor sugerido con su costo y su entrega', () => {
+    const [s] = buildRestockSuggestions([
+      product({
+        supplierOptions: [
+          option({ supplierId: 'a', supplierName: 'A', unitCost: 6 }),
+          option({ supplierId: 'b', supplierName: 'B', unitCost: 4, leadTimeDays: 7 })
+        ]
+      })
+    ])
+    expect(s?.supplierId).toBe('b')
+    expect(s?.unitCost).toBe(4)
+    expect(s?.leadTimeDays).toBe(7)
+    expect(s?.estimatedCost).toBe(80)
+  })
+
+  it('respeta la cantidad mínima del proveedor y usa el costo del producto si el proveedor no tiene', () => {
+    const [s] = buildRestockSuggestions([
+      product({ supplierOptions: [option({ supplierId: 'a', unitCost: null, minQuantity: 50, preferred: true })] })
+    ])
+    expect(s?.neededQuantity).toBe(20)
+    expect(s?.suggestedQuantity).toBe(50)
+    expect(s?.unitCost).toBe(5)
+    expect(s?.estimatedCost).toBe(250)
+  })
+
+  it('cambiar de proveedor recalcula y regroupa por el elegido', () => {
+    const [s] = buildRestockSuggestions([
+      product({
+        supplierOptions: [
+          option({ supplierId: 'a', supplierName: 'A', unitCost: 4 }),
+          option({ supplierId: 'b', supplierName: 'B', unitCost: 6, minQuantity: 30 })
+        ]
+      })
+    ])
+    const switched = applySupplierChoice(s!, 'b')
+    expect(switched.supplierName).toBe('B')
+    expect(switched.suggestedQuantity).toBe(30)
+    expect(switched.estimatedCost).toBe(180)
+    expect(applySupplierChoice(s!, 'desconocido')).toBe(s)
+    const groups = groupBySupplier([switched])
+    expect(groups.map((g) => g.supplierId)).toEqual(['b'])
   })
 })

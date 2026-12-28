@@ -37,8 +37,14 @@ export const CRM_STAGE_PALETTE: Record<CrmStageColor, CrmStagePalette> = {
 
 export const CRM_STAGE_COLORS = Object.keys(CRM_STAGE_PALETTE) as CrmStageColor[]
 
+const isCrmStageColor = (value: string): value is CrmStageColor => Object.hasOwn(CRM_STAGE_PALETTE, value)
+
+/** Normaliza el color guardado (texto libre en la base); cualquier otro valor cae a `indigo`. */
+export const toCrmStageColor = (color: string | null | undefined): CrmStageColor =>
+  color && isCrmStageColor(color) ? color : 'indigo'
+
 export const getStagePalette = (color: string | null | undefined): CrmStagePalette =>
-  CRM_STAGE_PALETTE[(color ?? 'indigo') as CrmStageColor] ?? CRM_STAGE_PALETTE.indigo
+  CRM_STAGE_PALETTE[toCrmStageColor(color)]
 
 // ── Prioridad ───────────────────────────────────────────────────────────────
 export const CRM_PRIORITY_META: Record<CrmLeadPriority, { label: string; chip: string; accent: string; bars: number }> = {

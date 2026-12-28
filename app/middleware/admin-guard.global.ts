@@ -17,7 +17,15 @@ export default defineNuxtRouteMiddleware(async (to) => {
   if (!authStore.isAuthenticated) {
     await authStore.loadSession()
   }
-  if (authStore.isAuthenticated) return
+  if (authStore.isAuthenticated) {
+    // Enlaces de los avisos por correo (TRY-35): `?company=<id>` abre el registro
+    // en su empresa. selectCompany ignora ids de empresas ajenas a la persona.
+    const company = to.query.company
+    if (typeof company === 'string' && company && company !== authStore.selectedCompanyId) {
+      authStore.selectCompany(company)
+    }
+    return
+  }
 
   return navigateTo({ path: '/', query: { redirect: sanitizeRedirect(to.fullPath) } })
 })

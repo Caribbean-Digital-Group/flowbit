@@ -1,9 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteAuthorRow, WebsiteAuthorInsert, WebsiteAuthorUpdate } from '~/types/website.types'
+import type { WebsiteAuthorRow, WebsiteAuthorInsert, WebsiteAuthorUpdate } from '~/types/website.types'
 
 /** Autores del blog (website_author), vinculados opcionalmente a un partner del equipo. */
 export const useWebsiteAuthor = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string): Promise<WebsiteAuthorRow[]> => {
@@ -18,7 +17,7 @@ export const useWebsiteAuthor = () => {
       console.error('Error fetching authors:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsiteAuthorRow)
   }
 
   const getById = async (id: string, companyId: string): Promise<WebsiteAuthorRow | null> => {
@@ -33,32 +32,32 @@ export const useWebsiteAuthor = () => {
       console.error('Error fetching author:', error)
       return null
     }
-    return data
+    return data ? toWebsiteAuthorRow(data) : null
   }
 
   /** Autor del usuario actual (por partner_id); lo crea si no existe. */
   const ensureCurrentUserAuthor = async (companyId: string): Promise<WebsiteAuthorRow | null> => {
     if (!companyId) return null
-    const { data: partnerId } = await supabase.rpc('current_user_partner_row_id' as never)
+    const { data: partnerId } = await supabase.rpc('current_user_partner_row_id')
     if (!partnerId) return null
 
     const { data: existing } = await supabase
       .from('website_author')
       .select('*')
       .eq('company_id', companyId)
-      .eq('partner_id', partnerId as string)
+      .eq('partner_id', partnerId)
       .maybeSingle()
-    if (existing) return existing
+    if (existing) return toWebsiteAuthorRow(existing)
 
     const { data: partner } = await supabase
       .from('partner')
       .select('name, display_name, function')
-      .eq('id', partnerId as string)
+      .eq('id', partnerId)
       .maybeSingle()
 
     return create({
       company_id: companyId,
-      partner_id: partnerId as string,
+      partner_id: partnerId,
       display_name: (partner?.display_name || partner?.name || 'Autor').trim(),
       role_title: partner?.function ?? null
     })
@@ -76,7 +75,7 @@ export const useWebsiteAuthor = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo crear el autor.')
       return null
     }
-    return data
+    return toWebsiteAuthorRow(data)
   }
 
   const update = async (id: string, companyId: string, updates: WebsiteAuthorUpdate): Promise<WebsiteAuthorRow | null> => {
@@ -94,7 +93,7 @@ export const useWebsiteAuthor = () => {
       lastError.value = websiteErrorMessage(error, 'No se pudo guardar el autor.')
       return null
     }
-    return data
+    return data ? toWebsiteAuthorRow(data) : null
   }
 
   const archive = async (id: string, companyId: string): Promise<boolean> => {

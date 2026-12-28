@@ -12,10 +12,12 @@ pagos a proveedores del flujo comercial. Tarea: TRY-10.
 | `/admin/expenses/create` | Alta | Acepta `?project=`, `?partner=` y `?category=` para prellenar |
 | `/admin/expenses/[id]` | Detalle | Edición y cambios de estado desde el menú (aprobar, pagar, cancelar, regresar a borrador, archivar) |
 | `/admin/expense-categories` | Catálogo | Categorías con color; el detalle enlaza a los gastos de la categoría |
-| `/admin/reports/profit-loss` | Reporte | Estado de resultados por mes, desglose por categoría y exportación CSV |
+| `/admin/reports/profit-loss` | Reporte | Estado de resultados por mes, desglose por categoría (con presupuesto y avance si hay presupuestos) y exportación CSV |
+| `/admin/expense-budgets` | Presupuestos | Cuadrícula categorías × meses del año, editable en línea por owner/admin, con «Copiar del mes anterior» (TRY-92) |
+| `/admin/reports/cash-flow` | Reporte | Flujo de efectivo proyectado por semana, solo owner/admin (TRY-125) |
 
-En el sidebar viven en el grupo **Ventas / Compras**: «Gastos», «Estado de resultados»
-y «Categorías de gasto».
+En el sidebar viven en el grupo **Ventas / Compras**: «Gastos», «Estado de resultados»,
+«Flujo de efectivo», «Presupuestos de gasto» y «Categorías de gasto».
 
 ## Modelo de datos
 
@@ -71,6 +73,54 @@ Base de caja, la misma decisión de negocio que el reporte de ventas:
 - El periodo admite hasta cinco años.
 - No sustituye la contabilidad fiscal (no hay devengado, depreciación ni IVA acreditable).
 
+## Presupuestos por categoría (TRY-92)
+
+Migración: `20261205120000_create_expense_budget.sql`.
+
+| Tabla / función | Uso |
+|---|---|
+| `expense_budget` | Un renglón por empresa + categoría + año + mes (`UNIQUE`), con `amount` (con IVA, ≥ 0). `0` equivale a «sin presupuesto». Columnas estándar de auditoría y `active` |
+| `get_expense_budget_status(company, year, month)` | Presupuesto y ejercido por categoría de un mes, solo categorías con presupuesto > 0. `SECURITY INVOKER`: respeta el RLS |
+
+- **Ejercido = la misma regla del estado de resultados**: gastos `paid`, por su total con IVA,
+  en el mes de `paid_at` (o `expense_date`). Presupuesto y reporte nunca se contradicen.
+- **RLS**: cualquier miembro lee; solo owner/admin (`is_company_admin`) crea y edita. No hay
+  `DELETE`: para quitar un presupuesto se guarda en 0. Un trigger valida que la categoría sea de la empresa.
+- **Niveles** (puros, en `app/utils/expenses.ts`, probados en `tests/utils/expenseBudgets.test.ts`):
+  `ok` < 80 %, `warning` ≥ 80 %, `over` ≥ 100 %. Se compara sin redondear.
+- **Avisos en la campana**: el layout del panel llama a `get_expense_budget_status` del mes en curso
+  y `buildBudgetAlerts` deja una entrada por categoría con el mayor umbral alcanzado. El aviso del
+  100 % sustituye al del 80 %, así que cada umbral aparece una vez por categoría y mes. Son
+  derivados (no hay tabla de notificaciones) y solo se muestran a owner/admin.
+- **Copiar del mes anterior** (`copyBudgetMonth`) llena en pantalla el mes elegido con los montos
+  del mes previo (cruza el cambio de año); el usuario revisa y guarda.
+- El estado de resultados suma los presupuestos de los meses del periodo (`sumBudgetsInRange`) y
+  muestra «Presupuesto» y una barra de «Ejercido» por categoría. Sin presupuestos, las columnas no aparecen.
+- El presupuesto **no bloquea** gastos: solo informa.
+
+## Flujo de efectivo proyectado (TRY-125)
+
+Responde «¿me alcanza el dinero las próximas semanas?» sin capturar nada nuevo ni crear tablas.
+
+| Partida | Fuente | Fecha | Importe |
+|---|---|---|---|
+| Entrada | Órdenes de venta `posted`, activas, no `paid`/`condoned` | `payment_due_date` → confirmación → `order_date` (`resolveDueDate`) | `amount_total − amount_refunded − amount_paid`, convertido con `exchange_rate` |
+| Salida | Órdenes de compra con la misma regla | Igual | Igual |
+| Salida | `expense` en estado `approved` | `expense_date` | `amount + tax_amount` |
+| Salida | `payroll_period` en `calculated` o `approved` | `payment_date` → `end_date` | `total_net` |
+
+- Semanas de lunes a domingo; la primera contiene «hoy» (`localDateKey()`). Horizonte de 4, 8, 12 o 26 semanas.
+- El saldo inicial lo escribe el usuario. No se guarda en la base; se recuerda en `localStorage`
+  (`flowbit:cash-flow-balance:{companyId}`) solo como comodidad.
+- Lo vencido antes de hoy se muestra aparte («Vencido, sin fecha cierta») y **no** se suma a ninguna semana.
+  Lo posterior al horizonte se resume en «Después».
+- Se marca la primera semana que cierra en negativo y el saldo más bajo del horizonte.
+- Fuera de la fase 1: presupuestos de gasto (se contarían dos veces con los gastos aprobados), cuotas
+  patronales de nómina, órdenes recurrentes y zona horaria por empresa (TRY-69).
+- Cálculo puro en `app/utils/cashFlow.ts` (`buildCashFlowForecast`, probado en `tests/utils/cashFlow.test.ts`);
+  lectura en `app/composables/useCashFlow.ts`; vista en `app/pages/admin/reports/cash-flow.vue`.
+  Si una fuente falla (p. ej. RLS de nómina), la vista avisa y proyecta con las demás.
+
 ## Código
 
 | Archivo | Rol |
@@ -78,16 +128,19 @@ Base de caja, la misma decisión de negocio que el reporte de ventas:
 | `app/composables/useExpense.ts` | CRUD, `setStatus`, `getPaidInRange` (para el reporte) |
 | `app/composables/useExpenseCategory.ts` | CRUD del catálogo |
 | `app/composables/useExpenseLookups.ts` | Opciones de categorías, proveedores, proyectos y métodos de pago |
-| `app/utils/expenses.ts` | Etiquetas y colores de estado, `expenseTotal`, `buildProfitLoss` |
+| `app/composables/useExpenseBudget.ts` | Presupuestos: `getByYears`, `saveMany` (upsert), `getMonthStatus` (RPC) |
+| `app/pages/admin/expense-budgets/index.vue` | Cuadrícula de presupuestos |
+| `types/expense-budget.types.ts` | Tipos temporales de `expense_budget` hasta correr `npm run db:types` |
+| `app/utils/expenses.ts` | Etiquetas y colores de estado, `expenseTotal`, `buildProfitLoss`, niveles y avisos de presupuesto |
 | `app/components/Expense/Form.vue` | Formulario (`ExpenseFormData`, `createEmptyExpenseForm`, `validateExpenseForm`) |
 | `app/components/ExpenseCategory/Form.vue` | Formulario de categoría |
-| `types/expense.types.ts` | Tipos temporales hasta correr `npm run db:types` |
+| `app/utils/expenseRows.ts` | `toExpenseRow()`: valida `expense.status` al leer (un valor desconocido se trata como borrador) |
+| `types/expense.types.ts` | Alias sobre los tipos generados (`Tables<'expense'>`, `Tables<'expense_category'>`); solo estrecha `status` |
 
 Los listados usan `fetchAllRows`, así que no se cortan en 1000 filas.
 
 ## Pendientes tras el merge
 
 1. `npm run db:push` (o el workflow de `main`) para aplicar la migración.
-2. `npm run db:types` y, cuando `database.types.ts` incluya `expense` y
-   `expense_category`, sustituir `types/expense.types.ts` por `Tables<'expense'>` y
-   quitar el cast del cliente en los composables.
+2. `npm run db:types`. Desde TRY-102 los composables usan el cliente sin cast y los tipos
+   generados: si una migración cambia `expense` o `expense_category`, TypeScript marca los usos.

@@ -47,4 +47,15 @@ Detalle en [hr.md](hr.md) y [payroll.md](payroll.md).
 
 ## Tipos
 
-Mientras no se aplique la migración, los tipos viven en `types/employee.types.ts`. Tras correr `npm run db:push && npm run db:types` se puede sustituir por los tipos generados y eliminar el archivo.
+Las columnas salen de los tipos generados (`types/database.types.ts`). `useEmployee` y `useEmployeeDepartment` usan `useSupabase()` sin cast y llaman `register_employee` con sus argumentos tipados.
+
+`types/employee.types.ts` solo guarda alias de dominio y estrecha dos columnas que la base guarda como `text` con un CHECK:
+
+| Columna | Tipo de dominio | Normalizador (`app/utils/employee.ts`) |
+|---|---|---|
+| `employee.status` | `EmployeeStatus` (`active` / `terminated`) | `toEmployeeStatus()`, `toEmployeeRow()` |
+| `employee_private.infonavit_discount_type` | `InfonavitDiscountType` | `toInfonavitDiscountType()`, `toEmployeePrivate()` |
+
+Las columnas de una vista llegan anulables en los tipos generados. `toEmployeeView()` convierte cada fila de `v_employees` a `EmployeeViewRow` y descarta las que no traen `id`, `company_id` o `partner_id` (no pasa con datos reales). Nómina (`usePayroll`) usa el mismo `toEmployeePrivate()` al leer los datos privados.
+
+Si una migración cambia estas tablas, corre `npm run db:types`: TypeScript marcará los usos que haya que ajustar. No copies columnas en `types/employee.types.ts`.

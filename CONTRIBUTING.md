@@ -76,7 +76,15 @@ crea lo mínimo: los roles `anon`, `authenticated` y `service_role`, `auth.users
 Si tu migración usa otra pieza de Supabase, agrégala ahí con su firma real.
 `pg_cron` no existe en la imagen y las migraciones que lo usan ya lo detectan y lo omiten.
 La validación detecta errores de SQL, referencias rotas y dependencias en mal orden.
-No prueba los permisos de RLS con usuarios reales: eso sigue requiriendo un proyecto de Supabase.
+Los permisos de RLS solo se prueban en lo esencial: `scripts/ci/check-tenant-isolation.sql` verifica
+que un contacto o un usuario ajeno no vea ni cambie datos de la empresa. El resto sigue requiriendo
+un proyecto de Supabase.
+
+Al final, `db:check` corre `scripts/ci/check-anon-functions.sh`: falla si `anon` (la clave
+pública) puede ejecutar una función `SECURITY DEFINER` que no esté en
+`scripts/ci/anon-functions-allowlist.txt`. Las funciones nuevas ya nacen cerradas para `anon`.
+Si tu RPC debe ser pública, concede el permiso en la migración y agrégala a la lista con un
+comentario de por qué. Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
 
 ## Dependencias
 
@@ -97,6 +105,9 @@ dependencia **de producción** tiene una vulnerabilidad alta o crítica conocida
 
 - Prueba `npm audit fix`, que respeta los rangos de `package.json`, y confirma que pasen `npm test`, `npm run typecheck` y `npm run build`.
 - Si el arreglo exige subir de versión mayor, abre una tarea y, mientras tanto, documenta en el PR por qué el riesgo no aplica.
+- Si la dependencia es transitiva y su paquete padre aún no publica el arreglo, fija la versión corregida en `overrides`
+  de `package.json` y pruébala con `npm run build`. Hoy hay uno: `tar` 8 dentro de `@mapbox/node-pre-gyp`
+  (llega por `nuxt → nitropack → @vercel/nft`, solo se usa al compilar). Quítalo cuando `node-pre-gyp` pida `tar` 8 por su cuenta.
 - Las vulnerabilidades de desarrollo (`vitest`, `playwright`…) no bloquean el PR: no viajan al servidor.
 
 ## Checklist de PR
@@ -105,5 +116,6 @@ dependencia **de producción** tiene una vulnerabilidad alta o crítica conocida
 - [ ] Compila (`npm run build`).
 - [ ] Sin errores de tipos (`npm run typecheck`); no se usa `any` ni `@ts-ignore` para silenciarlos.
 - [ ] Migraciones nuevas (si aplica) con RLS y tipos regenerados; el job `migrations` en verde.
+- [ ] Funciones `SECURITY DEFINER` nuevas con validación de empresa, `SET search_path` y `REVOKE`/`GRANT` explícitos.
 - [ ] Documentación actualizada en `docs/` y, si aplica, artículo en `app/utils/manual/`.
 - [ ] Sin secretos ni `.env` en el commit.

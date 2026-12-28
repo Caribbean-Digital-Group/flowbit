@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import type { Column } from '~/components/Datatable.vue'
-import type { Database } from '~/types/database.types'
-import type { OrderArchiveFields } from '~/types/sales.types'
+import type { Tables } from '~/types/database.types'
 
 definePageMeta({
   layout: 'admin'
@@ -13,7 +12,7 @@ definePageMeta({
  * el tablero ni los reportes; aquí se consulta y, si eres owner/admin, se
  * restaura. Las reglas viven en la base (`archive_order` / `unarchive_order`).
  */
-type ArchivedOrderRow = Database['public']['Views']['v_orders']['Row'] & Partial<OrderArchiveFields>
+type ArchivedOrderRow = Tables<'v_orders'>
 
 const columns: Column[] = [
   {
@@ -78,7 +77,7 @@ const loadOrders = async () => {
   isLoading.value = true
   try {
     const list = await getOrdersByCompany(companyId, { archived: true })
-    orders.value = (list as ArchivedOrderRow[]).map(mapRow)
+    orders.value = list.map(mapRow)
   } finally {
     isLoading.value = false
   }

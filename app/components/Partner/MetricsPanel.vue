@@ -8,9 +8,18 @@ interface Props {
   orders: OrderView[]
   leads: LeadView[]
   loading?: boolean
+  partnerId?: string | null
 }
 
-const props = withDefaults(defineProps<Props>(), { loading: false })
+const props = withDefaults(defineProps<Props>(), { loading: false, partnerId: null })
+
+// Los leads del contacto se abren en el listado filtrado por él (`?partner=`);
+// sin contacto, el listado completo. `/admin/crm` no existe como página.
+const leadsHref = computed(() =>
+  props.partnerId
+    ? `/admin/crm/leads?partner=${encodeURIComponent(props.partnerId)}`
+    : '/admin/crm/leads'
+)
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -264,7 +273,7 @@ const crmCountCards = computed<MetricCard[]>(() => [
     sub: leadsTotal.value === 1 ? 'lead registrado' : 'leads registrados',
     color: 'slate',
     iconPath: ICONS.users,
-    href: '/admin/crm'
+    href: leadsHref.value
   },
   {
     id: 'leads-open',
@@ -274,7 +283,7 @@ const crmCountCards = computed<MetricCard[]>(() => [
     sub: leadsOpen.value === 1 ? 'lead activo' : 'leads activos',
     color: 'indigo',
     iconPath: ICONS.funnel,
-    href: '/admin/crm'
+    href: leadsHref.value
   },
   {
     id: 'leads-won',
@@ -284,7 +293,7 @@ const crmCountCards = computed<MetricCard[]>(() => [
     sub: leadsWon.value === 1 ? 'lead cerrado' : 'leads cerrados',
     color: 'emerald',
     iconPath: ICONS.checkBadge,
-    href: '/admin/crm'
+    href: leadsHref.value
   },
   {
     id: 'leads-lost',
@@ -294,7 +303,7 @@ const crmCountCards = computed<MetricCard[]>(() => [
     sub: leadsLost.value === 1 ? 'lead perdido' : 'leads perdidos',
     color: 'rose',
     iconPath: ICONS.xCircle,
-    href: '/admin/crm'
+    href: leadsHref.value
   }
 ])
 
@@ -310,7 +319,7 @@ const crmAmountGroups = computed<CurrencyGroup[]>(() =>
         sub: `leads abiertos · ${m.currency}`,
         color: 'indigo',
         iconPath: ICONS.currency,
-        href: '/admin/crm'
+        href: leadsHref.value
       },
       {
         id: `won-${m.currency}`,
@@ -320,7 +329,7 @@ const crmAmountGroups = computed<CurrencyGroup[]>(() =>
         sub: `leads cerrados · ${m.currency}`,
         color: 'emerald',
         iconPath: ICONS.currency,
-        href: '/admin/crm'
+        href: leadsHref.value
       }
     ] as MetricCard[]
   }))
@@ -353,7 +362,7 @@ const allCards = computed<MetricCard[]>(() => {
           Órdenes →
         </NuxtLink>
         <NuxtLink
-          to="/admin/crm"
+          :to="leadsHref"
           class="text-xs font-medium text-indigo-600 hover:text-indigo-800"
         >
           Leads →

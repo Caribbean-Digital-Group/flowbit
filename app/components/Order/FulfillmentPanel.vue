@@ -136,7 +136,7 @@ const pickingStatusVariant: Record<string, 'success' | 'warning' | 'danger' | 'p
   cancelado: 'danger'
 }
 
-const readNumber = (row: Record<string, unknown>, key: string): number => Number(row[key] ?? 0) || 0
+const toNumber = (value: number | null): number => Number(value ?? 0) || 0
 
 // ── Carga ────────────────────────────────────────────────────────────────────
 const load = async () => {
@@ -152,21 +152,18 @@ const load = async () => {
   pickings.value = pickingRows
   payments.value = paymentRows
   refunds.value = refundRows
-  lines.value = lineRows.map((row) => {
-    const r = row as unknown as Record<string, unknown>
-    return {
-      id: String(r['id'] ?? ''),
-      description: String(r['description'] ?? r['product_name'] ?? 'Línea'),
-      productId: (r['product_id'] as string | null) ?? null,
-      quantity: readNumber(r, 'quantity'),
-      delivered: readNumber(r, 'quantity_delivered'),
-      returned: readNumber(r, 'quantity_returned'),
-      refunded: readNumber(r, 'quantity_refunded'),
-      pending: readNumber(r, 'quantity_pending'),
-      total: readNumber(r, 'total'),
-      isStockable: Boolean(r['product_id'])
-    }
-  })
+  lines.value = lineRows.map((row) => ({
+    id: row.id ?? '',
+    description: row.description ?? row.product_name ?? 'Línea',
+    productId: row.product_id,
+    quantity: toNumber(row.quantity),
+    delivered: toNumber(row.quantity_delivered),
+    returned: toNumber(row.quantity_returned),
+    refunded: toNumber(row.quantity_refunded),
+    pending: toNumber(row.quantity_pending),
+    total: toNumber(row.total),
+    isStockable: Boolean(row.product_id)
+  }))
 
   shortages.value = isSale.value && canPrepare.value
     ? await getDeliveryShortages(props.orderId)

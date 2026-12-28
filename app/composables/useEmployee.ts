@@ -1,7 +1,5 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Tables } from '~/types/database.types'
 import type {
-  EmployeeDatabase,
   EmployeeNewContact,
   EmployeePrivateRow,
   EmployeePrivateUpdate,
@@ -19,7 +17,7 @@ import type {
  * `getPrivate` devuelve `null`, igual que si la fila no existiera.
  */
 export const useEmployee = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<EmployeeDatabase>
+  const supabase = useSupabase()
   const { getPartnersByCompany } = usePartner()
   const lastError = ref<string | null>(null)
 
@@ -41,7 +39,7 @@ export const useEmployee = () => {
       console.error('Error fetching employees:', error)
       return []
     }
-    return data ?? []
+    return toEmployeeViews(data ?? [])
   }
 
   const getById = async (id: string, companyId: string): Promise<EmployeeViewRow | null> => {
@@ -56,7 +54,7 @@ export const useEmployee = () => {
       console.error('Error fetching employee:', error)
       return null
     }
-    return data
+    return data ? toEmployeeView(data) : null
   }
 
   const getByPartner = async (partnerId: string, companyId: string): Promise<EmployeeViewRow | null> => {
@@ -72,7 +70,7 @@ export const useEmployee = () => {
       console.error('Error fetching employee by partner:', error)
       return null
     }
-    return data
+    return data ? toEmployeeView(data) : null
   }
 
   const getPrivate = async (employeeId: string, companyId: string): Promise<EmployeePrivateRow | null> => {
@@ -87,7 +85,7 @@ export const useEmployee = () => {
       console.error('Error fetching employee private data:', error)
       return null
     }
-    return data
+    return data ? toEmployeePrivate(data) : null
   }
 
   /**
@@ -120,20 +118,17 @@ export const useEmployee = () => {
     employee: EmployeeRegistration = {}
   ): Promise<EmployeeRow | null> => {
     lastError.value = null
-    const { data, error } = await supabase.rpc(
-      'register_employee' as never,
-      {
-        p_company_id: companyId,
-        p_partner_id: 'partnerId' in source ? source.partnerId : null,
-        p_partner: 'newContact' in source ? source.newContact : null,
-        p_employee: employee
-      } as never
-    ) as unknown as {
-      data: EmployeeRow | null
-      error: { message: string; code?: string } | null
-    }
+    // Los argumentos opcionales se omiten en lugar de mandar `null`: su DEFAULT
+    // en la base es NULL, así que el resultado es el mismo.
+    const { data, error } = await supabase.rpc('register_employee', {
+      p_company_id: companyId,
+      p_employee: employee,
+      ...('partnerId' in source
+        ? { p_partner_id: source.partnerId }
+        : { p_partner: source.newContact })
+    })
     if (error) return fail('registering employee', error)
-    return data
+    return data ? toEmployeeRow(data) : null
   }
 
   const update = async (id: string, updates: EmployeeUpdate): Promise<EmployeeRow | null> => {
@@ -146,7 +141,7 @@ export const useEmployee = () => {
       .select()
       .single()
     if (error) return fail('updating employee', error)
-    return data
+    return toEmployeeRow(data)
   }
 
   const updatePrivate = async (
@@ -162,7 +157,7 @@ export const useEmployee = () => {
       .select()
       .single()
     if (error) return fail('updating employee private data', error)
-    return data
+    return toEmployeePrivate(data)
   }
 
   /** Quita la marca de empleado. El contacto sigue activo en Contactos. */

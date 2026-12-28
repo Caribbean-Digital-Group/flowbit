@@ -1,5 +1,6 @@
 import type { Database, Tables, TablesUpdate } from '~/types/database.types'
 import type { DeliveryShortage, PrepareDeliveryResult } from '~/types/sales.types'
+import { isCreditLimitError } from '~/utils/receivables'
 
 type Order = Tables<'order'>
 type OrderRowView = Database['public']['Views']['v_orders']['Row']
@@ -170,20 +171,31 @@ export const useOrder = () => {
     }))
   }
 
+  /**
+   * Confirma una orden en borrador. Si la empresa activó el bloqueo por
+   * límite de crédito (TRY-45) y la venta lo excede, la base la rechaza con
+   * un mensaje en español y `creditLimitExceeded = true`. Owner/admin pueden
+   * reintentar con `overrideCreditLimit` (la base valida el rol).
+   */
   const postOrderById = async (
-    orderId: string
-  ): Promise<{ success: boolean; errorMessage: string | null }> => {
-    const { data, error } = await supabase.rpc('post_order', { p_order_id: orderId })
+    orderId: string,
+    options: { overrideCreditLimit?: boolean } = {}
+  ): Promise<{ success: boolean; errorMessage: string | null; creditLimitExceeded: boolean }> => {
+    const { data, error } = await supabase.rpc('post_order', {
+      p_order_id: orderId,
+      ...(options.overrideCreditLimit ? { p_override_credit_limit: true } : {})
+    })
 
     if (error) {
       console.error('Error posting order:', error)
       return {
         success: false,
-        errorMessage: error.message?.trim() || 'No se pudo confirmar la orden.'
+        errorMessage: error.message?.trim() || 'No se pudo confirmar la orden.',
+        creditLimitExceeded: isCreditLimitError(error)
       }
     }
 
-    return { success: Boolean(data), errorMessage: null }
+    return { success: Boolean(data), errorMessage: null, creditLimitExceeded: false }
   }
 
   const cancelOrderById = async (orderId: string): Promise<boolean> => {
@@ -205,8 +217,8 @@ export const useOrder = () => {
     orderId: string
   ): Promise<{ success: boolean; errorMessage: string | null }> => {
     const { data, error } = await supabase.rpc(
-      'archive_order' as never,
-      { p_order_id: orderId } as never
+      'archive_order',
+      { p_order_id: orderId }
     )
 
     if (error) {
@@ -225,8 +237,8 @@ export const useOrder = () => {
     orderId: string
   ): Promise<{ success: boolean; errorMessage: string | null }> => {
     const { data, error } = await supabase.rpc(
-      'unarchive_order' as never,
-      { p_order_id: orderId } as never
+      'unarchive_order',
+      { p_order_id: orderId }
     )
 
     if (error) {
@@ -299,8 +311,8 @@ export const useOrder = () => {
     orderId: string
   ): Promise<{ result: PrepareDeliveryResult | null; errorMessage: string | null }> => {
     const { data, error } = await supabase.rpc(
-      'prepare_order_delivery' as never,
-      { p_order_id: orderId } as never
+      'prepare_order_delivery',
+      { p_order_id: orderId }
     )
 
     if (error) {
@@ -314,8 +326,8 @@ export const useOrder = () => {
   /** Productos cuyo pendiente supera lo disponible en el almacén de la orden. */
   const getDeliveryShortages = async (orderId: string): Promise<DeliveryShortage[]> => {
     const { data, error } = await supabase.rpc(
-      'get_order_delivery_shortages' as never,
-      { p_order_id: orderId } as never
+      'get_order_delivery_shortages',
+      { p_order_id: orderId }
     )
 
     if (error) {

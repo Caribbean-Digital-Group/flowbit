@@ -27,10 +27,10 @@ useSeoMeta({
   twitterImage: ogImage,
 })
 
-// unhead 2 quitó `keywords` de useSeoMeta: va como meta normal
 useHead({
-  meta: [{ name: 'keywords', content: 'ERP open source, ERP en español, ERP para México, ERP gratis, software para pymes México, software de nómina México, punto de venta gratis, CRM gratis, Flowbit ERP' }],
   link: [{ rel: 'canonical', href: siteUrl }],
+  // `keywords` ya no está en useSeoMeta (unhead v3): va como meta normal.
+  meta: [{ name: 'keywords', content: 'ERP open source, ERP en español, ERP para México, ERP gratis, software para pymes México, software de nómina México, punto de venta gratis, CRM gratis, Flowbit ERP' }],
   script: [
     {
       type: 'application/ld+json',

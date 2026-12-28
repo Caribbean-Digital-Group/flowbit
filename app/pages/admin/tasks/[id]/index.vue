@@ -5,7 +5,14 @@ import {
   createEmptyProjectTaskForm,
   type ProjectTaskFormData
 } from '~/components/ProjectTask/Form.vue'
+import {
+  createEmptyTimesheetEntryForm,
+  type TimesheetEntryFormData
+} from '~/components/Timesheet/EntryForm.vue'
+import type { ProjectTimesheetRow } from '~/composables/useProjectTimesheet'
 import type { Database } from '~/types/database.types'
+import { localDateKey } from '~/utils/dates'
+import { formatLoggedHours, parseHoursInput, sumBillableHours, sumHours } from '~/utils/timesheet'
 
 definePageMeta({
   layout: 'admin'
@@ -18,10 +25,11 @@ const route = useRoute()
 const router = useRouter()
 
 const authStore = useAuthStore()
-const { selectedCompanyId } = storeToRefs(authStore)
+const { selectedCompanyId, partner, isSelectedCompanyAdmin, partnerDisplayName } = storeToRefs(authStore)
 
 const { getTaskViewById, updateTask, archiveTask } = useProjectTask()
 const { getPartnersByCompany } = usePartner()
+const timesheet = useProjectTimesheet()
 
 const taskId = computed(() => {
   const raw = route.params.id
@@ -36,6 +44,30 @@ const isEditing = ref(false)
 const isLoading = ref(false)
 const errorMessage = ref<string | null>(null)
 const partnerOptions = ref<{ value: string; label: string }[]>([])
+
+// ─── Horas registradas (TRY-46) ─────────────────────────────────────────────
+const timesheetEntries = ref<ProjectTimesheetRow[]>([])
+const timesheetForm = ref<TimesheetEntryFormData>(createEmptyTimesheetEntryForm())
+const timesheetError = ref<string | null>(null)
+const isSavingTimesheet = ref(false)
+const partnerNames = ref<Record<string, string>>({})
+
+/** Con registros, las horas reales las calcula la base: no se capturan a mano. */
+const actualHoursFromTimesheets = computed(() => timesheetEntries.value.length > 0)
+const loggedHours = computed(() => sumHours(timesheetEntries.value))
+const billableHours = computed(() => sumBillableHours(timesheetEntries.value))
+
+const entryPartnerName = (partnerId: string): string => {
+  if (partnerId === partner.value?.id) return partnerDisplayName.value || 'Tú'
+  return partnerNames.value[partnerId] ?? 'Otra persona'
+}
+
+const canArchiveEntry = (row: ProjectTimesheetRow): boolean =>
+  isSelectedCompanyAdmin.value || row.partner_id === partner.value?.id
+
+const formatEntryDate = (key: string): string =>
+  new Intl.DateTimeFormat('es-MX', { weekday: 'short', day: 'numeric', month: 'short' })
+    .format(new Date(`${key}T12:00:00`))
 
 const taskStatusLabels: Record<ProjectTaskStatus, string> = {
   pending: 'Inicio',
@@ -137,6 +169,88 @@ async function loadPartnerOptions() {
     value: p.id,
     label: (p.display_name?.trim() || p.name)?.trim() || p.id
   }))
+  partnerNames.value = Object.fromEntries(partnerOptions.value.map(o => [o.value, o.label]))
+}
+
+async function loadTimesheets() {
+  const id = taskId.value
+  const companyId = selectedCompanyId.value
+  timesheetEntries.value = []
+  if (!id || !companyId) return
+  timesheetEntries.value = await timesheet.getByTask(id, companyId)
+}
+
+/** Recarga la tarea sin pisar el formulario si el usuario lo está editando. */
+async function refreshTaskView() {
+  const id = taskId.value
+  const companyId = selectedCompanyId.value
+  if (!id || !companyId) return
+  const refreshed = await getTaskViewById(id, companyId)
+  if (!refreshed) return
+  taskView.value = refreshed
+  if (!isEditing.value) {
+    const mapped = mapTaskViewToForm(refreshed)
+    taskForm.value = mapped
+    initialForm.value = { ...mapped }
+  }
+}
+
+async function handleLogHours() {
+  const companyId = selectedCompanyId.value
+  const view = taskView.value
+  const partnerId = partner.value?.id
+  timesheetError.value = null
+  if (!companyId || !view?.id || !view.project_id) return
+  if (!partnerId) {
+    timesheetError.value = 'No encontramos tu contacto. Vuelve a iniciar sesión.'
+    return
+  }
+
+  const hours = parseHoursInput(timesheetForm.value.hours)
+  if (hours === null) {
+    timesheetError.value = 'Escribe horas entre 0 y 24, por ejemplo 1.5 o 1:30.'
+    return
+  }
+  if (!timesheetForm.value.work_date) {
+    timesheetError.value = 'Elige la fecha en que trabajaste.'
+    return
+  }
+
+  isSavingTimesheet.value = true
+  try {
+    const created = await timesheet.create(companyId, {
+      task_id: view.id,
+      project_id: view.project_id,
+      partner_id: partnerId,
+      work_date: timesheetForm.value.work_date,
+      hours,
+      description: timesheetForm.value.description,
+      billable: timesheetForm.value.billable
+    })
+    if (!created) {
+      timesheetError.value = timesheet.lastError.value ?? 'No se pudieron registrar las horas.'
+      return
+    }
+    timesheetForm.value = {
+      ...createEmptyTimesheetEntryForm(view.id, timesheetForm.value.work_date),
+      billable: timesheetForm.value.billable
+    }
+    await Promise.all([loadTimesheets(), refreshTaskView()])
+  } finally {
+    isSavingTimesheet.value = false
+  }
+}
+
+async function handleArchiveEntry(row: ProjectTimesheetRow) {
+  const companyId = selectedCompanyId.value
+  if (!companyId) return
+  timesheetError.value = null
+  const ok = await timesheet.archive(row.id, companyId)
+  if (!ok) {
+    timesheetError.value = timesheet.lastError.value ?? 'No se pudo quitar el registro.'
+    return
+  }
+  await Promise.all([loadTimesheets(), refreshTaskView()])
 }
 
 async function loadTask() {
@@ -208,6 +322,7 @@ const handleSave = async () => {
     const ord = Number(taskForm.value.order_index)
 
     const updated = await updateTask(id, companyId, {
+      ...(actualHoursFromTimesheets.value ? {} : { actual_hours: Number.isFinite(ah) ? ah : 0 }),
       name,
       description: taskForm.value.description.trim() || null,
       status: taskForm.value.status,
@@ -216,7 +331,6 @@ const handleSave = async () => {
       start_date: taskForm.value.start_date || null,
       due_date: taskForm.value.due_date || null,
       estimated_hours: Number.isFinite(eh) ? eh : 0,
-      actual_hours: Number.isFinite(ah) ? ah : 0,
       estimated_cost: Number.isFinite(ec) ? ec : 0,
       actual_cost: Number.isFinite(ac) ? ac : 0,
       progress: Number.isFinite(prog) ? Math.min(100, Math.max(0, Math.round(prog))) : 0,
@@ -266,7 +380,10 @@ watch(selectedCompanyId, () => {
 
 watch([taskId, selectedCompanyId], () => {
   isEditing.value = false
+  timesheetError.value = null
+  timesheetForm.value = createEmptyTimesheetEntryForm(taskId.value ?? '', localDateKey())
   void loadTask()
+  void loadTimesheets()
 }, { immediate: true })
 </script>
 
@@ -364,8 +481,102 @@ watch([taskId, selectedCompanyId], () => {
           v-model="taskForm"
           :readonly="!isEditing"
           :partner-options="partnerOptions"
+          :actual-hours-locked="actualHoursFromTimesheets"
         />
       </CardSheet>
+
+      <!-- HORAS REGISTRADAS (TRY-46) -->
+      <section
+        v-if="taskView"
+        class="mt-6 rounded-2xl border border-slate-100 bg-white p-6 shadow-lg shadow-slate-200/50"
+      >
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <h2 class="flex items-center gap-2 text-lg font-semibold text-slate-800">
+              <svg class="h-5 w-5 text-violet-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+              Horas registradas
+            </h2>
+            <p class="mt-1 text-sm text-slate-500">
+              Cada registro suma a las horas reales de la tarea.
+              <NuxtLink to="/admin/timesheets" class="font-medium text-indigo-600 hover:text-indigo-700">Ver mi semana</NuxtLink>
+            </p>
+          </div>
+        </div>
+
+        <div class="mt-4">
+          <TimesheetHoursBar
+            :logged="taskView.actual_hours ?? 0"
+            :estimated="taskView.estimated_hours ?? 0"
+          />
+        </div>
+
+        <div class="mt-6 rounded-xl border border-slate-200 bg-slate-50/60 p-4">
+          <TimesheetEntryForm
+            v-model="timesheetForm"
+            :submitting="isSavingTimesheet"
+            :error="timesheetError"
+            @submit="handleLogHours"
+          />
+        </div>
+
+        <div class="mt-6">
+          <div class="mb-2 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-700">
+              {{ isSelectedCompanyAdmin ? 'Registros del equipo' : 'Tus registros' }}
+            </h3>
+            <p v-if="timesheetEntries.length > 0" class="text-xs text-slate-500 tabular-nums">
+              {{ formatLoggedHours(loggedHours) }} · {{ formatLoggedHours(billableHours) }} facturables
+            </p>
+          </div>
+
+          <p v-if="timesheetEntries.length === 0" class="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-sm text-slate-500">
+            Aún no hay horas registradas{{ isSelectedCompanyAdmin ? '' : ' por ti' }} en esta tarea.
+          </p>
+
+          <ul v-else class="divide-y divide-slate-100 rounded-xl border border-slate-200">
+            <li
+              v-for="row in timesheetEntries"
+              :key="row.id"
+              class="flex flex-wrap items-center gap-3 px-4 py-3"
+            >
+              <div class="w-28 shrink-0 text-sm text-slate-600 capitalize">
+                {{ formatEntryDate(row.work_date) }}
+              </div>
+              <div class="min-w-0 flex-1">
+                <p class="truncate text-sm text-slate-800">
+                  {{ row.description || 'Sin descripción' }}
+                </p>
+                <p class="text-xs text-slate-500">
+                  {{ entryPartnerName(row.partner_id) }}
+                </p>
+              </div>
+              <span
+                class="rounded-full px-2 py-0.5 text-xs font-medium"
+                :class="row.billable ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-600'"
+              >
+                {{ row.billable ? 'Facturable' : 'No facturable' }}
+              </span>
+              <span class="w-16 text-right text-sm font-semibold text-slate-800 tabular-nums">
+                {{ formatLoggedHours(row.hours) }}
+              </span>
+              <button
+                v-if="canArchiveEntry(row)"
+                type="button"
+                class="rounded-lg p-1.5 text-slate-400 hover:text-amber-600"
+                title="Quitar registro"
+                aria-label="Quitar registro de horas"
+                @click="handleArchiveEntry(row)"
+              >
+                <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8" />
+                </svg>
+              </button>
+            </li>
+          </ul>
+        </div>
+      </section>
     </template>
   </div>
 </template>

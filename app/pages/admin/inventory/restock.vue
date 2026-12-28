@@ -2,6 +2,7 @@
 import { storeToRefs } from 'pinia'
 import type { Column } from '~/components/Datatable.vue'
 import {
+  applySupplierChoice,
   groupBySupplier,
   type RestockSeverity,
   type RestockSuggestion,
@@ -18,7 +19,15 @@ const { getSuggestions, createPurchaseOrders } = useRestock()
 
 const isLoading = ref(false)
 const isCreating = ref(false)
-const suggestions = ref<RestockSuggestion[]>([])
+const baseSuggestions = ref<RestockSuggestion[]>([])
+/** Proveedor elegido a mano por producto; sin entrada se usa el sugerido. */
+const supplierChoices = ref<Map<string, string>>(new Map())
+const suggestions = computed<RestockSuggestion[]>(() =>
+  baseSuggestions.value.map((s) => {
+    const choice = supplierChoices.value.get(s.productId)
+    return choice ? applySupplierChoice(s, choice) : s
+  })
+)
 const selectedIds = ref<Set<string>>(new Set())
 const errorMessage = ref<string | null>(null)
 const successMessage = ref<string | null>(null)
@@ -29,7 +38,8 @@ const load = async () => {
   const companyId = selectedCompanyId.value
   const requestId = ++request
   if (!companyId) {
-    suggestions.value = []
+    baseSuggestions.value = []
+    supplierChoices.value = new Map()
     return
   }
 
@@ -38,7 +48,8 @@ const load = async () => {
   try {
     const data = await getSuggestions(companyId)
     if (requestId !== request) return
-    suggestions.value = data
+    baseSuggestions.value = data
+    supplierChoices.value = new Map()
     selectedIds.value = new Set(data.filter((s) => s.supplierId).map((s) => s.productId))
   } finally {
     if (requestId === request) isLoading.value = false
@@ -101,10 +112,22 @@ const columns: Column[] = [
   { key: 'stockMin', label: 'Mínimo', sortable: true, align: 'right' },
   { key: 'suggestedQuantity', label: 'Sugerido', sortable: true, align: 'right' },
   { key: 'estimatedCost', label: 'Costo estimado', sortable: true, type: 'currency', currency: 'MXN', align: 'right' },
-  { key: 'supplierName', label: 'Proveedor habitual', sortable: true }
+  { key: 'supplierName', label: 'Proveedor', sortable: true }
 ]
 
 const tableRows = computed(() => suggestions.value.map((s) => ({ ...s, id: s.productId })))
+
+const chooseSupplier = (productId: string, supplierId: string) => {
+  const next = new Map(supplierChoices.value)
+  next.set(productId, supplierId)
+  supplierChoices.value = next
+}
+
+const supplierOptionLabel = (option: { supplierName: string; unitCost: number | null; leadTimeDays: number }): string => {
+  const cost = option.unitCost === null ? 'sin costo' : money(option.unitCost)
+  const days = option.leadTimeDays === 1 ? '1 día' : `${option.leadTimeDays} días`
+  return `${option.supplierName} · ${cost} · ${days}`
+}
 
 const isSelected = (productId: string): boolean => selectedIds.value.has(productId)
 
@@ -227,7 +250,7 @@ const handleCreateOrders = async () => {
       <section class="space-y-4">
         <h2 class="text-lg font-bold text-slate-800">Órdenes de compra sugeridas</h2>
         <p class="text-sm text-slate-500">
-          Se crea una orden en borrador por proveedor con los productos marcados. El precio de cada línea es el costo del producto; ajústalo en la orden si tu proveedor cotizó otro.
+          Se crea una orden en borrador por proveedor con los productos marcados. Si un producto tiene varios proveedores, se sugiere el preferido o el de menor costo; cámbialo en la línea y la orden se arma con el que elijas, con su costo y su cantidad mínima.
         </p>
 
         <div class="grid gap-4 lg:grid-cols-2">
@@ -255,7 +278,7 @@ const handleCreateOrders = async () => {
             </header>
 
             <p v-if="!group.supplierId" class="mt-3 rounded-xl bg-amber-50 px-3 py-2 text-sm text-amber-900">
-              Asigna un proveedor habitual a estos productos para incluirlos en una orden de compra.
+              Agrega un proveedor en la ficha de estos productos («Proveedores») para incluirlos en una orden de compra.
             </p>
 
             <ul class="mt-4 divide-y divide-slate-100">
@@ -271,9 +294,20 @@ const handleCreateOrders = async () => {
                 <label :for="`restock-${item.productId}`" class="min-w-0 flex-1">
                   <span class="block truncate text-sm font-medium text-slate-800">{{ item.name }}</span>
                   <span class="block text-xs text-slate-500">
-                    Disponible {{ units(item.available) }} · mínimo {{ units(item.stockMin) }}
+                    Disponible {{ units(item.available) }} · mínimo {{ units(item.stockMin) }}<template v-if="item.leadTimeDays"> · entrega en {{ item.leadTimeDays === 1 ? '1 día' : `${item.leadTimeDays} días` }}</template><template v-if="item.suggestedQuantity > item.neededQuantity"> · mínimo de compra del proveedor</template>
                   </span>
                 </label>
+                <select
+                  v-if="(item.supplierOptions?.length ?? 0) > 1"
+                  :aria-label="`Proveedor para ${item.name}`"
+                  class="max-w-[11rem] rounded-xl border border-slate-200 bg-white px-2 py-1 text-xs text-slate-700 focus:border-indigo-500 focus:ring-indigo-500"
+                  :value="item.supplierId ?? ''"
+                  @change="chooseSupplier(item.productId, ($event.target as HTMLSelectElement).value)"
+                >
+                  <option v-for="option in item.supplierOptions" :key="option.supplierId" :value="option.supplierId">
+                    {{ supplierOptionLabel(option) }}{{ option.preferred ? ' ★' : '' }}
+                  </option>
+                </select>
                 <span class="rounded-full px-2 py-0.5 text-xs font-semibold" :class="SEVERITY_CLASSES[item.severity]">
                   {{ SEVERITY_LABELS[item.severity] }}
                 </span>

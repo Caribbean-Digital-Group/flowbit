@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" width="96" height="96">
+  <!-- Avatar de Bit para los correos. Fuente del PNG public/email/bit.png (los clientes de correo no muestran SVG). -->
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6366f1"/>
+      <stop offset="0.5" stop-color="#7c3aed"/>
+      <stop offset="1" stop-color="#c026d3"/>
+    </linearGradient>
+  </defs>
+  <circle cx="20" cy="20" r="20" fill="url(#bg)"/>
+  <circle cx="20" cy="20" r="19.25" fill="none" stroke="#ffffff" stroke-opacity="0.35" stroke-width="1.5"/>
+  <line x1="20" y1="6" x2="20" y2="10.5" stroke="#ffffff" stroke-width="1.5" stroke-linecap="round"/>
+  <circle cx="20" cy="5.5" r="1.6" fill="#ffffff"/>
+  <rect x="9" y="10.5" width="22" height="16" rx="5" fill="#ffffff" fill-opacity="0.22" stroke="#ffffff" stroke-width="1.1"/>
+  <circle cx="15.5" cy="18" r="3.4" fill="#ffffff"/>
+  <circle cx="24.5" cy="18" r="3.4" fill="#ffffff"/>
+  <circle cx="16" cy="18" r="1.9" fill="#4f46e5"/>
+  <circle cx="25" cy="18" r="1.9" fill="#4f46e5"/>
+  <path d="M15.5 23.3 Q20 26.2 24.5 23.3" stroke="#ffffff" stroke-width="1.5" fill="none" stroke-linecap="round"/>
+  <rect x="14" y="28" width="12" height="5" rx="2.5" fill="#ffffff" fill-opacity="0.22"/>
+</svg>

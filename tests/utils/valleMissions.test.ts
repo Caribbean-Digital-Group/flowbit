@@ -11,6 +11,9 @@ import {
   missionSubtitle,
   missionToForm,
   sortMissions,
+  toMissionDifficulty,
+  toMissionStatus,
+  toValleMission,
   validateMissionForm,
   validateTaskForm
 } from '../../app/utils/valle/missions'
@@ -150,5 +153,26 @@ describe('pendientes propios en los lugares', () => {
     expect(AGENDA_ACTIONS.task.map(a => a.key)).toEqual(['complete-task'])
     expect(AGENDA_ACTIONS.activity.map(a => a.key)).toEqual(['done-activity'])
     expect(AGENDA_ACTIONS.mission.map(a => a.key)).toEqual(['complete-mission'])
+  })
+})
+
+describe('toValleMission', () => {
+  it('conserva la fila y estrecha dificultad y estado válidos', () => {
+    const row = { ...mission(), difficulty: 'hard', status: 'done' }
+    expect(toValleMission(row)).toEqual({ ...row, difficulty: 'hard', status: 'done' })
+  })
+
+  it('usa los defaults de la columna ante valores desconocidos', () => {
+    const row = { ...mission(), difficulty: 'legendaria', status: 'archivada' }
+    const result = toValleMission(row)
+    expect(result.difficulty).toBe('normal')
+    expect(result.status).toBe('open')
+  })
+
+  it('normaliza dificultad y estado por separado', () => {
+    expect(toMissionDifficulty('easy')).toBe('easy')
+    expect(toMissionDifficulty(null)).toBe('normal')
+    expect(toMissionStatus('cancelled')).toBe('cancelled')
+    expect(toMissionStatus(undefined)).toBe('open')
   })
 })

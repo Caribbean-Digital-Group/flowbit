@@ -1,3 +1,5 @@
+import type { Tables } from '~/types/database.types'
+import type { ApprovalActionRpc, ApprovalRpcArgs } from '~/composables/useApprovalClient'
 import type {
   ApprovalBulkResult,
   ApprovalFieldValues,
@@ -52,7 +54,7 @@ export const useApprovalRequest = () => {
       .eq('company_id', companyId)
       .order('created_at', { ascending: false })
     if (error) { fail('fetching approval requests', error); return [] }
-    return data ?? []
+    return (data ?? []).map(toApprovalRequestViewRow)
   }
 
   /** Bandeja «Pendientes de mi aprobación». */
@@ -78,7 +80,7 @@ export const useApprovalRequest = () => {
       .in('id', ids)
       .order('created_at', { ascending: false })
     if (error) { fail('fetching pending approval requests', error); return [] }
-    return data ?? []
+    return (data ?? []).map(toApprovalRequestViewRow)
   }
 
   const getRequestById = async (id: string, companyId: string): Promise<ApprovalRequestRow | null> => {
@@ -90,7 +92,7 @@ export const useApprovalRequest = () => {
       .eq('company_id', companyId)
       .maybeSingle()
     if (error) return fail('fetching approval request', error)
-    return data
+    return data ? toApprovalRequestRow(data) : null
   }
 
   const getRequestViewById = async (id: string, companyId: string): Promise<ApprovalRequestViewRow | null> => {
@@ -102,7 +104,7 @@ export const useApprovalRequest = () => {
       .eq('company_id', companyId)
       .maybeSingle()
     if (error) return fail('fetching approval request view', error)
-    return data
+    return data ? toApprovalRequestViewRow(data) : null
   }
 
   /** Niveles de todas las rondas con sus aprobadores (línea de tiempo). */
@@ -115,8 +117,8 @@ export const useApprovalRequest = () => {
     if (steps.error) { fail('fetching approval steps', steps.error); return [] }
     if (approvers.error) { fail('fetching approval approvers', approvers.error); return [] }
     return (steps.data ?? []).map(step => ({
-      ...step,
-      approvers: (approvers.data ?? []).filter(a => a.step_id === step.id)
+      ...toApprovalRequestStepRow(step),
+      approvers: (approvers.data ?? []).filter(a => a.step_id === step.id).map(toApprovalRequestApproverRow)
     }))
   }
 
@@ -127,7 +129,7 @@ export const useApprovalRequest = () => {
       .eq('request_id', requestId)
       .order('seq', { ascending: true })
     if (error) { fail('fetching approval events', error); return [] }
-    return data ?? []
+    return (data ?? []).map(toApprovalRequestEventRow)
   }
 
   const getComments = async (requestId: string): Promise<ApprovalRequestCommentRow[]> => {
@@ -179,13 +181,16 @@ export const useApprovalRequest = () => {
         company_id: companyId,
         requesting_partner_id: requestingPartnerId,
         status: 'draft',
+        // NOT NULL sin default en la base: el trigger `assign_approval_request_number`
+        // lo sobrescribe siempre con el consecutivo de la empresa. El 0 nunca se guarda.
+        request_number: 0,
         created_by: uid,
         updated_by: uid
       })
       .select()
       .maybeSingle()
     if (error) return fail('creating approval request', error)
-    return data
+    return data ? toApprovalRequestRow(data) : null
   }
 
   /** Edita el contenido mientras está en borrador o devuelta (RLS lo exige). */
@@ -206,7 +211,7 @@ export const useApprovalRequest = () => {
       .maybeSingle()
     if (error) return fail('updating approval request', error)
     if (!data) lastError.value = 'Solo se edita una solicitud en borrador o devuelta.'
-    return data
+    return data ? toApprovalRequestRow(data) : null
   }
 
   /** Reemplaza las partidas de un borrador. */
@@ -289,9 +294,17 @@ export const useApprovalRequest = () => {
 
   // ─── Acciones del motor ───────────────────────────────────────────────────
 
-  const action = async (fn: string, args: Record<string, unknown>, context: string): Promise<RpcResult<ApprovalRequestRow>> => {
-    const data = await rpc<ApprovalRequestRow>(fn, args, context)
-    return { data, errorMessage: data ? null : lastError.value }
+  /** Acciones del motor que devuelven la solicitud actualizada. */
+  const action = async <F extends ApprovalActionRpc>(
+    fn: F,
+    args: ApprovalRpcArgs<F>,
+    context: string
+  ): Promise<RpcResult<ApprovalRequestRow>> => {
+    const data = await rpc(fn, args, context)
+    // `ApprovalActionRpc` solo admite RPC que devuelven una fila de `approval_request`
+    // (`SetofOptions.to`); TypeScript no lo deduce dentro del genérico, de ahí la anotación.
+    const row = data ? toApprovalRequestRow(data as Tables<'approval_request'>) : null
+    return { data: row, errorMessage: row ? null : lastError.value }
   }
 
   const submitRequest = (requestId: string) =>
@@ -304,8 +317,8 @@ export const useApprovalRequest = () => {
     action('approval_decide', {
       p_request_id: requestId,
       p_decision: decision,
-      p_comment: comment ?? null,
-      p_reason_id: reasonId ?? null
+      p_comment: comment ?? undefined,
+      p_reason_id: reasonId ?? undefined
     }, `${decision} approval request`)
 
   const approveRequest = (requestId: string, comment?: string | null) => decide(requestId, 'approve', comment)
@@ -341,7 +354,7 @@ export const useApprovalRequest = () => {
   }>) => action('approval_update_submitted', { p_request_id: requestId, p_changes: changes }, 'editing submitted request')
 
   const cancelRequest = (requestId: string, reason?: string | null) =>
-    action('approval_cancel_with_reason', { p_request_id: requestId, p_reason: reason ?? null }, 'cancelling approval request')
+    action('approval_cancel_with_reason', { p_request_id: requestId, p_reason: reason ?? undefined }, 'cancelling approval request')
 
   const resetRequestToDraft = (requestId: string) =>
     action('approval_reset_request_to_draft', { p_request_id: requestId }, 'resetting approval request')
@@ -352,23 +365,24 @@ export const useApprovalRequest = () => {
     comment?: string | null,
     reasonId?: string | null
   ): Promise<ApprovalBulkResult[]> =>
-    await rpc<ApprovalBulkResult[]>('approval_bulk_decide', {
+    // Respuestas JSON del motor: la forma la define el RPC (ver `types/approval.types.ts`).
+    await rpc('approval_bulk_decide', {
       p_request_ids: requestIds,
       p_decision: decision,
-      p_comment: comment ?? null,
-      p_reason_id: reasonId ?? null
-    }, 'bulk deciding approvals') ?? []
+      p_comment: comment ?? undefined,
+      p_reason_id: reasonId ?? undefined
+    }, 'bulk deciding approvals') as ApprovalBulkResult[] | null ?? []
 
   const addComment = async (requestId: string, body: string, mentions: string[] = []): Promise<ApprovalRequestCommentRow | null> =>
-    rpc<ApprovalRequestCommentRow>('approval_add_comment', {
+    rpc('approval_add_comment', {
       p_request_id: requestId, p_body: body, p_mentions: mentions
     }, 'adding approval comment')
 
   const previewRequest = async (requestId: string): Promise<ApprovalPlanStep[]> =>
-    await rpc<ApprovalPlanStep[]>('approval_preview_request', { p_request_id: requestId }, 'previewing approval flow') ?? []
+    await rpc('approval_preview_request', { p_request_id: requestId }, 'previewing approval flow') as ApprovalPlanStep[] | null ?? []
 
   const getInsights = async (requestId: string): Promise<ApprovalInsights | null> =>
-    rpc<ApprovalInsights>('approval_request_insights', { p_request_id: requestId }, 'fetching approval insights')
+    await rpc('approval_request_insights', { p_request_id: requestId }, 'fetching approval insights') as ApprovalInsights | null
 
   // ─── Plantillas ───────────────────────────────────────────────────────────
 
@@ -380,7 +394,7 @@ export const useApprovalRequest = () => {
       .eq('active', true)
       .order('name')
     if (error) { fail('fetching approval templates', error); return [] }
-    return data ?? []
+    return (data ?? []).map(toApprovalRequestTemplateRow)
   }
 
   const saveTemplate = async (input: {
@@ -409,7 +423,7 @@ export const useApprovalRequest = () => {
       .select()
       .maybeSingle()
     if (error) return fail('saving approval template', error)
-    return data
+    return data ? toApprovalRequestTemplateRow(data) : null
   }
 
   const archiveTemplate = async (id: string): Promise<boolean> => {

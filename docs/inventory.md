@@ -105,10 +105,11 @@ borrador, una por proveedor habitual.
 | Entra a la lista | Disponible `<` mínimo |
 | Cantidad sugerida | `stock_max − disponible`; sin máximo válido (`≤ mínimo`), `2 × stock_min − disponible` |
 | Urgencia | Negativo → agotado → bajo mínimo |
-| Agrupación | Por `product.default_supplier_id`; los productos sin proveedor se muestran aparte y no generan orden |
-| Orden creada | `create_order(..., 'purchase', proveedor)` + `add_order_line` por producto, precio = `cost_price`; queda en **borrador** |
+| Proveedor sugerido | El preferido de `product_supplier`; sin preferido, el de menor costo (a igual costo, el que entrega antes). Sin filas en `product_supplier`, `product.default_supplier_id` como antes |
+| Agrupación | Por el proveedor elegido en cada línea (se cambia con el selector); los productos sin proveedor se muestran aparte y no generan orden |
+| Orden creada | `create_order(..., 'purchase', proveedor)` + `add_order_line` por producto, precio = costo del proveedor (o `cost_price` si no tiene) y cantidad = `max(sugerida, cantidad mínima del proveedor)`; queda en **borrador** |
 
-No requiere migración: usa vistas y RPC existentes. La lógica es pura y está
+La lógica es pura y está
 probada en `app/utils/restock.ts` / `tests/utils/restock.test.ts`. El dashboard
 muestra un aviso con el número de productos por reabastecer.
 
@@ -117,6 +118,38 @@ Limitaciones conocidas (seguimiento en Linear):
 - El cálculo es por empresa, no por almacén: una sucursal puede estar vacía
   mientras otra tiene de sobra. En ese caso conviene un traspaso, no una compra.
 - La campana de notificaciones aún no incluye este aviso.
+
+## Proveedores por producto
+
+Un producto puede comprarse a varios proveedores (TRY-118). La sección
+«Proveedores» del detalle del producto (`/admin/products/[id]`) los administra y
+«Por reabastecer» los usa para sugerir a quién comprar.
+
+| Campo (`product_supplier`) | Uso |
+|---|---|
+| `partner_id` | Contacto proveedor; uno por producto entre los activos (índice único parcial) |
+| `unit_cost`, `currency` | Costo con ese proveedor; vacío = usa `product.cost_price` |
+| `supplier_sku` | Código del producto en el catálogo del proveedor |
+| `lead_time_days` | Días de entrega; se muestra al elegir proveedor |
+| `min_quantity` | Cantidad mínima de compra; la orden sugerida no pide menos |
+| `is_preferred` | Uno solo por producto. Marcar otro desmarca al anterior (trigger) |
+
+Reglas de la base:
+
+- El trigger `product_supplier_before_write` valida que el producto sea de la
+  misma empresa, impide mover la fila a otro producto y mantiene un solo preferido.
+  Archivar (`active = false`) quita la marca de preferido.
+- El trigger `product_supplier_sync_product` copia el preferido a
+  `product.default_supplier_id`, `supplier_sku` y `lead_time`, así las pantallas
+  que ya leían esos campos siguen igual. Si se quita el preferido sin reemplazo,
+  `default_supplier_id` queda vacío.
+- La migración `20261215120000_create_product_supplier.sql` convierte el proveedor
+  habitual de cada producto en su proveedor preferido, con el costo del producto.
+- RLS: el equipo de la empresa lee y escribe, igual que en `product`. No hay
+  `DELETE`: se archiva.
+
+Pendiente (fase 2, en Linear): actualizar el último costo del proveedor al
+confirmar una orden de compra y aceptar proveedores en la importación CSV.
 
 ## API de base de datos
 
@@ -167,15 +200,35 @@ almacenes solo lo conoce `stock_move`, y lo resuelve
 al costo de **sus propias entradas**, no al promedio global: si Central recibió
 a $20 y Norte a $25, cada uno se valora con su costo.
 
+### Tipos en el cliente
+
+Desde TRY-104, `useInventory` usa el cliente de Supabase sin cast y los tipos
+generados (`Tables<'stock_move'>`, `Tables<'inventory_settings'>`,
+`Enums<'stock_move_origin'>`). Si una migración cambia el libro, `npm run db:types`
+hace que TypeScript marque los usos. `types/inventory.types.ts` solo guarda alias y
+la forma JSON que devuelven los RPC.
+
+Las vistas `v_product_stock` y `v_stock_moves` se generan con todas sus columnas
+anulables. `app/utils/inventoryRows.ts` las normaliza al leer: importes y
+cantidades en 0 cuando llegan nulos y semáforo validado; si llega un estado
+desconocido se recalcula con la misma regla de la vista (probado en
+`tests/utils/inventoryRows.test.ts`).
+
+El conteo físico sigue el mismo criterio desde TRY-105: `useStockCount` usa
+`Tables<'stock_count'>` y `Tables<'stock_count_line'>` sin cast.
+`app/utils/stockCountRows.ts` valida `stock_count.status` (un estado desconocido
+se muestra como cancelado, de solo lectura) y el JSON de `apply_stock_count`
+(probado en `tests/utils/stockCountRows.test.ts`).
+
 ## Archivos
 
 | Capa | Archivos |
 |---|---|
 | Migraciones | `20260911120000_create_inventory_traceability_module.sql`, `20260911160000_add_warehouse_stock_report.sql` |
-| Tipos | `types/inventory.types.ts` (shim hasta regenerar `database.types.ts`) |
+| Tipos | `types/inventory.types.ts` (alias sobre los tipos generados; ver «Tipos en el cliente») |
 | Composables | `app/composables/useInventory.ts`, `app/composables/useRestock.ts` |
 | Utilidades | `app/utils/restock.ts` (cálculo puro, probado en `tests/utils/restock.test.ts`) |
-| Páginas | `app/pages/admin/inventory/index.vue`, `app/pages/admin/inventory/[id].vue`, `app/pages/admin/inventory/restock.vue` |
+| Páginas | `app/pages/admin/inventory/index.vue`, `app/pages/admin/inventory/[id].vue`, `app/pages/admin/inventory/restock.vue`, `app/pages/admin/inventory/counts/` |
 | Componentes | `app/components/Inventory/SettingsModal.vue` |
 
 ## Verificación
@@ -204,3 +257,131 @@ Migración `20261103140000_warehouse_stock_and_reservations` (ver
 
 Las devoluciones de venta reingresan al costo con el que salió la mercancía y
 las recepciones de compra al precio neto de la orden de compra.
+
+## Conteo físico
+
+Migración `20261207120000_create_stock_count` (TRY-42). Sustituye el «cuenta en
+papel y ajusta producto por producto» por una sesión de conteo por almacén.
+
+### Regla de cálculo
+
+Al iniciar, la base **congela** por cada producto inventariable activo del
+almacén (opcionalmente de una categoría) su existencia en ese almacén
+(`stock_quant`) y su costo promedio (`avg_cost`, o `cost_price` si no hay).
+
+```
+diferencia = contado − esperado (congelado al iniciar)
+ajuste     = diferencia
+             salvo faltante mayor que la existencia actual → ajuste hasta 0
+```
+
+El ajuste se suma a la existencia **de hoy**, así que las ventas y entradas
+hechas mientras se contaba se respetan. Ejemplo: esperado 100, contado 97 y se
+vendieron 5 durante el conteo (hoy hay 95) → ajuste −3 → el almacén queda en 92.
+Si comparáramos contra la existencia actual (como hace `create_stock_adjustment`)
+el ajuste sería +2 y la venta desaparecería del inventario.
+
+### Modelo
+
+| Tabla | Contenido |
+|---|---|
+| `stock_count` | Sesión: folio `CNT-00001` por empresa, almacén, categoría opcional, estado (`in_progress` → `applied` / `cancelled`), notas, quién y cuándo aplicó |
+| `stock_count_line` | Producto, `expected_quantity` y `unit_cost` congelados, `counted_quantity` (NULL = sin contar), quién contó, `adjusted_quantity` y `stock_move_id` al aplicar |
+
+Un almacén admite **un conteo en curso** (índice único parcial): dos conteos
+simultáneos ajustarían dos veces la misma diferencia.
+
+### API
+
+| RPC | Quién | Qué hace |
+|---|---|---|
+| `start_stock_count(almacén, categoría?, notas?)` | Miembro | Crea la sesión y congela las líneas. Devuelve el id |
+| `set_stock_count_line(línea, cantidad \| NULL)` | Miembro | Captura o borra lo contado mientras el conteo esté abierto |
+| `apply_stock_count(conteo, sin_contar_como_cero?)` | Owner/admin | Escribe un asiento `adjustment` por diferencia con `record_stock_move`, referencia = folio, costo congelado en las entradas. Devuelve un resumen |
+| `cancel_stock_count(conteo)` | Owner/admin | Cancela sin tocar el inventario |
+
+Las tablas tienen RLS de lectura para el equipo y **no** admiten escritura
+directa: todo cambio pasa por estos RPC.
+
+### Interfaz
+
+| Ruta | Contenido |
+|---|---|
+| `/admin/inventory/counts` | Listado de conteos y formulario para iniciar uno |
+| `/admin/inventory/counts/[id]` | Captura (buscador que acepta lector de códigos, «✓ Igual»), filtros «Sin contar» / «Con diferencia», resumen en unidades y pesos, hoja de conteo y reporte de diferencias imprimibles, aplicar o cancelar |
+
+El cálculo que se muestra antes de aplicar está en `app/utils/stockCount.ts`
+(probado en `tests/utils/stockCount.test.ts`) y replica la regla de la base.
+
+### Documentos imprimibles (TRY-117)
+
+Desde el detalle del conteo, cualquier miembro puede sacar:
+
+| Documento | Contenido |
+|---|---|
+| Hoja de conteo | Productos ordenados por nombre, con SKU y código de barras, columnas en blanco para lo contado y observaciones, y firmas «Contó» / «Revisó». **A ciegas por defecto**: no muestra la existencia esperada para no influir en quien cuenta. La casilla «Incluir existencia esperada» la agrega |
+| Reporte de diferencias | Solo sobrantes y faltantes, ordenados por valor, con unidades, valor al costo congelado, efecto neto y firmas. Si el conteo ya se aplicó, agrega el ajuste registrado (que puede diferir por el recorte a cero) |
+| Diferencias (CSV) | Las mismas filas del reporte, con el serializador seguro de `app/utils/csv.ts` |
+
+El armado es puro en `app/utils/stockCountSheet.ts` (probado en
+`tests/utils/stockCountSheet.test.ts`). Todo texto de usuario pasa por
+`escapeHtml`, porque el documento se abre en una URL `blob:` del mismo origen.
+
+### Verificación
+
+Probado contra PostgreSQL 16 con la cadena completa de migraciones: congelado al
+iniciar, bloqueo de un segundo conteo en el mismo almacén, rechazo de escritura
+directa y de cantidades negativas, venta durante el conteo (100 → 97 contado,
+5 vendidos → 92), faltante recortado a cero, sobrante al costo congelado,
+miembro sin permiso para aplicar, doble aplicación rechazada y cancelación.
+
+### Pendiente
+
+- Aprobación con el motor de Aprobaciones cuando el valor de la diferencia
+  supere un monto (opcional, ver TRY-49).
+
+## Etiquetas de productos
+
+Hoja imprimible con código de barras, nombre y precio de venta para el anaquel
+y el escáner del POS (TRY-131). No requiere migración ni dependencias: todo se
+genera en el navegador.
+
+### Regla del código
+
+- Se imprime `product.barcode`; si está vacío, `product.sku`. Sin ninguno de
+  los dos, el producto se omite y el modal lo avisa.
+- 13 dígitos con dígito verificador válido → **EAN-13**. Cualquier otro valor
+  → **Code 128** (ASCII imprimible, con el juego C para series de dígitos). El
+  escáner devuelve exactamente el valor guardado, así que el POS lo encuentra
+  con `getProductByBarcode` sin conversión.
+- Valores con acentos, ñ o saltos de línea no se pueden codificar: se omiten
+  con el motivo «invalid_code».
+
+### Formatos
+
+| Id | Hoja | Etiqueta |
+|---|---|---|
+| `letter-3x10` | Carta, 30 por hoja (tipo 5160) | 66.7 × 25.4 mm |
+| `a4-3x8` | A4, 24 por hoja | 70 × 37 mm |
+| `thermal-50x25` | Rollo térmico, una por página | 50 × 25 mm |
+
+Tope de 1000 etiquetas por impresión (`MAX_LABELS_PER_PRINT`). El último
+formato usado se recuerda por navegador (`localStorage`, clave
+`flowbit:label-format`); si el almacenamiento no está disponible se usa el
+predeterminado.
+
+### Archivos
+
+| Archivo | Rol |
+|---|---|
+| `app/utils/barcode.ts` | EAN-13 y Code 128 puros; `barcodeSvg` dibuja el SVG |
+| `app/utils/productLabels.ts` | Formatos, `planLabels` (copias, omitidos, tope) y `buildLabelSheetHtml` (texto escapado con `escapeHtml`) |
+| `app/components/Product/LabelsModal.vue` | Formato, copias por producto, avisos e impresión |
+| `app/pages/admin/products/index.vue` | Acción masiva «Imprimir etiquetas» |
+| `app/pages/admin/products/[id]/index.vue` | Opción «Imprimir etiquetas» en el menú del detalle |
+| `tests/utils/barcode.test.ts`, `tests/utils/productLabels.test.ts` | Ida y vuelta de Code 128 con un decodificador, EAN-13, escape y paginación |
+
+### Pendiente
+
+- Imprimir desde una recepción de compra con la cantidad recibida (tarea
+  aparte en Linear).

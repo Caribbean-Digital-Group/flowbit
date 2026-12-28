@@ -39,6 +39,20 @@ export default defineNuxtConfig({
     // Solo servidor: protege /api/health/keepalive (opcional; si está vacío el
     // endpoint queda abierto pero estrangulado a un latido por minuto)
     healthPingToken: process.env.HEALTH_PING_TOKEN || '',
+    // Solo servidor: avisos por correo (docs/notifications.md). En tiempo de
+    // ejecución manda process.env (server/utils/notificationDispatch.ts).
+    notifications: {
+      NOTIFICATIONS_SMTP_HOST: process.env.NOTIFICATIONS_SMTP_HOST || '',
+      NOTIFICATIONS_SMTP_PORT: process.env.NOTIFICATIONS_SMTP_PORT || '',
+      NOTIFICATIONS_SMTP_SECURITY: process.env.NOTIFICATIONS_SMTP_SECURITY || '',
+      NOTIFICATIONS_SMTP_USER: process.env.NOTIFICATIONS_SMTP_USER || '',
+      NOTIFICATIONS_SMTP_PASSWORD: process.env.NOTIFICATIONS_SMTP_PASSWORD || '',
+      NOTIFICATIONS_FROM_EMAIL: process.env.NOTIFICATIONS_FROM_EMAIL || '',
+      NOTIFICATIONS_FROM_NAME: process.env.NOTIFICATIONS_FROM_NAME || '',
+      NOTIFICATIONS_PLATFORM_DAILY_LIMIT: process.env.NOTIFICATIONS_PLATFORM_DAILY_LIMIT || '',
+      NOTIFICATIONS_ENCRYPTION_KEY: process.env.NOTIFICATIONS_ENCRYPTION_KEY || '',
+      NOTIFICATIONS_DISPATCH_TOKEN: process.env.NOTIFICATIONS_DISPATCH_TOKEN || '',
+    },
     public: {
       supabaseUrl: process.env.SUPABASE_URL,
       supabasePublishableKey: process.env.SUPABASE_PUBLISHABLE_KEY,

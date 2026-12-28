@@ -18,7 +18,7 @@ const { getPartnerById, updatePartner, archivePartner } = usePartner()
 const { getOrdersByPartner } = useOrder()
 const { getLeadsByPartner } = useCrmLead()
 const authStore = useAuthStore()
-const { selectedCompanyId } = storeToRefs(authStore)
+const { selectedCompanyId, isSelectedCompanyAdmin } = storeToRefs(authStore)
 
 const isLoading = ref(false)
 const isLoadingMetrics = ref(false)
@@ -254,6 +254,13 @@ watch([partnerId, selectedCompanyId], () => {
 
     <PartnerForm v-model="partnerForm" :readonly="!isEditing" />
 
+    <PartnerPricelistCard
+      v-if="partner"
+      :company-id="selectedCompanyId"
+      :partner-id="partner.id"
+      :can-edit="isSelectedCompanyAdmin"
+    />
+
     <PartnerEmployeeCard
       v-if="partner && partner.company_type !== 'company'"
       :partner-id="partner.id"
@@ -263,6 +270,7 @@ watch([partnerId, selectedCompanyId], () => {
       :orders="partnerOrders"
       :leads="partnerLeads"
       :loading="isLoadingMetrics"
+      :partner-id="partner?.id ?? null"
     />
   </CardSheet>
 </template>

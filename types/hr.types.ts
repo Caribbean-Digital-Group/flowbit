@@ -1,4 +1,4 @@
-import type { EmployeeDatabase } from './employee.types'
+import type { Database } from './database.types'
 
 /**
  * Tipos temporales de Recursos Humanos y Nómina.
@@ -457,7 +457,7 @@ export type PayrollSlipLineRow = Audit & {
 
 /**
  * Esquema para castear el cliente de Supabase mientras `database.types.ts`
- * no incluye estas tablas (mismo patrón que EmployeeDatabase).
+ * no incluye estas tablas (las tablas de Empleados ya vienen en el `Database` generado).
  */
 type HrTables = {
   hr_settings: Table<HrSettingsRow, Partial<HrSettingsRow> & { company_id: string }, HrSettingsUpdate>
@@ -494,9 +494,9 @@ type HrViews = {
  * Las definiciones del shim reemplazan a las generadas (Omit) en lugar de
  * intersectarse con ellas: tras `db:types`, `Json & TablaTipada` no admite valores.
  */
-export type HrDatabase = Omit<EmployeeDatabase, 'public'> & {
-  public: Omit<EmployeeDatabase['public'], 'Tables' | 'Views'> & {
-    Tables: Omit<EmployeeDatabase['public']['Tables'], keyof HrTables> & HrTables
-    Views: Omit<EmployeeDatabase['public']['Views'], keyof HrViews> & HrViews
+export type HrDatabase = Omit<Database, 'public'> & {
+  public: Omit<Database['public'], 'Tables' | 'Views'> & {
+    Tables: Omit<Database['public']['Tables'], keyof HrTables> & HrTables
+    Views: Omit<Database['public']['Views'], keyof HrViews> & HrViews
   }
 }

@@ -1,6 +1,4 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  WebsiteDatabase,
   WebsitePageRow,
   WebsitePageInsert,
   WebsitePageUpdate,
@@ -13,7 +11,7 @@ import type {
  * (useWebsiteContent.sanitizeSections). El cast es temporal.
  */
 export const useWebsitePage = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string, includeArchived = false): Promise<WebsitePageRow[]> => {
@@ -32,7 +30,7 @@ export const useWebsitePage = () => {
       console.error('Error fetching pages:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toWebsitePageRow)
   }
 
   const getById = async (id: string, companyId: string): Promise<WebsitePageRow | null> => {
@@ -47,7 +45,7 @@ export const useWebsitePage = () => {
       console.error('Error fetching page:', error)
       return null
     }
-    return data
+    return data ? toWebsitePageRow(data) : null
   }
 
   const create = async (page: WebsitePageInsert): Promise<WebsitePageRow | null> => {
@@ -63,7 +61,7 @@ export const useWebsitePage = () => {
       return null
     }
     lastError.value = null
-    return data
+    return toWebsitePageRow(data)
   }
 
   const update = async (id: string, companyId: string, updates: WebsitePageUpdate): Promise<WebsitePageRow | null> => {
@@ -82,7 +80,7 @@ export const useWebsitePage = () => {
       return null
     }
     lastError.value = null
-    return data
+    return data ? toWebsitePageRow(data) : null
   }
 
   const archive = async (id: string, companyId: string): Promise<boolean> => {

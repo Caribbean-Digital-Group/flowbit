@@ -159,6 +159,28 @@ incluida en la plataforma.
 Para agregar una intención nueva, extiende `resolveIntent()` y
 `contextSuggestions()` en `FloatingAssistant.vue`.
 
+### Carga diferida en el panel
+
+`FloatingAssistant.vue` importa todo el contenido del manual (`app/utils/manual/articles.ts`,
+unos 270 KB ya compilados). Para que el panel no cargue ese texto en cada inicio, el layout
+`admin.vue` lo monta como `<LazyManualFloatingAssistant v-if="isAssistantReady" />`:
+
+- el componente y el manual salen del bloque del layout y van en bloques aparte;
+- `isAssistantReady` se activa con `requestIdleCallback` (máximo 3 s; `setTimeout` donde no existe),
+  después del primer pintado del panel;
+- hasta ese momento el botón de Bit y el atajo `?` todavía no aparecen.
+
+Medición al introducirlo (TRY-134): el layout `admin` y sus importaciones estáticas pasaron de
+829 KB a 509 KB sin comprimir (259 KB → 162 KB con gzip).
+
+El layout `manual.vue` lo sigue cargando de inmediato, porque esas páginas ya necesitan el
+contenido completo. **Los artículos nuevos se siguen agregando solo en `app/utils/manual/`**:
+la carga diferida no necesita ningún índice aparte.
+
+No importes `useManual` ni `~/utils/manual/articles` desde el layout `admin` ni desde componentes
+que este cargue de inmediato (sidebar, cabecera, paleta de comandos): volvería a meter el manual
+completo en el bloque inicial.
+
 ---
 
 ## Compartir

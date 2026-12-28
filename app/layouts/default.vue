@@ -1,17 +1,3 @@
-<script setup lang="ts">
-// Handlers para el Avatar dropdown
-const handleProfile = () => {
-  // Navegar a la página de perfil
-  navigateTo('/perfil')
-}
-
-const handleLogout = () => {
-  // Lógica para cerrar sesión
-  console.log('Cerrando sesión...')
-  // Aquí puedes agregar la lógica de logout con Supabase
-}
-</script>
-
 <template>
   <div class="min-h-screen flex flex-col bg-slate-50">
     <!-- Header -->
@@ -27,8 +13,6 @@ const handleLogout = () => {
               <span class="text-xl font-semibold text-slate-900">Flowbit</span>
             </NuxtLink>
           </div>
-
-          
         </div>
       </div>
     </header>

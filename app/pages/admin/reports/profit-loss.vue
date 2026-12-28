@@ -16,6 +16,7 @@ const { selectedCompanyId, selectedCompany } = storeToRefs(authStore)
 const { getSalesKpis, lastError: kpiError } = useSalesReport()
 const { getPaidInRange, lastError: expenseError } = useExpense()
 const { getByCompany: getCategories } = useExpenseCategory()
+const { getByYears: getBudgets } = useExpenseBudget()
 
 type Preset = 'this_year' | 'last_year' | 'last_12' | 'this_quarter' | 'custom'
 
@@ -56,6 +57,8 @@ const currency = ref('MXN')
 const isLoading = ref(false)
 const errorMessage = ref<string | null>(null)
 const salesWarning = ref<string | null>(null)
+/** Presupuesto del periodo por nombre de categoría (TRY-92). */
+const budgetByCategory = ref<Record<string, number>>({})
 
 const selectPreset = (value: Preset) => {
   preset.value = value
@@ -81,10 +84,14 @@ const load = async () => {
   errorMessage.value = null
   salesWarning.value = null
   try {
-    const [kpis, expenses, categories] = await Promise.all([
+    const fromYear = Number(range.from.slice(0, 4))
+    const toYear = Number(range.to.slice(0, 4))
+    const years = Array.from({ length: Math.max(0, toYear - fromYear + 1) }, (_, i) => fromYear + i)
+    const [kpis, expenses, categories, budgets] = await Promise.all([
       getSalesKpis(companyId, range.from, range.to),
       getPaidInRange(companyId, range.from, range.to),
-      getCategories(companyId, { includeArchived: true })
+      getCategories(companyId, { includeArchived: true }),
+      getBudgets(companyId, years)
     ])
     if (current !== requestId) return
 
@@ -98,6 +105,19 @@ const load = async () => {
 
     currency.value = kpis?.totals.currency || selectedCompany.value?.currency || 'MXN'
     const categoryNames = new Map(categories.map(c => [c.id, c.name]))
+
+    // Presupuesto del periodo (sin presupuestos o sin migración, queda vacío).
+    const budgetById = sumBudgetsInRange(
+      budgets.map(b => ({ categoryId: b.category_id, year: b.year, month: b.month, amount: b.amount })),
+      range.from.slice(0, 7),
+      range.to.slice(0, 7)
+    )
+    const nextBudgets: Record<string, number> = {}
+    for (const [categoryId, amount] of Object.entries(budgetById)) {
+      const name = categoryNames.get(categoryId)
+      if (name) nextBudgets[name] = (nextBudgets[name] ?? 0) + amount
+    }
+    budgetByCategory.value = nextBudgets
 
     report.value = buildProfitLoss({
       from: range.from,
@@ -139,6 +159,23 @@ const cards = computed(() => {
     { key: 'net', label: 'Resultado', value: money(t.net), hint: `Margen ${percent(t.net, t.income)}`, tone: t.net >= 0 ? 'text-emerald-600' : 'text-rose-600' }
   ]
 })
+
+const hasBudgets = computed(() => Object.keys(budgetByCategory.value).length > 0)
+
+/** Categorías con gasto o con presupuesto en el periodo. */
+const categoryRows = computed(() => {
+  const r = report.value
+  if (!r) return []
+  const extra = Object.keys(budgetByCategory.value)
+    .filter(name => !r.categories.includes(name))
+    .sort((a, b) => a.localeCompare(b, 'es'))
+  return [...r.categories, ...extra]
+})
+
+const budgetFor = (category: string): number => budgetByCategory.value[category] ?? 0
+const spentFor = (category: string): number => report.value?.totals.expensesByCategory[category] ?? 0
+const usageWidth = (category: string): string =>
+  `${Math.min(100, budgetUsage(spentFor(category), budgetFor(category)) ?? 0)}%`
 
 const exportCsv = () => {
   const r = report.value
@@ -271,7 +308,10 @@ const exportCsv = () => {
       <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg shadow-slate-200/50">
         <div class="flex items-center justify-between px-5 pt-4">
           <h2 class="text-sm font-bold text-slate-800">Gastos por categoría</h2>
-          <NuxtLink to="/admin/expense-categories" class="text-xs font-medium text-indigo-600 hover:underline">Categorías</NuxtLink>
+          <div class="flex gap-4">
+            <NuxtLink to="/admin/expense-budgets" class="text-xs font-medium text-indigo-600 hover:underline">Presupuestos</NuxtLink>
+            <NuxtLink to="/admin/expense-categories" class="text-xs font-medium text-indigo-600 hover:underline">Categorías</NuxtLink>
+          </div>
         </div>
         <p class="px-5 text-xs text-slate-500">Solo gastos en estado «Pagado», en el mes de su fecha de pago.</p>
         <div class="mt-3 overflow-x-auto">
@@ -283,23 +323,48 @@ const exportCsv = () => {
                   {{ formatExpenseMonth(row.month) }}
                 </th>
                 <th class="px-3 py-2 text-right">Total</th>
-                <th class="px-5 py-2 text-right">% del gasto</th>
+                <th class="px-3 py-2 text-right">% del gasto</th>
+                <th v-if="hasBudgets" class="px-3 py-2 text-right">Presupuesto</th>
+                <th v-if="hasBudgets" class="px-5 py-2 text-left">Ejercido</th>
               </tr>
             </thead>
             <tbody>
-              <tr v-if="report.categories.length === 0">
-                <td :colspan="report.rows.length + 3" class="px-5 py-6 text-center text-slate-400">
+              <tr v-if="categoryRows.length === 0">
+                <td :colspan="report.rows.length + (hasBudgets ? 5 : 3)" class="px-5 py-6 text-center text-slate-400">
                   Sin gastos pagados en el periodo.
                 </td>
               </tr>
-              <tr v-for="category in report.categories" :key="category" class="border-t border-slate-100">
+              <tr v-for="category in categoryRows" :key="category" class="border-t border-slate-100">
                 <td class="sticky left-0 bg-white px-5 py-2 text-slate-700">{{ category }}</td>
                 <td v-for="row in report.rows" :key="row.month" class="px-3 py-2 text-right tabular-nums text-slate-600">
                   {{ row.expensesByCategory[category] ? money(row.expensesByCategory[category]) : '—' }}
                 </td>
                 <td class="px-3 py-2 text-right font-semibold tabular-nums">{{ money(report.totals.expensesByCategory[category]) }}</td>
-                <td class="px-5 py-2 text-right tabular-nums text-slate-500">
+                <td class="px-3 py-2 text-right tabular-nums text-slate-500">
                   {{ percent(report.totals.expensesByCategory[category] ?? 0, report.totals.expenses) }}
+                </td>
+                <td v-if="hasBudgets" class="px-3 py-2 text-right tabular-nums text-slate-600">
+                  {{ budgetFor(category) > 0 ? money(budgetFor(category)) : '—' }}
+                </td>
+                <td v-if="hasBudgets" class="min-w-36 px-5 py-2">
+                  <template v-if="budgetFor(category) > 0">
+                    <div class="flex items-center gap-2">
+                      <div class="h-2 flex-1 overflow-hidden rounded-full bg-slate-100">
+                        <div
+                          class="h-full rounded-full"
+                          :class="EXPENSE_BUDGET_BAR_CLASSES[budgetLevel(spentFor(category), budgetFor(category))]"
+                          :style="{ width: usageWidth(category) }"
+                        />
+                      </div>
+                      <span
+                        class="w-12 text-right text-xs font-semibold tabular-nums"
+                        :class="EXPENSE_BUDGET_TEXT_CLASSES[budgetLevel(spentFor(category), budgetFor(category))]"
+                      >
+                        {{ percent(spentFor(category), budgetFor(category)) }}
+                      </span>
+                    </div>
+                  </template>
+                  <span v-else class="text-xs text-slate-400">Sin presupuesto</span>
                 </td>
               </tr>
             </tbody>

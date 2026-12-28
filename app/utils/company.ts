@@ -79,3 +79,48 @@ export const describeCreateCompanyError = (error: RpcErrorLike | null | undefine
   if (error.code === '42501') return 'Inicia sesión de nuevo para crear una empresa.'
   return 'No se pudo crear la empresa. Intenta de nuevo.'
 }
+
+// ─── Salir y archivar (TRY-78) ───────────────────────────────────────────────
+
+/**
+ * Salir de una empresa o archivarla deja a la persona sin esa empresa en el
+ * selector. La base rechaza dejarla sin ninguna activa; la UI lo anticipa.
+ */
+export const canLeaveOrArchive = (entries: readonly CompanyListEntry[]): boolean =>
+  entries.length > 1
+
+/** Solo una owner archiva; cualquiera puede intentar salir (la base valida la última owner). */
+export const canArchiveCompany = (role: string): boolean => role === 'owner'
+
+export type CompanyMembershipAction = 'leave' | 'archive' | 'restore'
+
+const ACTION_FALLBACK: Record<CompanyMembershipAction, string> = {
+  leave: 'No se pudo salir de la empresa. Intenta de nuevo.',
+  archive: 'No se pudo archivar la empresa. Intenta de nuevo.',
+  restore: 'No se pudo restaurar la empresa. Intenta de nuevo.'
+}
+
+/** Traduce el error de `leave_company`, `archive_company` o `restore_company`. */
+export const describeCompanyMembershipError = (
+  action: CompanyMembershipAction,
+  error: RpcErrorLike | null | undefined
+): string => {
+  if (!error) return ACTION_FALLBACK[action]
+  switch (error.hint) {
+    case 'last_owner':
+      return 'Eres la única persona propietaria. Asigna el rol de propietario a alguien más en Equipo, o archiva la empresa.'
+    case 'last_company':
+      return 'Es tu única empresa activa. Crea o restaura otra antes de continuar.'
+    case 'company_limit_reached':
+      return `Llegaste al límite de ${MAX_OWNED_COMPANIES} empresas propias. Archiva otra para restaurar esta.`
+    case 'already_archived':
+      return 'La empresa ya estaba archivada.'
+    case 'not_archived':
+      return 'La empresa ya estaba activa.'
+  }
+  if (error.code === 'PGRST202' || error.code === '42883') {
+    return 'Esta acción aún no está disponible en esta base de datos (falta aplicar la migración).'
+  }
+  if (error.code === '42501' && error.message) return error.message
+  return ACTION_FALLBACK[action]
+}

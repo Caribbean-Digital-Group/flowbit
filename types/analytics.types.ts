@@ -1,4 +1,4 @@
-import type { StorefrontDatabase } from './storefront.types'
+import type { Database } from './database.types'
 
 /**
  * Tipos temporales del módulo de analítica del storefront.
@@ -135,12 +135,12 @@ type ReadOnlyTable<Row> = {
 }
 
 /**
- * Extiende StorefrontDatabase con las tablas de analítica (solo lectura
+ * Extiende el Database generado con las tablas de analítica (solo lectura
  * desde el cliente: la escritura pasa por RPCs SECURITY DEFINER).
  */
-export type AnalyticsDatabase = Omit<StorefrontDatabase, 'public'> & {
-  public: Omit<StorefrontDatabase['public'], 'Tables'> & {
-    Tables: StorefrontDatabase['public']['Tables'] & {
+export type AnalyticsDatabase = Omit<Database, 'public'> & {
+  public: Omit<Database['public'], 'Tables'> & {
+    Tables: Database['public']['Tables'] & {
       storefront_event: ReadOnlyTable<StorefrontEventRow>
       storefront_session: ReadOnlyTable<StorefrontSessionRow>
       storefront_analytics_daily: ReadOnlyTable<StorefrontAnalyticsDailyRow>

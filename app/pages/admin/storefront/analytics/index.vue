@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { downloadCsv } from '~/utils/csv'
+import { addDaysToDateKey, trailingDateRange } from '~/utils/dates'
 import { storeToRefs } from 'pinia'
 import type { StatItem } from '~/components/StatGrid.vue'
 import type { DailyTrendPoint } from '~/components/Chart/DailyTrend.vue'
@@ -29,10 +30,7 @@ const customFrom = ref('')
 const customTo = ref('')
 const deviceSegment = ref<'all' | 'desktop' | 'mobile' | 'tablet'>('all')
 
-const toDateString = (date: Date): string => date.toISOString().slice(0, 10)
-
 const range = computed<{ from: string; to: string; days: number }>(() => {
-  const today = new Date()
   if (rangePreset.value === 'custom' && customFrom.value && customTo.value) {
     const from = customFrom.value <= customTo.value ? customFrom.value : customTo.value
     const to = customFrom.value <= customTo.value ? customTo.value : customFrom.value
@@ -41,16 +39,13 @@ const range = computed<{ from: string; to: string; days: number }>(() => {
     return { from, to, days }
   }
   const days = rangePreset.value === '7d' ? 7 : rangePreset.value === '90d' ? 90 : 30
-  const from = new Date(today.getTime() - (days - 1) * 86_400_000)
-  return { from: toDateString(from), to: toDateString(today), days }
+  return { ...trailingDateRange(days), days }
 })
 
 /** Periodo anterior de la misma longitud, para comparar tendencias */
 const previousRange = computed(() => {
-  const fromMs = new Date(range.value.from).getTime()
-  const to = new Date(fromMs - 86_400_000)
-  const from = new Date(fromMs - range.value.days * 86_400_000)
-  return { from: toDateString(from), to: toDateString(to) }
+  const to = addDaysToDateKey(range.value.from, -1)
+  return { from: addDaysToDateKey(to, -(range.value.days - 1)), to }
 })
 
 // ── Estado ───────────────────────────────────────────────────────────
@@ -237,7 +232,7 @@ const trendSeries = computed<DailyTrendPoint[]>(() => {
 
   for (let i = 0; i < range.value.days; i += 1) {
     const date = new Date(start.getTime() + i * 86_400_000)
-    const key = toDateString(date)
+    const key = addDaysToDateKey(range.value.from, i)
     const row = byDay.get(key)
     points.push({
       label: shortDay.format(date),

@@ -2,6 +2,7 @@
 import {
   evaluateCreditStatus,
   toCompanyCurrency,
+  wouldExceedCreditLimit,
   type PartnerCreditSummary
 } from '~/utils/receivables'
 
@@ -9,8 +10,9 @@ import {
  * Badge «Vencido» y aviso de límite de crédito de un cliente (TRY-44).
  *
  * Lee el saldo abierto y vencido de `get_partner_statement` (vía
- * `useReceivables`). Solo avisa: nunca bloquea guardar ni confirmar. Si el
- * RPC falla o no existe, no muestra nada.
+ * `useReceivables`). Aquí solo se avisa; si la empresa activó el bloqueo por
+ * límite de crédito (TRY-45), la base rechaza la confirmación y el aviso lo
+ * anticipa. Si el RPC falla o no existe, no muestra nada.
  */
 interface Props {
   companyId?: string | null
@@ -37,26 +39,32 @@ const props = withDefaults(defineProps<Props>(), {
 
 const { getPartnerCreditSummary } = useReceivables()
 const { getPartnerById } = usePartner()
+const { isCreditLimitBlockEnabled } = useSalesSettings()
 
 const summary = ref<(PartnerCreditSummary & { currency: string }) | null>(null)
 const fetchedLimit = ref<number | null>(null)
+/** Bloqueo por límite de crédito de la empresa (solo cambia el aviso con una orden en captura). */
+const blockEnabled = ref(false)
 let requestSeq = 0
 
 const load = async (): Promise<void> => {
   const seq = ++requestSeq
   summary.value = null
   fetchedLimit.value = null
+  blockEnabled.value = false
   const { companyId, partnerId } = props
   if (!companyId || !partnerId) return
 
   try {
-    const [result, partner] = await Promise.all([
+    const [result, partner, block] = await Promise.all([
       getPartnerCreditSummary(companyId, partnerId, 'sale', props.excludeOrderId),
-      props.creditLimit === undefined ? getPartnerById(partnerId) : Promise.resolve(null)
+      props.creditLimit === undefined ? getPartnerById(partnerId) : Promise.resolve(null),
+      isCreditLimitBlockEnabled(companyId)
     ])
     if (seq !== requestSeq) return
     summary.value = result
     fetchedLimit.value = partner?.credit_limit ?? null
+    blockEnabled.value = block
   } catch (error) {
     console.error('Error loading partner credit status:', error)
     if (seq === requestSeq) summary.value = null
@@ -88,6 +96,17 @@ const status = computed(() =>
         creditLimit: creditLimit.value
       })
     : null
+)
+
+/** Confirmar esta orden la rechazaría la base (mismo cálculo que post_order). */
+const willBlock = computed(() =>
+  Boolean(summary.value) && orderTotal.value > 0 && wouldExceedCreditLimit({
+    blockEnabled: blockEnabled.value,
+    orderType: 'sale',
+    openBalance: summary.value?.openBalance ?? 0,
+    orderTotal: orderTotal.value,
+    creditLimit: creditLimit.value
+  })
 )
 
 const formatMoney = (amount: number): string =>
@@ -146,7 +165,10 @@ const overdueDetail = computed(() => {
           = {{ formatMoney(status.projectedBalance) }}; límite {{ formatMoney(creditLimit ?? 0) }}
           (excede por {{ formatMoney(status.excess) }}).
         </p>
-        <p class="mt-1 text-xs text-amber-700">
+        <p v-if="willBlock" class="mt-1 text-xs font-medium text-red-700">
+          Tu empresa bloquea las ventas que exceden el límite de crédito: puedes guardar la orden, pero para confirmarla hace falta la autorización de un owner o admin.
+        </p>
+        <p v-else class="mt-1 text-xs text-amber-700">
           Es solo un aviso: puedes guardar y confirmar la orden.
         </p>
       </div>

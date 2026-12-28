@@ -1,50 +1,32 @@
 /**
- * Tipos del flujo comercial: entregas, libro de pagos, devoluciones,
- * existencias por almacén y reportes de ventas.
+ * Alias de dominio del flujo comercial (entregas, libro de pagos,
+ * devoluciones, existencias por almacén y reportes de ventas) sobre los tipos
+ * generados (`types/database.types.ts`).
  *
- * Shim temporal (igual que `inventory.types.ts`): replica el shape de las
- * tablas, vistas y RPC de las migraciones
- *   20261103130000_sales_fulfillment_and_payments
- *   20261103140000_warehouse_stock_and_reservations
- *   20261103150000_sales_reports_crm_attribution
- * Tras correr `npm run db:types` puede sustituirse por `Tables<'order_payment'>`
- * y las vistas generadas, y este archivo puede eliminarse.
+ * Las columnas de tablas y vistas salen de los tipos generados: aquí no se
+ * copian. Las vistas (`v_order_payments`, `v_order_refunds`,
+ * `v_stock_availability`, `v_revenue_ledger`) se generan con todas sus columnas
+ * anulables; las pantallas trabajan con la forma normalizada que arman los
+ * `to…View` de `app/utils/salesRows.ts`.
+ *
+ * El resto del archivo describe el JSON que devuelven los RPC (`Returns: Json`
+ * en los tipos generados).
  */
-import type { Database } from './database.types'
+import type { Enums } from './database.types'
+
+export type OrderType = Enums<'order_type'>
 
 export type PaymentStatus = 'unpaid' | 'partial' | 'paid' | 'condoned' | 'overdue'
 export type DeliveryStatus = 'pending' | 'partial' | 'delivered' | 'no_delivery'
 export type PaymentSource = 'dashboard' | 'pos' | 'stripe' | 'backfill'
 export type OrderChannel = 'dashboard' | 'pos' | 'storefront'
 
-/** Columnas que las migraciones agregan a `order` (aún no están en los tipos generados). */
-export interface OrderSalesFields {
-  origin: OrderChannel
-  delivery_status: DeliveryStatus
-  amount_paid: number
-  amount_refunded: number
-  warehouse_id: string | null
-  payment_method_id: string | null
-  payment_status: PaymentStatus
-  paid_at: string | null
-  balance_due: number
-  payment_method_name: string | null
-  warehouse_name: string | null
-}
-
 /**
- * Columnas de archivo de `order` y `v_orders` (migración 20261202120000_archive_orders,
- * TRY-87). Se pueden quitar tras correr `npm run db:types`.
+ * Fila de `v_order_payments` normalizada (`toOrderPaymentView`,
+ * `app/utils/salesRows.ts`): importes siempre numéricos y canal/origen
+ * conocidos. La vista se genera con todas sus columnas anulables.
  */
-export interface OrderArchiveFields {
-  active: boolean
-  archived_at: string | null
-  archived_by: string | null
-  /** Solo en `v_orders`: nombre de quien archivó. */
-  archived_by_name?: string | null
-}
-
-export interface OrderPaymentView {
+export type OrderPaymentView = {
   id: string
   company_id: string
   order_id: string
@@ -64,7 +46,7 @@ export interface OrderPaymentView {
   created_at: string | null
   created_by: string | null
   order_name: string | null
-  order_type: 'sale' | 'purchase'
+  order_type: OrderType
   order_origin: OrderChannel
   partner_id: string | null
   currency: string | null
@@ -74,7 +56,8 @@ export interface OrderPaymentView {
   pos_session_name: string | null
 }
 
-export interface OrderRefundView {
+/** Fila de `v_order_refunds` normalizada (`toOrderRefundView`). */
+export type OrderRefundView = {
   id: string
   company_id: string
   order_id: string
@@ -98,13 +81,14 @@ export interface OrderRefundView {
   picking_name: string | null
 }
 
-export interface StockAvailabilityView {
+/** Fila de `v_stock_availability` normalizada (`toStockAvailabilityView`). */
+export type StockAvailabilityView = {
   company_id: string
   product_id: string
   warehouse_id: string
   product_name: string | null
   product_sku: string | null
-  tracking: 'none' | 'lot' | 'serial' | null
+  tracking: Enums<'product_tracking'> | null
   warehouse_name: string | null
   warehouse_code: string | null
   on_hand: number
@@ -121,11 +105,12 @@ export type RevenueLedgerKind =
   | 'cogs'
   | 'cogs_return'
 
-export interface RevenueLedgerView {
+/** Fila de `v_revenue_ledger` normalizada (`toRevenueLedgerView`). */
+export type RevenueLedgerView = {
   company_id: string
   occurred_at: string
   kind: RevenueLedgerKind
-  order_type: 'sale' | 'purchase'
+  order_type: OrderType
   channel: OrderChannel
   order_id: string
   order_name: string | null
@@ -161,7 +146,8 @@ export interface RegisterPaymentResult {
   balance: number
 }
 
-export interface RefundLineInput {
+/** Alias de tipo (no interface) para que sea asignable a `Json` en `register_order_refund`. */
+export type RefundLineInput = {
   order_line_id: string
   quantity: number
   restock_quantity?: number
@@ -256,16 +242,4 @@ export interface SalesKpis {
   pending_deliveries: { orders: number; units: number; value: number }
   refunds: { count: number; total: number; reimbursed: number }
   orders_confirmed: { count: number; total: number; untaxed: number }
-}
-
-/** Cliente de Supabase con las vistas nuevas. */
-export type SalesDatabase = Omit<Database, 'public'> & {
-  public: Omit<Database['public'], 'Views'> & {
-    Views: Database['public']['Views'] & {
-      v_order_payments: { Row: OrderPaymentView; Relationships: [] }
-      v_order_refunds: { Row: OrderRefundView; Relationships: [] }
-      v_stock_availability: { Row: StockAvailabilityView; Relationships: [] }
-      v_revenue_ledger: { Row: RevenueLedgerView; Relationships: [] }
-    }
-  }
 }

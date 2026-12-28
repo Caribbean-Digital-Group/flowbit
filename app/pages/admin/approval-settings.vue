@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import type { Json } from '~/types/database.types'
 import type {
   ApprovalCategoryRow,
   ApprovalDelegationRow,
@@ -130,7 +131,7 @@ const importConfig = async (event: Event): Promise<void> => {
   const file = (event.target as HTMLInputElement).files?.[0]
   if (!cid || !file) return
   try {
-    const json: unknown = JSON.parse(await file.text())
+    const json: Json = JSON.parse(await file.text())
     const report = await settingsApi.importConfig(cid, json)
     if (!report) { errorMessage.value = settingsApi.lastError.value; return }
     flash(`Importados: ${report.flows} flujos y ${report.categories} categorías.${report.skipped_approvers.length ? ` Se omitieron ${report.skipped_approvers.length} aprobadores que no existen en esta empresa.` : ''}`)

@@ -1,9 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { WebsiteDatabase, WebsiteCategoryRow, WebsiteCategoryInsert, WebsiteCategoryUpdate } from '~/types/website.types'
+import type { WebsiteCategoryRow, WebsiteCategoryInsert, WebsiteCategoryUpdate } from '~/types/website.types'
 
 /** Categorías del blog (website_category), jerárquicas por parent_id. */
 export const useWebsiteCategory = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<WebsiteDatabase>
+  const supabase = useSupabase()
   const lastError = ref<string | null>(null)
 
   const getAllByCompany = async (companyId: string): Promise<WebsiteCategoryRow[]> => {

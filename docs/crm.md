@@ -57,7 +57,7 @@ Comportamiento:
 
 ## Tipos
 
-`types/crm.types.ts` es un shim temporal con las columnas nuevas y el tipo `CrmDatabase`; los composables CRM castean el cliente a `SupabaseClient<CrmDatabase>`. Tras `npm run db:types` puede eliminarse y volver a `Tables<'crm_lead'>`, etc.
+Los tipos del CRM salen de `types/database.types.ts`. `types/crm.types.ts` solo guarda alias de dominio (`CrmLeadRow = Tables<'crm_lead'>`, `CrmStageColor`, enums) y no copia columnas; los composables usan `useSupabase()` sin cast. La base guarda `crm_lead_stage.color` como texto: `toCrmStageColor()` (`app/utils/crm.ts`) lo normaliza al leerlo y cualquier valor desconocido cae a `indigo`.
 
 ## Pasos manuales
 

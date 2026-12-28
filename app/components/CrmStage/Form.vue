@@ -1,5 +1,6 @@
 <script lang="ts">
 import type { CrmLeadStageRow, CrmLeadStageUpdate, CrmStageColor } from '~/types/crm.types'
+import { toCrmStageColor } from '~/utils/crm'
 
 export interface CrmStageFormData {
   name: string
@@ -31,7 +32,7 @@ export const mapCrmStageToForm = (stage: CrmLeadStageRow): CrmStageFormData => (
   description: stage.description ?? '',
   is_won: stage.is_won,
   is_lost: stage.is_lost,
-  color: stage.color ?? 'indigo',
+  color: toCrmStageColor(stage.color),
   probability: stage.probability ?? '',
   rotting_days: stage.rotting_days ?? ''
 })

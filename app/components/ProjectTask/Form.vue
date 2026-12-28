@@ -64,11 +64,14 @@ export const taskPriorityOptions: Array<{ value: TaskPriority; label: string }> 
 interface Props {
   readonly?: boolean
   partnerOptions?: { value: string; label: string }[]
+  /** La tarea tiene horas registradas: las horas reales las calcula la base (TRY-46). */
+  actualHoursLocked?: boolean
 }
 
 const props = withDefaults(defineProps<Props>(), {
   readonly: false,
-  partnerOptions: () => []
+  partnerOptions: () => [],
+  actualHoursLocked: false
 })
 
 const formData = defineModel<ProjectTaskFormData>({ required: true })
@@ -217,7 +220,8 @@ const formatCurrency = (value: number): string => {
           type="number"
           label="Horas Reales"
           placeholder="0"
-          :readonly="readonly"
+          :readonly="readonly || actualHoursLocked"
+          :hint="actualHoursLocked ? 'Suma de las horas registradas en la tarea' : undefined"
           size="md"
         />
 

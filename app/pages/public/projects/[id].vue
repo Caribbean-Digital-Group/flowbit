@@ -60,14 +60,7 @@ const projectStatusVariant: Record<string, 'success' | 'warning' | 'danger' | 'p
   cancelled: 'danger'
 }
 
-const formatDate = (value: string | null | undefined): string => {
-  if (!value) return '—'
-  try {
-    return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(new Date(value))
-  } catch {
-    return value
-  }
-}
+const formatDate = (value: string | null | undefined): string => formatCalendarDate(value)
 
 const formatUpdatedAt = (value: string | null | undefined): string => {
   if (!value) return '—'

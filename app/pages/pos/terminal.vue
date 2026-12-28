@@ -63,6 +63,7 @@ const { getSellableProductViews, getProductByBarcode } = useProduct()
 const { getAllByCompany: getPaymentMethods } = usePaymentMethod()
 const { getPartnersByCompany, createPartner } = usePartner()
 const { getOrderLinesByOrderId } = useOrderLine()
+const { getOverduePartnerIds } = useReceivables()
 
 const supabase = useSupabase()
 
@@ -83,6 +84,16 @@ const sessionId = computed(() => String(route.query.session ?? ''))
 const products = shallowRef<ProductView[]>([])
 const paymentMethods = ref<PaymentMethod[]>([])
 const partners = ref<Partner[]>([])
+/**
+ * Clientes con saldo vencido (badge «Vencido» en el selector, TRY-45). Una
+ * sola llamada a `get_aging_report` al abrir la terminal, sin bloquear la
+ * carga; si falla, no se muestra el badge. Solo informa: el ticket del POS
+ * nace pagado y no lo frena el límite de crédito.
+ */
+const overduePartners = ref<Set<string>>(new Set())
+const isCustomerOverdue = computed(() =>
+  customerId.value ? overduePartners.value.has(customerId.value) : false
+)
 
 const activeCategory = ref<string>('all')
 const categories = computed(() => {
@@ -1179,6 +1190,7 @@ const loadSessionData = async (): Promise<void> => {
   ])
   paymentMethods.value = methods
   partners.value = customers
+  void getOverduePartnerIds(companyId.value).then((ids) => { overduePartners.value = ids })
 
   resetCustomer()
   restoreTicket()
@@ -1293,6 +1305,11 @@ onUnmounted(() => {
                   d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
               </svg>
               <span class="text-sm font-semibold text-slate-700 truncate">{{ customerName }}</span>
+              <span
+                v-if="isCustomerOverdue"
+                class="flex-shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                title="El cliente tiene saldo vencido"
+              >Vencido</span>
             </div>
             <span class="text-[10px] font-bold text-slate-400 bg-slate-100 px-1.5 py-0.5 rounded">F3</span>
           </button>
@@ -1814,10 +1831,15 @@ onUnmounted(() => {
               <span class="w-8 h-8 rounded-full bg-indigo-100 flex items-center justify-center text-indigo-600 text-xs font-bold">
                 {{ (partner.display_name || partner.name).slice(0, 2).toUpperCase() }}
               </span>
-              <span class="min-w-0">
+              <span class="min-w-0 flex-1">
                 <span class="block text-sm font-semibold text-slate-700 truncate">{{ partner.display_name || partner.name }}</span>
                 <span class="block text-xs text-slate-400 truncate">{{ partner.email || partner.phone || partner.vat || '—' }}</span>
               </span>
+              <span
+                v-if="overduePartners.has(partner.id)"
+                class="flex-shrink-0 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white"
+                title="El cliente tiene saldo vencido"
+              >Vencido</span>
             </button>
           </div>
 

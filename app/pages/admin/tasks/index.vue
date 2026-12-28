@@ -232,15 +232,7 @@ function goTaskDetail(task: TaskViewRow) {
   navigateTo(`/admin/tasks/${task.id}`)
 }
 
-const formatDue = (d: string | null): string => {
-  if (!d) return ''
-  try {
-    return new Intl.DateTimeFormat('es-MX', { month: 'short', day: 'numeric' }).format(new Date(d))
-  }
-  catch {
-    return d
-  }
-}
+const formatDue = (d: string | null): string => formatCalendarDate(d, { month: 'short', day: 'numeric' }, '')
 
 const filtersSummary = computed(() => {
   const parts: string[] = []

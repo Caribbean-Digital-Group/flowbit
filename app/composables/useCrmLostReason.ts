@@ -1,17 +1,12 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
 import type {
-  CrmDatabase,
   CrmLostReasonInsert,
   CrmLostReasonRow,
   CrmLostReasonUpdate
 } from '~/types/crm.types'
 
-/**
- * CRUD del catálogo de motivos de pérdida (crm_lost_reason).
- * El cast del cliente es temporal hasta regenerar database.types.ts.
- */
+/** CRUD del catálogo de motivos de pérdida (crm_lost_reason). */
 export const useCrmLostReason = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<CrmDatabase>
+  const supabase = useSupabase()
 
   const getLostReasonsByCompany = async (companyId: string): Promise<CrmLostReasonRow[]> => {
     if (!companyId) return []
@@ -139,7 +134,7 @@ export const useCrmLostReason = () => {
   const seedDefaultLostReasons = async (companyId: string): Promise<boolean> => {
     if (!companyId) return false
 
-    const { error } = await supabase.rpc('seed_crm_lost_reasons' as never, { p_company_id: companyId } as never)
+    const { error } = await supabase.rpc('seed_crm_lost_reasons', { p_company_id: companyId })
 
     if (error) {
       console.error('Error seeding CRM lost reasons:', error)

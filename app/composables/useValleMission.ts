@@ -1,6 +1,8 @@
-import type { SupabaseClient } from '@supabase/supabase-js'
-import type { ValleMissionDatabase, ValleMissionRow, ValleMissionStatus } from '~/types/valle.types'
+import type { PostgrestError } from '@supabase/supabase-js'
+import type { Tables } from '~/types/database.types'
+import type { ValleMissionRow, ValleMissionStatus } from '~/types/valle.types'
 import type { MissionFormData } from '~/utils/valle/missions'
+import { toValleMission } from '~/utils/valle/missions'
 
 export interface MissionResult {
   mission: ValleMissionRow | null
@@ -13,7 +15,7 @@ export interface MissionResult {
  * crear, editar y cambiar de estado van por RPC, que es donde se validan los permisos.
  */
 export const useValleMission = () => {
-  const supabase = useSupabase() as unknown as SupabaseClient<ValleMissionDatabase>
+  const supabase = useSupabase()
 
   /** `true` si la migración de misiones aún no está aplicada. */
   const isUnavailable = ref(false)
@@ -41,7 +43,7 @@ export const useValleMission = () => {
       return []
     }
     isUnavailable.value = false
-    return data ?? []
+    return (data ?? []).map(toValleMission)
   }
 
   /** Misiones abiertas asignadas a una persona: lo que va a su agenda y a su campana. */
@@ -62,14 +64,15 @@ export const useValleMission = () => {
       if (!isMissingSchema(error.code)) console.error('Error fetching assigned Valle Bit missions:', error)
       return []
     }
-    return data ?? []
+    return (data ?? []).map(toValleMission)
   }
 
-  const call = async (fn: string, args: Record<string, unknown>, context: string): Promise<MissionResult> => {
-    const { data, error } = await supabase.rpc(fn as never, args as never) as {
-      data: ValleMissionRow | null
-      error: { message: string; code?: string } | null
-    }
+  /** Resultado común de los RPC de misiones, que devuelven la fila escrita. */
+  const toResult = (
+    data: Tables<'valle_mission'> | null,
+    error: PostgrestError | null,
+    context: string
+  ): MissionResult => {
     if (error) {
       if (isMissingSchema(error.code)) {
         isUnavailable.value = true
@@ -79,25 +82,33 @@ export const useValleMission = () => {
       // Los RPC redactan sus mensajes en español para mostrarse tal cual.
       return { mission: null, errorMessage: error.message || 'No se pudo completar la operación.' }
     }
-    return { mission: data, errorMessage: null }
+    return { mission: data ? toValleMission(data) : null, errorMessage: null }
   }
 
+  // Los argumentos opcionales se omiten (`undefined`) en lugar de enviar `null`:
+  // en la base su DEFAULT es NULL, así que el resultado es el mismo.
   const formArgs = (form: MissionFormData) => ({
     p_title: form.title.trim(),
-    p_description: form.description.trim() || null,
-    p_assignee_partner_id: form.assigneePartnerId || null,
-    p_due_date: form.dueDate || null,
+    p_description: form.description.trim() || undefined,
+    p_assignee_partner_id: form.assigneePartnerId || undefined,
+    p_due_date: form.dueDate || undefined,
     p_difficulty: form.difficulty
   })
 
-  const create = (companyId: string, form: MissionFormData): Promise<MissionResult> =>
-    call('valle_create_mission', { p_company_id: companyId, ...formArgs(form) }, 'creating Valle Bit mission')
+  const create = async (companyId: string, form: MissionFormData): Promise<MissionResult> => {
+    const { data, error } = await supabase.rpc('valle_create_mission', { p_company_id: companyId, ...formArgs(form) })
+    return toResult(data, error, 'creating Valle Bit mission')
+  }
 
-  const update = (missionId: string, form: MissionFormData): Promise<MissionResult> =>
-    call('valle_update_mission', { p_mission_id: missionId, ...formArgs(form) }, 'updating Valle Bit mission')
+  const update = async (missionId: string, form: MissionFormData): Promise<MissionResult> => {
+    const { data, error } = await supabase.rpc('valle_update_mission', { p_mission_id: missionId, ...formArgs(form) })
+    return toResult(data, error, 'updating Valle Bit mission')
+  }
 
-  const setStatus = (missionId: string, status: ValleMissionStatus): Promise<MissionResult> =>
-    call('valle_set_mission_status', { p_mission_id: missionId, p_status: status }, 'changing Valle Bit mission status')
+  const setStatus = async (missionId: string, status: ValleMissionStatus): Promise<MissionResult> => {
+    const { data, error } = await supabase.rpc('valle_set_mission_status', { p_mission_id: missionId, p_status: status })
+    return toResult(data, error, 'changing Valle Bit mission status')
+  }
 
   return { isUnavailable, getOpenByCompany, getAssignedOpen, create, update, setStatus }
 }

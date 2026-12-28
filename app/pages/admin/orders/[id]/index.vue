@@ -182,6 +182,8 @@ const archiveBlocker = computed(() => orderArchiveBlocker({
 const canArchive = computed(() => isAdmin.value && !isArchived.value && archiveBlocker.value === null)
 const canRestore = computed(() => isAdmin.value && isArchived.value)
 
+const { resendOption, resendResult, dismissResendResult } = useNotificationResend('order', () => orderId.value)
+
 const menuOptions = computed<MenuOption[]>(() => {
   const opts: MenuOption[] = []
   opts.push({
@@ -275,6 +277,8 @@ const menuOptions = computed<MenuOption[]>(() => {
       variant: 'success'
     })
   }
+  // Los avisos por correo de una orden son de sus pagos: solo existen si ya se confirmó.
+  if (resendOption.value && formData.value.order_state !== 'draft') opts.push(resendOption.value)
   return opts
 })
 
@@ -550,11 +554,25 @@ const formatArchivedAt = (value: string | null): string =>
     ? new Date(value).toLocaleString('es-MX', { dateStyle: 'long', timeStyle: 'short' })
     : ''
 
-const handlePostOrder = async () => {
+/**
+ * La base rechazó la confirmación por el límite de crédito del cliente
+ * (bloqueo opcional de la empresa, TRY-45). Owner/admin ven el botón para
+ * autorizarla; la base vuelve a validar el rol.
+ */
+const creditLimitBlockMessage = ref<string | null>(null)
+const showCreditLimitOverride = computed(() =>
+  authStore.isSelectedCompanyAdmin
+  && canPost.value
+  && creditLimitBlockMessage.value !== null
+  && errorMessage.value === creditLimitBlockMessage.value
+)
+
+const handlePostOrder = async (overrideCreditLimit = false) => {
   const id = orderId.value
   if (!id || !canPost.value) return
   isLoading.value = true
   errorMessage.value = null
+  creditLimitBlockMessage.value = null
   try {
     if (formData.value.order_type === 'sale') {
       stockShortageLines.value = await previewOrderStockShortages(id)
@@ -565,11 +583,12 @@ const handlePostOrder = async () => {
       }
     }
 
-    const result = await postOrderById(id)
+    const result = await postOrderById(id, { overrideCreditLimit })
     if (!result.success) {
       errorMessage.value =
         result.errorMessage
         ?? 'No se pudo confirmar la orden. Debe estar en borrador y tener al menos una línea.'
+      if (result.creditLimitExceeded) creditLimitBlockMessage.value = errorMessage.value
       await refreshStockShortagePreview()
       return
     }
@@ -638,7 +657,7 @@ const buildPrintableHtml = () => {
   const badgeStyle = stateBadgeStyle[formData.value.order_state] || stateBadgeStyle.draft
 
   const fmtDate = (d: string | null) =>
-    d ? new Date(d).toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' }) : '—'
+    formatCalendarDate(d, { year: 'numeric', month: 'long', day: 'numeric' })
 
   const orderDate = fmtDate(formData.value.order_date)
   const deliveryDate = fmtDate(formData.value.delivery_date)
@@ -931,7 +950,7 @@ const buildTicketHtml = () => {
   const companyDesc = co?.description || ''
 
   const fmtDate = (d: string | null) =>
-    d ? new Date(d).toLocaleDateString('es-MX', { year: 'numeric', month: '2-digit', day: '2-digit' }) : '—'
+    formatCalendarDate(d, { year: 'numeric', month: '2-digit', day: '2-digit' })
 
   const logoInitial = (companyName[0] || 'F').toUpperCase()
   const logoHtml = co?.logo_url
@@ -1290,8 +1309,20 @@ const formatDate = (dateString: string | null): string => {
     <div
       v-if="errorMessage"
       class="mb-4 rounded-2xl border border-red-100 bg-red-50 px-6 py-4 text-red-700 whitespace-pre-line"
+      role="alert"
     >
       {{ errorMessage }}
+      <div
+        v-if="showCreditLimitOverride"
+        class="mt-3 flex flex-col gap-2 whitespace-normal sm:flex-row sm:items-center sm:justify-between"
+      >
+        <p class="text-sm text-red-800/90">
+          Tu empresa bloquea las ventas que exceden el límite de crédito. Como owner o admin puedes autorizarla.
+        </p>
+        <BtnApp variant="danger" size="sm" :disabled="isLoading" @click="handlePostOrder(true)">
+          Confirmar de todos modos
+        </BtnApp>
+      </div>
     </div>
 
     <div
@@ -1411,6 +1442,8 @@ const formatDate = (dateString: string | null): string => {
         </div>
       </template>
 
+      <NotificationResendNotice :result="resendResult" @dismiss="dismissResendResult" />
+
       <!-- Datos del cliente de la tienda en línea -->
       <div
         v-if="storefrontInfo"
@@ -1479,6 +1512,8 @@ const formatDate = (dateString: string | null): string => {
         :readonly="isArchived"
         @changed="loadOrder"
       />
+
+      <AuditLogRecordHistory v-if="!isEditing && orderId" table-name="order" :record-id="orderId" />
     </CardSheet>
 
   </div>

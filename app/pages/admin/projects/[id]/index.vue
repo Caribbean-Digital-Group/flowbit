@@ -10,7 +10,9 @@ import {
   type ProjectTaskFormData
 } from '~/components/ProjectTask/Form.vue'
 import type { StatItem } from '~/components/StatGrid.vue'
+import type { ProjectTimesheetRow } from '~/composables/useProjectTimesheet'
 import type { Database, TablesUpdate } from '~/types/database.types'
+import { formatLoggedHours, sumBillableHours, sumHours } from '~/utils/timesheet'
 
 definePageMeta({
   layout: 'admin'
@@ -73,6 +75,10 @@ const auditFooter = reactive({
 })
 
 const tasks = ref<TaskViewRow[]>([])
+/** Registros de horas del proyecto. Solo owner/admin los ven todos (RLS), así que solo ellos los cargan. */
+const projectTimesheets = ref<ProjectTimesheetRow[]>([])
+const { getByProject: getTimesheetsByProject } = useProjectTimesheet()
+const { isSelectedCompanyAdmin } = storeToRefs(authStore)
 const purchaseOrders = ref<OrderViewRow[]>([])
 const saleOrders = ref<OrderViewRow[]>([])
 
@@ -151,10 +157,7 @@ const mapFormToProjectUpdate = (
   } as TablesUpdate<'project'>
 }
 
-const formatDateShort = (s: string | null): string => {
-  if (!s) return '—'
-  return new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium' }).format(new Date(s))
-}
+const formatDateShort = (s: string | null): string => formatCalendarDate(s)
 
 const formatDateIso = (s: string | null): string => {
   if (!s) return '—'
@@ -189,8 +192,24 @@ const loadPartnersAndTypes = async () => {
 const reloadTasksOnly = async () => {
   const id = projectId.value
   if (!id) return
-  tasks.value = await getTasksByProject(id)
+  const companyId = selectedCompanyId.value
+  const [taskRows, timesheetRows] = await Promise.all([
+    getTasksByProject(id),
+    companyId && isSelectedCompanyAdmin.value ? getTimesheetsByProject(id, companyId) : Promise.resolve([])
+  ])
+  tasks.value = taskRows
+  projectTimesheets.value = timesheetRows
 }
+
+const timesheetSummary = computed(() => {
+  const rows = projectTimesheets.value
+  return {
+    count: rows.length,
+    logged: sumHours(rows),
+    billable: sumBillableHours(rows),
+    people: new Set(rows.map(r => r.partner_id)).size
+  }
+})
 
 const reloadOrdersOnly = async () => {
   const id = projectId.value
@@ -606,6 +625,13 @@ const menuOptions = computed<MenuOption[]>(() => [
     variant: 'default'
   },
   {
+    id: 'use-as-template',
+    label: 'Usar como plantilla',
+    icon: 'M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z',
+    action: () => void router.push({ path: '/admin/projects/create', query: { from: projectId.value } }),
+    variant: 'default'
+  },
+  {
     id: 'archive',
     label: 'Archivar proyecto',
     icon: 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8',
@@ -751,6 +777,24 @@ const handleArchiveProject = async () => {
 
         <StatGrid :stats="metricStats" :columns="4" />
 
+        <!-- Horas registradas vs estimadas (TRY-46) -->
+        <div class="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+          <div class="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+            <h3 class="text-sm font-semibold text-slate-700">
+              Horas registradas vs. estimadas
+            </h3>
+            <p v-if="isSelectedCompanyAdmin && timesheetSummary.count > 0" class="text-xs text-slate-500 tabular-nums">
+              {{ formatLoggedHours(timesheetSummary.logged) }} en registros ·
+              {{ formatLoggedHours(timesheetSummary.billable) }} facturables ·
+              {{ timesheetSummary.people }} {{ timesheetSummary.people === 1 ? 'persona' : 'personas' }}
+            </p>
+          </div>
+          <TimesheetHoursBar
+            :logged="metrics.totalActualHours"
+            :estimated="metrics.totalEstimatedHours"
+          />
+        </div>
+
         <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
           <div
             v-for="col in kanbanStatuses"
@@ -867,6 +911,9 @@ const handleArchiveProject = async () => {
                     Avance
                   </th>
                   <th class="px-4 py-2 text-right text-xs font-medium text-slate-500 uppercase">
+                    Horas
+                  </th>
+                  <th class="px-4 py-2 text-right text-xs font-medium text-slate-500 uppercase">
                     Vence
                   </th>
                   <th class="px-4 py-2 text-center text-xs font-medium text-slate-500 uppercase w-32">
@@ -889,6 +936,13 @@ const handleArchiveProject = async () => {
                   </td>
                   <td class="px-4 py-2 text-sm text-right font-medium">
                     {{ task.progress ?? 0 }}%
+                  </td>
+                  <td class="px-4 py-2">
+                    <TimesheetHoursBar
+                      :logged="task.actual_hours ?? 0"
+                      :estimated="task.estimated_hours ?? 0"
+                      compact
+                    />
                   </td>
                   <td class="px-4 py-2 text-sm text-right text-slate-600">
                     {{ formatDateShort(task.due_date) }}
@@ -931,7 +985,7 @@ const handleArchiveProject = async () => {
                   </td>
                 </tr>
                 <tr v-if="tasks.length === 0">
-                  <td colspan="7" class="px-4 py-8 text-center text-sm text-slate-500">
+                  <td colspan="8" class="px-4 py-8 text-center text-sm text-slate-500">
                     No hay tareas aún. Crea la primera con «Nueva tarea».
                   </td>
                 </tr>

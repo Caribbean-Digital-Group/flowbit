@@ -27,7 +27,7 @@ export const useApprovalCategory = () => {
       return []
     }
 
-    return data ?? []
+    return (data ?? []).map(toApprovalCategoryRow)
   }
 
   /**
@@ -53,7 +53,7 @@ export const useApprovalCategory = () => {
       return []
     }
 
-    return data ?? []
+    return (data ?? []).map(toApprovalCategoryRow)
   }
 
   const getCategoryById = async (
@@ -74,7 +74,7 @@ export const useApprovalCategory = () => {
       return null
     }
 
-    return data
+    return data ? toApprovalCategoryRow(data) : null
   }
 
   const createCategory = async (
@@ -101,7 +101,7 @@ export const useApprovalCategory = () => {
       return null
     }
 
-    return data
+    return data ? toApprovalCategoryRow(data) : null
   }
 
   const updateCategory = async (
@@ -127,7 +127,7 @@ export const useApprovalCategory = () => {
       return null
     }
 
-    return data
+    return data ? toApprovalCategoryRow(data) : null
   }
 
   const archiveCategory = async (id: string): Promise<ApprovalCategory | null> => {
