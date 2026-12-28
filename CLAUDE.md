@@ -127,7 +127,7 @@ flowbit/
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Listas de precios por cliente y por volumen (escalones, vigencia, lista predeterminada; se aplican en órdenes de venta) | `/admin/pricelists` + tarjeta en `/admin/partners/[id]` | `usePricelist` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
-| Cotizaciones en línea (enlace público, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
+| Cotizaciones en línea (enlace público, envío por correo al cliente, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
 | Presupuestos de gasto (categoría × mes, avance y aviso al 80 %/100 % en la campana) | `/admin/expense-budgets` | `useExpenseBudget` |
@@ -145,6 +145,7 @@ flowbit/
 > Resolución pura en `app/utils/pricelist.ts`: lista del cliente → predeterminada → precio del producto. POS y tienda aún no la aplican (`docs/pricelists.md`).
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+> El correo al cliente se encola con `order_quote_send_email` y usa `app/utils/quoteEmail.ts`; el historial lo registra solo cuando sale (`docs/notifications.md`).
 >
 > Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
 > owner/admin autorizan con `p_override_credit_limit`. No aplica a compras, POS, tienda ni cotización aceptada (`docs/sales-flow-analysis.md` §13).

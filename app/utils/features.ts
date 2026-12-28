@@ -130,6 +130,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
     features: [
       { title: 'Órdenes de venta y de compra', description: 'Un mismo modelo para vender y para comprar, con folios, líneas, impuestos y descuentos.' },
+      { title: 'Cotizaciones en línea', description: 'Envía la cotización por enlace, WhatsApp o correo. Tu cliente la acepta sin crear cuenta y la orden queda confirmada.' },
       { title: 'Cobros con abonos', description: 'Libro de pagos por orden con varios métodos de pago: efectivo, transferencia, tarjeta y los que definas.' },
       { title: 'Devoluciones y reembolsos', description: 'Registra devoluciones parciales que reintegran inventario y ajustan lo cobrado.' },
       { title: 'Órdenes por surtir', description: 'Una vista dedicada muestra qué órdenes siguen pendientes de entrega.' },

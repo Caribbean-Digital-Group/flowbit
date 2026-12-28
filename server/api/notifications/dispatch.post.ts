@@ -9,7 +9,8 @@ import { checkRequestSession } from '../../utils/supabaseSession'
  *  - La función programada de Netlify (`netlify/functions/notifications-dispatch.mts`)
  *    cada 5 minutos, con `Authorization: Bearer <NOTIFICATIONS_DISPATCH_TOKEN>`.
  *  - El panel, con la sesión de la persona, para enviar al momento un correo de
- *    prueba o un reenvío desde el registro (`{ id }`, TRY-106).
+ *    prueba, un reenvío desde el registro (TRY-106) o una cotización para el
+ *    cliente (TRY-127), con `{ id }`.
  *
  * Solo envía lo que ya está en la cola: llamarlo no crea correos. Aun así se
  * exige el token o una sesión válida, y se estrangula por IP.
@@ -54,7 +55,7 @@ export default defineEventHandler(async (event) => {
   const body = await readBody<{ id?: unknown } | null>(event).catch(() => null)
   const onlyId = typeof body?.id === 'string' && UUID_PATTERN.test(body.id) ? body.id : null
 
-  // Desde el panel solo se despacha un aviso concreto (prueba o reenvío); el lote completo es del cron.
+  // Desde el panel solo se despacha un aviso concreto (prueba, reenvío o cotización); el lote completo es del cron.
   if (!isCron && !onlyId) {
     setResponseStatus(event, 400)
     return { status: 'missing_id' }

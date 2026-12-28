@@ -651,15 +651,16 @@ export const ARTICLES: DocArticle[] = [
       'Abre la orden de venta en borrador y usa «Compartir cotización» en el panel «Cotización en línea». El enlace se copia solo.',
       'La vigencia es opcional y cuenta el último día completo. Después de esa fecha el cliente ve la cotización como vencida y ya no puede aceptarla.',
       'El botón «WhatsApp» abre el mensaje listo para enviar con el enlace.',
+      'El botón «Correo» manda la cotización desde Flowbit con el nombre, el logo y el color de tu empresa. Sugiere el correo del contacto y puedes ajustar el mensaje; el total, la vigencia y el enlace se agregan solos.',
       'Si cambias precios o líneas después de compartir, el cliente verá la versión nueva al recargar: el enlace siempre muestra la orden actual.',
-      '«Revocar enlace» invalida el enlace enviado. Si vuelves a compartir se genera uno nuevo.',
-      'El historial muestra cuándo se compartió, cuándo la abrió el cliente por primera vez y qué respondió.',
+      '«Revocar enlace» invalida el enlace enviado, también el que mandaste por correo. Si vuelves a compartir se genera uno nuevo.',
+      'El historial muestra cuándo se compartió, a qué correo se envió, cuándo la abrió el cliente por primera vez y qué respondió.',
       'Tres días antes de que venza una cotización sin respuesta, la campana la muestra en «Cotizaciones por vencer», con si el cliente ya la abrió. Es tu señal para escribirle o extender la vigencia.',
       '¿Quieres enterarte por correo? En Sistema → Notificaciones activa «Cotización aceptada», «Cotización rechazada» y «Cotización por vencer» en el grupo «Ventas».'
     ],
     process: [
       { step: 1, title: 'Arma la cotización', description: 'Crea una orden de venta (o «Crear cotización» desde un lead) y agrega las líneas.' },
-      { step: 2, title: 'Comparte el enlace', description: 'Elige la vigencia y copia el enlace o envíalo por WhatsApp.' },
+      { step: 2, title: 'Comparte el enlace', description: 'Elige la vigencia y copia el enlace, o envíalo por WhatsApp o por correo.' },
       { step: 3, title: 'El cliente responde', description: 'Acepta (la orden se confirma) o rechaza indicando el motivo.' },
       { step: 4, title: 'Recibe el aviso', description: 'La respuesta aparece en la campana (y por correo si lo activaste); al abrir la orden se marca como vista.' },
       { step: 5, title: 'Surte y cobra', description: 'Sigue con «Preparar entrega» y «Registrar cobro» como en cualquier orden.' }
@@ -678,8 +679,16 @@ export const ARTICLES: DocArticle[] = [
         answer: 'La orden sigue en borrador para que ajustes la propuesta y la vuelvas a compartir. Si viene de un lead, el responsable recibe una actividad de seguimiento con el motivo.'
       },
       {
-        question: '¿Se envía algún correo?',
-        answer: 'Al cliente no: tú decides por qué medio le mandas el enlace. A tu equipo sí, si lo activas en Sistema → Notificaciones: un correo cuando el cliente acepta o rechaza, y otro, una sola vez, cuando a la cotización le quedan 3 días o menos sin respuesta. Sin activarlo, los avisos llegan solo a la campana.'
+        question: '¿Por qué no puedo enviarla por correo?',
+        answer: 'Un propietario o administrador debe activar «Avisos por correo» en Sistema → Notificaciones. Además, la cotización tiene que estar compartida y vigente, y puedes enviar la misma hasta 3 veces por hora. Si el correo falla, el panel te dice el motivo.'
+      },
+      {
+        question: '¿A dónde llegan las respuestas del cliente al correo?',
+        answer: 'Al correo de respuesta configurado en Notificaciones o, si no hay uno, al correo de tu empresa. Si usas tu propio servidor (SMTP) sin correo de respuesta, llegan al remitente.'
+      },
+      {
+        question: '¿Se envía algún correo automático?',
+        answer: 'Al cliente no: solo recibe la cotización si tú se la mandas con el botón «Correo». A tu equipo sí, si lo activas en Sistema → Notificaciones: un correo cuando el cliente acepta o rechaza, y otro, una sola vez, cuando a la cotización le quedan 3 días o menos sin respuesta. Sin activarlo, los avisos llegan solo a la campana.'
       }
     ],
     relatedModules: [
@@ -2611,6 +2620,7 @@ export const ARTICLES: DocArticle[] = [
       'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
       'En «Ventas», «Cotización aceptada» te avisa que una venta quedó confirmada y toca surtir y cobrar. «Cotización por vencer» llega una sola vez, cuando a una cotización compartida sin respuesta le quedan 3 días o menos.',
       'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
+      'Al activar los avisos, tu equipo también puede mandar cotizaciones al cliente con el botón «Correo» de la orden. Cuentan para el tope diario del servidor de Flowbit y aparecen en el historial.',
       'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».',
       'Los avisos los firma Bit, el mismo asistente del manual: cada correo trae un saludo según lo que pasó, el resumen del registro y el botón para abrirlo.',
       '¿Alguien no recibió un aviso o lo borró? Abre la orden, la solicitud o el gasto y elige «Reenviar notificación» en el menú de opciones. Sale al momento a los destinatarios actuales.'

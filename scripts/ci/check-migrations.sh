@@ -55,3 +55,6 @@ echo "✓ $applied migraciones aplicadas sin errores"
 
 # Un contacto o un usuario ajeno no ve ni cambia datos de la empresa (TRY-138).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-tenant-isolation.sql"
+
+# El correo de una cotización solo sale con permiso, vigente y al destinatario indicado (TRY-127).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-quote-email.sql"
