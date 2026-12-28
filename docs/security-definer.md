@@ -49,6 +49,46 @@ de aprobaciones solo cuentan relaciones `team`.
   con cuenta y usuario ajeno). Corre al final de `npm run db:check`. Si agregas una regla de acceso
   delicada, suma ahí su caso.
 
+## Políticas RLS: la empresa una vez por consulta
+
+`user_belongs_to_company(company_id)` depende de la fila: PostgreSQL la ejecuta en cada una y el
+costo crece con la tabla. Desde TRY-148 (`20261227120000_rls_company_once_per_query.sql`) las
+políticas que filtran filas comparan contra la lista de empresas de la persona, que se calcula una
+sola vez:
+
+```sql
+-- Equipo
+USING (company_id = ANY (ARRAY(SELECT public.my_company_ids())))
+-- Solo owner/admin
+USING (company_id = ANY (ARRAY(SELECT public.my_admin_company_ids())))
+```
+
+- **Escríbelo con `= ANY (ARRAY(SELECT …))`, no con `IN (SELECT …)`.** Dentro de un `EXISTS` (tablas
+  hijas como `order_line`), `IN` vuelve a llamar la función por cada fila.
+- **`WITH CHECK` y los RPC** siguen con `user_belongs_to_company` e `is_company_admin`: revisan una
+  fila, no un listado.
+- Las dos funciones le preguntan a esos helpers por cada empresa. La regla de pertenencia vive en un
+  solo lugar: no la copies en ellas.
+
+Ya usan este patrón: órdenes (líneas, pagos y devoluciones), productos, kardex, existencias,
+pickings, proyectos, tareas, leads, actividades, gastos, asistencias y bitácora. Las demás tablas
+conservan el helper por fila, con el mismo acceso.
+
+Medición en PostgreSQL 16 local, como owner de una empresa con 20 000 filas por tabla (30 000 en
+total). Mediana de 3; en Supabase Cloud los tiempos serán otros:
+
+| Consulta | Antes | Después |
+|---|---|---|
+| Contar órdenes | 189 ms | 2 ms |
+| Contar movimientos del kardex | 193 ms | 2 ms |
+| Contar asistencias | 203 ms | 4 ms |
+| `v_orders`, 1000 filas | 1255 ms | 21 ms |
+| `v_order_lines`, contar | 1072 ms | 82 ms |
+| `v_revenue_ledger`, sumar | 447 ms | 29 ms |
+| `v_project_tasks`, contar | 814 ms | 32 ms |
+| Órdenes, página de 1000 | 15 ms | 6 ms |
+| Una orden por id | 0.9 ms | 1.3 ms |
+
 ## Quién es la persona: el correo verificado
 
 La identidad sale de `auth.users.email` con `email_confirmed_at`, nunca de `partner.email`. Ese

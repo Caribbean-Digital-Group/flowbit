@@ -77,12 +77,32 @@ INSERT INTO public.order (company_id, partner_id, order_type, project_id, order_
 VALUES (:'company', :'contact_partner', 'sale', :'project', 'posted', 100);
 SELECT pg_temp.expect((SELECT income_amount = 100 FROM public.project WHERE id = :'project'), 'la orden no actualiza los montos del proyecto');
 
+-- Tablas grandes que resuelven la empresa una vez por consulta (TRY-148).
+INSERT INTO public.product (company_id, name) VALUES (:'company', 'Producto');
+INSERT INTO public.order (company_id, partner_id, order_type) VALUES (:'company', :'contact_partner', 'sale') RETURNING id AS draft_order \gset
+INSERT INTO public.order_line (order_id, description, quantity, unit_price) VALUES (:'draft_order', 'Línea', 1, 10);
+-- Filas visibles de cada una; sin permisos debe dar cero en todas.
+CREATE FUNCTION pg_temp.visible(p_company UUID, p_order UUID) RETURNS INT[] LANGUAGE sql AS $$
+    SELECT ARRAY[
+        (SELECT count(*) FROM public.order WHERE id = p_order),
+        (SELECT count(*) FROM public.order_line WHERE order_id = p_order),
+        (SELECT count(*) FROM public.product WHERE company_id = p_company),
+        (SELECT count(*) FROM public.project_task WHERE company_id = p_company),
+        (SELECT least(count(*), 1) FROM public.audit_log WHERE company_id = p_company)
+    ]::INT[];
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.visible(UUID, UUID) TO authenticated;
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{1,1,1,1,1}', 'el owner no ve sus tablas');
+
 SELECT pg_temp.login(:'member');
 SELECT pg_temp.expect(public.user_belongs_to_company(:'company') AND public.is_company_member(:'company')
     AND NOT public.is_company_admin(:'company'), 'el rol member no tiene el acceso esperado');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.project WHERE company_id = :'company'), 'el miembro no ve los proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'contact_partner'), 'el miembro no ve los contactos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'owner_partner'), 'el miembro no ve a su equipo');
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{1,1,1,1,0}', 'el miembro no ve las tablas del equipo, o ve la bitácora');
+SELECT pg_temp.expect((SELECT array_agg(id) FROM public.my_company_ids() id WHERE id = :'company') = ARRAY[:'company'::uuid]
+    AND NOT EXISTS (SELECT 1 FROM public.my_admin_company_ids() id WHERE id = :'company'), 'my_company_ids no coincide con el rol');
 SELECT pg_temp.expect(public.set_project_task_status(:'task', 'in_progress'), 'el miembro no puede cambiar el estado de la tarea');
 
 -- Alguien de fuera no ve ni cambia nada.
@@ -90,6 +110,7 @@ SELECT pg_temp.login(:'outsider');
 SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company'), 'un usuario ajeno cuenta como miembro');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un usuario ajeno ve proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner), 'un usuario ajeno ve contactos que no son suyos');
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{0,0,0,0,0}', 'un usuario ajeno ve tablas de la empresa');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'un usuario ajeno cambia proyectos');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_task_status(%L, ''completed'')', :'task')), 'un usuario ajeno cambia tareas');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.recompute_project_order_amounts(%L)', :'project')), 'el recálculo interno está expuesto');
@@ -98,6 +119,7 @@ SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.recompute_project_ord
 SELECT pg_temp.login(:'contact');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'contact_partner' AND user_id = :'contact'), 'el contacto no ve su propio registro');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner), 'el contacto ve otros contactos');
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{0,0,0,0,0}', 'un contacto ve tablas de la empresa');
 SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT public.is_company_member(:'company')
     AND NOT public.is_company_admin(:'company') AND NOT public.is_company_owner_user(:'company'), 'un contacto cuenta como miembro');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un contacto ve proyectos');
