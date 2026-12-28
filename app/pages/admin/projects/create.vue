@@ -85,7 +85,7 @@ const loadOptions = async () => {
   if (!companyId) return
 
   const [partners, types, projects] = await Promise.all([
-    getPartnersByCompany(companyId),
+    getPartnersByCompany(companyId, { active: true }),
     getProjectTypesByCompany(companyId),
     getProjectsByCompany(companyId)
   ])

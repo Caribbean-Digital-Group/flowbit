@@ -56,5 +56,10 @@
     "typescript": "^5.9.3",
     "vitest": "^4.1.12",
     "vue-tsc": "^2.2.12"
+  },
+  "overrides": {
+    "@mapbox/node-pre-gyp": {
+      "tar": "^8.2.3"
+    }
   }
 }

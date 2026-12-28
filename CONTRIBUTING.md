@@ -23,6 +23,11 @@ Tipos: `feat`, `fix`, `refactor`, `docs`, `style`, `chore`, `test`, `perf`.
 ## Pruebas
 
 - **Unitarias** (`npm test`, Vitest): funciones puras en `tests/`.
+- **Nombres únicos en los auto-imports** (dentro de `npm test`, `tests/utils/autoImports.test.ts`):
+  Nuxt importa solo lo que exportan `app/utils`, `app/composables` y `app/stores`. Si dos archivos
+  exportan el mismo nombre, usa uno y descarta el otro, y una página puede ejecutar la función
+  equivocada. La prueba falla e indica los archivos: renombra uno de los dos, o quita el `export`
+  si solo se usa en su archivo.
 - **E2E de humo** (`npm run test:e2e`, Playwright): recorren el build de producción en
   Chromium sin base de datos. Cubren la landing, `/funcionalidades`, el manual, `/health`,
   las redirecciones del panel sin sesión (`/admin` → `/?redirect=…`) y la página 404.
@@ -77,14 +82,44 @@ Si tu migración usa otra pieza de Supabase, agrégala ahí con su firma real.
 `pg_cron` no existe en la imagen y las migraciones que lo usan ya lo detectan y lo omiten.
 La validación detecta errores de SQL, referencias rotas y dependencias en mal orden.
 Los permisos de RLS solo se prueban en lo esencial: `scripts/ci/check-tenant-isolation.sql` verifica
-que un contacto o un usuario ajeno no vea ni cambie datos de la empresa. El resto sigue requiriendo
+que un contacto o un usuario ajeno no vea ni cambie datos de la empresa, y
+`scripts/ci/check-quote-email.sql` prueba el envío de cotizaciones por correo. El resto sigue requiriendo
 un proyecto de Supabase.
 
 Al final, `db:check` corre `scripts/ci/check-anon-functions.sh`: falla si `anon` (la clave
 pública) puede ejecutar una función `SECURITY DEFINER` que no esté en
 `scripts/ci/anon-functions-allowlist.txt`. Las funciones nuevas ya nacen cerradas para `anon`.
 Si tu RPC debe ser pública, concede el permiso en la migración y agrégala a la lista con un
-comentario de por qué. Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
+comentario de por qué.
+
+También corre `scripts/ci/check-definer-guards.sh`: falla si una función `SECURITY DEFINER` no fija su
+`search_path`, o si la puede ejecutar cualquier usuario con sesión y no valida la empresa. Si no
+necesita validarla, agrégala con su motivo a `scripts/ci/definer-guards-allowlist.txt`.
+Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
+
+## Dependencias
+
+Dependabot (`.github/dependabot.yml`) abre cada lunes PRs hacia `develop`, agrupados para que
+no lleguen decenas sueltos: `nuxt-vue`, `supabase`, `tiptap`, `tailwind`, `dev` y `actions`.
+Los saltos de versión mayor no se proponen solos: se evalúan a mano en una tarea propia.
+
+Para revisar un PR de Dependabot:
+
+1. Espera a que la CI termine en verde (pruebas, build, typecheck, E2E y auditoría).
+2. Lee las notas de la versión de los paquetes del grupo, sobre todo si es Nuxt, Supabase o Tiptap.
+3. Si la CI falla por un cambio de API, corrige el código en la misma rama del PR
+   (`@dependabot` no la reescribe mientras tenga commits ajenos) o ciérralo y abre una tarea.
+4. Fusiona con «Squash and merge».
+
+El job `audit` de la CI corre `npm audit --omit=dev --audit-level=high`: falla si una
+dependencia **de producción** tiene una vulnerabilidad alta o crítica conocida. Si falla:
+
+- Prueba `npm audit fix`, que respeta los rangos de `package.json`, y confirma que pasen `npm test`, `npm run typecheck` y `npm run build`.
+- Si el arreglo exige subir de versión mayor, abre una tarea y, mientras tanto, documenta en el PR por qué el riesgo no aplica.
+- Si la dependencia es transitiva y su paquete padre aún no publica el arreglo, fija la versión corregida en `overrides`
+  de `package.json` y pruébala con `npm run build`. Hoy hay uno: `tar` 8 dentro de `@mapbox/node-pre-gyp`
+  (llega por `nuxt → nitropack → @vercel/nft`, solo se usa al compilar). Quítalo cuando `node-pre-gyp` pida `tar` 8 por su cuenta.
+- Las vulnerabilidades de desarrollo (`vitest`, `playwright`…) no bloquean el PR: no viajan al servidor.
 
 ## Checklist de PR
 

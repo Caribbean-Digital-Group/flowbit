@@ -27,7 +27,7 @@ const loadOptions = async () => {
 
   const [warehouses, partners] = await Promise.all([
     getWarehousesByCompany(cid),
-    getPartnersByCompany(cid, { relationshipType: 'partner' })
+    getPartnersByCompany(cid, { relationshipType: 'partner', active: true })
   ])
 
   warehouseOptions.value = warehouses.map(w => ({ value: w.id, label: `${w.name} (${w.code})` }))

@@ -87,9 +87,10 @@ flowbit/
 | Agenda | `/admin/agenda` | — |
 | Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
 | Contactos (Partners) | `/admin/partners` | `usePartner` |
-| Perfil | `/admin/profile` | — |
+| Perfil (con verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa` |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
+| Contactos duplicados (detectar y fusionar; solo owner/admin) | `/admin/partners/duplicates` + «Fusionar en otro contacto» en la ficha | `usePartnerMerge` |
 
 > Valle Bit es otra vista del mismo ERP, no un módulo con datos propios: reutiliza los composables del panel
 > (mismo RLS) y no calcula cifras por su cuenta. Motor propio en Canvas 2D y pixel art por código en
@@ -105,6 +106,10 @@ flowbit/
 > (`app/utils/valle/npcs.ts`) hablan con reglas sobre esos mismos datos y listas curadas, sin IA generativa. El sonido es
 > opcional, apagado por defecto y generado por código (`useValleSound`, sin archivos de audio). Usa los tipos
 > generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
+
+> Fusión de contactos: el RPC `merge_partner` pasa todo lo de la empresa a un contacto y retira el otro, sin borrar (`partner_merge` guarda la ficha original).
+> Detección pura en `app/utils/partnerDuplicates.ts`. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
+> `scripts/ci/check-partner-merge.sql` (`moved` o `kept`); si no, la CI falla. Ver `docs/partner-merge.md`.
 
 ### CRM
 
@@ -127,7 +132,7 @@ flowbit/
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Listas de precios por cliente y por volumen (escalones, vigencia, lista predeterminada; se aplican en órdenes de venta) | `/admin/pricelists` + tarjeta en `/admin/partners/[id]` | `usePricelist` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
-| Cotizaciones en línea (enlace público, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
+| Cotizaciones en línea (enlace público, envío por correo al cliente, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
 | Presupuestos de gasto (categoría × mes, avance y aviso al 80 %/100 % en la campana) | `/admin/expense-budgets` | `useExpenseBudget` |
@@ -145,6 +150,7 @@ flowbit/
 > Resolución pura en `app/utils/pricelist.ts`: lista del cliente → predeterminada → precio del producto. POS y tienda aún no la aplican (`docs/pricelists.md`).
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
+> El correo al cliente se encola con `order_quote_send_email` y usa `app/utils/quoteEmail.ts`; el historial lo registra solo cuando sale (`docs/notifications.md`).
 >
 > Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
 > owner/admin autorizan con `p_override_credit_limit`. No aplica a compras, POS, tienda ni cotización aceptada (`docs/sales-flow-analysis.md` §13).
@@ -212,7 +218,7 @@ flowbit/
 | Conteo físico (sesiones de conteo y ajuste en un paso) | `/admin/inventory/counts`, `/admin/inventory/counts/[id]` | `useStockCount` |
 | Productos (con varios proveedores por producto: costo, SKU, entrega, mínimo y preferido; etiquetas imprimibles: código de barras EAN-13 / Code 128, nombre y precio) | `/admin/products` | `useProduct`, `useProductSupplier` |
 | Almacenes | `/admin/warehouses` | `useWarehouse` |
-| Movimientos (Pickings) | `/admin/pickings` | `usePicking`, `usePickingLine` |
+| Movimientos (Pickings; una entrada confirmada imprime las etiquetas de lo recibido) | `/admin/pickings` | `usePicking`, `usePickingLine` |
 | Líneas de picking | `/admin/picking-lines` | `usePickingLine` |
 
 > Conteo físico: la existencia esperada se congela al iniciar y el ajuste es `contado − esperado` sobre la existencia de hoy
@@ -388,6 +394,7 @@ pages/admin/{module}/
 - Emits siempre tipados: `defineEmits<{ 'event-name': [payload: Type] }>()`
 - `const` sobre `let`, nunca `var`
 - Sin `console.log` en código productivo; solo `console.error` en manejo de errores
+- Nombres exportados únicos en `app/utils`, `app/composables` y `app/stores` (tipos incluidos): Nuxt los importa solos y, si se repiten, usa uno y descarta el otro. Lo prueba `tests/utils/autoImports.test.ts`
 - Fechas de calendario («hoy», fecha de una orden o de un cobro): `localDateKey()` de `app/utils/dates.ts`. Nunca `new Date().toISOString().slice(0, 10)`: da la fecha UTC y en México cambia a las 18:00
 - Mostrar una columna `DATE` (`order_date`, `due_date`, `start_date`…): `formatCalendarDate()` o `parseCalendarDate()` de `app/utils/dates.ts`. Nunca `new Date('2026-12-16')`: se lee como medianoche UTC y en México se muestra el día anterior
 
@@ -603,7 +610,7 @@ CREATE INDEX idx_entity_active  ON public.entity(active);
 ### Reglas obligatorias
 
 - `company_id` — FK a `company` en toda tabla de negocio (multi-tenant)
-- RLS habilitado en **todas** las tablas
+- RLS habilitado en **todas** las tablas. Para filtrar filas: `USING (company_id = ANY (ARRAY(SELECT public.my_company_ids())))`, o `my_admin_company_ids()` si es solo owner/admin; no `user_belongs_to_company(company_id)`, que se ejecuta por fila. En `WITH CHECK` sí va el helper. Ver `docs/security-definer.md`
 - Campos de auditoría: `created_at`, `updated_at`, `created_by`, `updated_by`
 - Soft delete: `active BOOLEAN DEFAULT true`
 - PKs: UUID con `gen_random_uuid()`
@@ -636,6 +643,7 @@ GRANT EXECUTE ON FUNCTION public.do_something(UUID, ...) TO authenticated;
 - Desde TRY-65, las funciones nuevas nacen sin `EXECUTE` para `PUBLIC` ni `anon`. El `REVOKE` se escribe igual, para que quede explícito.
 - Una RPC pública (por token, slug o `is_public`) lleva `GRANT EXECUTE ... TO anon` y una línea en `scripts/ci/anon-functions-allowlist.txt`. Si no, la CI falla (`scripts/ci/check-anon-functions.sh`).
 - Las funciones internas, que solo llaman otras funciones, no se conceden a `authenticated`.
+- `scripts/ci/check-definer-guards.sh` falla si una función no fija su `search_path` o si `authenticated` la ejecuta y no llama a un helper de pertenencia. Si no lo necesita, va con su motivo en `scripts/ci/definer-guards-allowlist.txt`.
 - Pertenecer a una empresa es tener una relación `relationship_type = 'team'` en `rel_partner_company`; `'partner'` es un contacto (cliente o proveedor) sin acceso, aunque tenga cuenta. Usa los helpers (`user_belongs_to_company`, `is_company_admin`…) y no consultes la tabla directamente para dar permisos. Lo prueba `scripts/ci/check-tenant-isolation.sql` en `npm run db:check`.
 - La identidad de una persona es su correo verificado (`auth.users.email` con `email_confirmed_at`), nunca `partner.email`, que es editable. El contacto y la empresa personal nacen al confirmar el correo (`handle_new_user`).
 - Detalles y lista de funciones públicas: `docs/security-definer.md`.
@@ -670,11 +678,13 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
 - Invitaciones: flujo asincrónico via `useMembership`
 
+- Verificación en dos pasos (TOTP), opcional por persona: la exige la base en los helpers de pertenencia (sin código, una sesión de quien la activó no pertenece a nada). `authStore.mfaPending` indica que falta el código y `FormMfaChallenge` lo pide; toda pantalla nueva de inicio de sesión debe contemplarlo. Ver `docs/security-mfa.md`
+
 ### Computed del auth store
 
 | Propiedad | Descripción |
 |---|---|
-| `isAuthenticated` | `true` si hay sesión activa |
+| `isAuthenticated` | `true` si hay sesión activa (y ya pasó el código, si la persona activó la verificación en dos pasos) |
 | `selectedCompany` | Objeto de la empresa actualmente seleccionada |
 | `partnerDisplayName` | Nombre para mostrar del partner |
 | `partnerEmail` | Email del partner |

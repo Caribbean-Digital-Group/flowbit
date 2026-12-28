@@ -77,12 +77,32 @@ INSERT INTO public.order (company_id, partner_id, order_type, project_id, order_
 VALUES (:'company', :'contact_partner', 'sale', :'project', 'posted', 100);
 SELECT pg_temp.expect((SELECT income_amount = 100 FROM public.project WHERE id = :'project'), 'la orden no actualiza los montos del proyecto');
 
+-- Tablas grandes que resuelven la empresa una vez por consulta (TRY-148).
+INSERT INTO public.product (company_id, name) VALUES (:'company', 'Producto');
+INSERT INTO public.order (company_id, partner_id, order_type) VALUES (:'company', :'contact_partner', 'sale') RETURNING id AS draft_order \gset
+INSERT INTO public.order_line (order_id, description, quantity, unit_price) VALUES (:'draft_order', 'Línea', 1, 10);
+-- Filas visibles de cada una; sin permisos debe dar cero en todas.
+CREATE FUNCTION pg_temp.visible(p_company UUID, p_order UUID) RETURNS INT[] LANGUAGE sql AS $$
+    SELECT ARRAY[
+        (SELECT count(*) FROM public.order WHERE id = p_order),
+        (SELECT count(*) FROM public.order_line WHERE order_id = p_order),
+        (SELECT count(*) FROM public.product WHERE company_id = p_company),
+        (SELECT count(*) FROM public.project_task WHERE company_id = p_company),
+        (SELECT least(count(*), 1) FROM public.audit_log WHERE company_id = p_company)
+    ]::INT[];
+$$;
+GRANT EXECUTE ON FUNCTION pg_temp.visible(UUID, UUID) TO authenticated;
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{1,1,1,1,1}', 'el owner no ve sus tablas');
+
 SELECT pg_temp.login(:'member');
 SELECT pg_temp.expect(public.user_belongs_to_company(:'company') AND public.is_company_member(:'company')
     AND NOT public.is_company_admin(:'company'), 'el rol member no tiene el acceso esperado');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.project WHERE company_id = :'company'), 'el miembro no ve los proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'contact_partner'), 'el miembro no ve los contactos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'owner_partner'), 'el miembro no ve a su equipo');
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{1,1,1,1,0}', 'el miembro no ve las tablas del equipo, o ve la bitácora');
+SELECT pg_temp.expect((SELECT array_agg(id) FROM public.my_company_ids() id WHERE id = :'company') = ARRAY[:'company'::uuid]
+    AND NOT EXISTS (SELECT 1 FROM public.my_admin_company_ids() id WHERE id = :'company'), 'my_company_ids no coincide con el rol');
 SELECT pg_temp.expect(public.set_project_task_status(:'task', 'in_progress'), 'el miembro no puede cambiar el estado de la tarea');
 
 -- Alguien de fuera no ve ni cambia nada.
@@ -90,6 +110,7 @@ SELECT pg_temp.login(:'outsider');
 SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company'), 'un usuario ajeno cuenta como miembro');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un usuario ajeno ve proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner), 'un usuario ajeno ve contactos que no son suyos');
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{0,0,0,0,0}', 'un usuario ajeno ve tablas de la empresa');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'un usuario ajeno cambia proyectos');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_task_status(%L, ''completed'')', :'task')), 'un usuario ajeno cambia tareas');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.recompute_project_order_amounts(%L)', :'project')), 'el recálculo interno está expuesto');
@@ -98,10 +119,30 @@ SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.recompute_project_ord
 SELECT pg_temp.login(:'contact');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'contact_partner' AND user_id = :'contact'), 'el contacto no ve su propio registro');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner), 'el contacto ve otros contactos');
+SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{0,0,0,0,0}', 'un contacto ve tablas de la empresa');
 SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT public.is_company_member(:'company')
     AND NOT public.is_company_admin(:'company') AND NOT public.is_company_owner_user(:'company'), 'un contacto cuenta como miembro');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un contacto ve proyectos');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'un contacto cambia proyectos');
+
+-- ── RPC de RR. HH. por id (TRY-140) ────────────────────────────────────────
+-- El contacto es empleado con un recibo, pero no del equipo: conserva lo suyo. Alguien de fuera no obtiene nada.
+RESET ROLE;
+INSERT INTO public.employee (company_id, partner_id) VALUES (:'company', :'contact_partner') RETURNING id AS employee \gset
+INSERT INTO public.payroll_period (company_id, name, start_date, end_date, fiscal_year, status)
+VALUES (:'company', 'Quincena', '2026-12-01', '2026-12-15', 2026, 'draft') RETURNING id AS period \gset
+INSERT INTO public.payroll_slip (company_id, period_id, employee_id) VALUES (:'company', :'period', :'employee');
+SET LOCAL ROLE authenticated;
+
+SELECT pg_temp.login(:'member');
+SELECT pg_temp.expect(public.payroll_period_status(:'period') = 'draft', 'el equipo no obtiene el estado del periodo');
+SELECT pg_temp.expect(public.hr_count_leave_days(:'employee', '2026-12-07', '2026-12-11') = 5, 'el equipo no puede contar días de permiso');
+SELECT pg_temp.login(:'contact');
+SELECT pg_temp.expect(public.payroll_period_status(:'period') = 'draft', 'el empleado no obtiene el estado de su propio periodo');
+SELECT pg_temp.expect(public.hr_count_leave_days(:'employee', '2026-12-07', '2026-12-11') = 5, 'el empleado no puede contar sus días de permiso');
+SELECT pg_temp.login(:'outsider');
+SELECT pg_temp.expect(public.payroll_period_status(:'period') IS NULL, 'un usuario ajeno ve el estado de un periodo de nómina');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.hr_count_leave_days(%L, ''2026-12-07'', ''2026-12-11'')', :'employee')), 'un usuario ajeno consulta el calendario de un empleado');
 
 -- ── Identidad por correo verificado (TRY-139) ───────────────────────────────
 \set pending  '00000000-0000-4000-8000-0000000000d1'
@@ -188,6 +229,47 @@ SELECT pg_temp.login(:'outsider');
 SELECT pg_temp.expect(jsonb_array_length(public.get_storefront_my_orders('tienda-prueba') -> 'orders') = 0, 'un usuario ve los pedidos de otra persona');
 SELECT pg_temp.login(:'member');
 SELECT pg_temp.expect(jsonb_array_length(public.get_storefront_my_orders('tienda-prueba') -> 'orders') = 1, 'el cliente no ve sus propios pedidos');
+
+-- ── Verificación en dos pasos (TRY-113) ─────────────────────────────────────
+CREATE FUNCTION pg_temp.login_aal(p_user UUID, p_aal TEXT) RETURNS VOID LANGUAGE sql AS $$
+    SELECT set_config('request.jwt.claims', json_build_object('sub', p_user, 'role', 'authenticated', 'aal', p_aal)::text, true);
+$$;
+RESET ROLE;
+GRANT EXECUTE ON FUNCTION pg_temp.login_aal(UUID, TEXT) TO authenticated;
+
+-- Un registro a medias (sin confirmar el código) no cambia nada.
+INSERT INTO auth.mfa_factors (id, user_id, factor_type, status, created_at, updated_at)
+VALUES (gen_random_uuid(), :'owner', 'totp', 'unverified', now(), now());
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login_aal(:'owner', 'aal1');
+SELECT pg_temp.expect(public.is_company_admin(:'company'), 'un dispositivo sin confirmar bloqueó al owner');
+
+-- Con el dispositivo confirmado, la contraseña sola no da acceso a nada.
+RESET ROLE;
+UPDATE auth.mfa_factors SET status = 'verified' WHERE user_id = :'owner';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.login_aal(:'owner', 'aal1');
+SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT public.is_company_member(:'company')
+    AND NOT public.is_company_admin(:'company') AND NOT public.is_company_owner_user(:'company'), 'sin el código, la sesión conserva la membresía');
+SELECT pg_temp.expect(public.current_user_partner_row_id() IS NULL, 'sin el código, la sesión conserva su identidad');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.partner), 'sin el código se leen contactos');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project), 'sin el código se leen proyectos');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.order), 'sin el código se leen órdenes');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.company WHERE id = :'company'), 'sin el código se lee la empresa');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'sin el código se cambian proyectos');
+SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.leave_company(%L)', :'company')), 'sin el código se puede salir de la empresa');
+SELECT pg_temp.expect(pg_temp.denied('SELECT public.session_mfa_satisfied()'), 'la función interna está expuesta');
+
+-- Un token sin `aal` tampoco pasa; con el código, todo vuelve.
+SELECT pg_temp.login(:'owner');
+SELECT pg_temp.expect(NOT public.is_company_admin(:'company'), 'un token sin nivel conserva el acceso');
+SELECT pg_temp.login_aal(:'owner', 'aal2');
+SELECT pg_temp.expect(public.is_company_owner_user(:'company') AND public.user_belongs_to_company(:'company'), 'con el código, el owner no recupera el acceso');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE user_id = :'owner'), 'con el código no se lee el propio perfil');
+
+-- El dispositivo de una persona no afecta a los demás.
+SELECT pg_temp.login_aal(:'member', 'aal1');
+SELECT pg_temp.expect(public.is_company_member(:'company'), 'la verificación del owner bloqueó a otro miembro');
 
 RESET ROLE;
 ROLLBACK;

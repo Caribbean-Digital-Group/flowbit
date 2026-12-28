@@ -18,6 +18,7 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `quote_accepted` | El cliente acepta una cotización en `/q/[token]` (la orden queda confirmada) | trigger en `order_quote_event` (TRY-124) |
 | `quote_rejected` | El cliente rechaza una cotización, con su motivo | trigger en `order_quote_event` (TRY-124) |
 | `quote_expiring` | A una cotización compartida, en borrador y sin respuesta le quedan 3 días o menos | `enqueue_expiring_quote_notifications`, desde el despacho programado (TRY-124) |
+| `quote_sent_to_customer` | Alguien del equipo envía una cotización **al cliente** desde la orden. No es un aviso que se active: ver «Cotización por correo al cliente» | RPC `order_quote_send_email` (TRY-127) |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
 
 Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver «Reenviar una notificación»).
@@ -39,7 +40,7 @@ Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver
   al responder, revocar, confirmar o extender la vigencia.
 - **Por defecto:** `quote_accepted` entra en los eventos de las empresas que configuren sus
   avisos desde ahora. Las que ya tenían configuración los activan en `/admin/notifications`.
-- **Destinatarios:** los mismos de la empresa, como el resto de eventos. No se envía nada al cliente.
+- **Destinatarios:** los mismos de la empresa, como el resto de eventos. Estos avisos nunca van al cliente.
 - «Por vencer» usa `CURRENT_DATE` de la base (UTC), igual que el estado «vencida» de
   `_quote_effective_status`. La zona horaria por empresa queda en TRY-69.
 
@@ -94,7 +95,7 @@ _enqueue_notification ──► notification_outbox (pending)
 - `failed`: error de envío. Si es temporal (conexión, 4xx) vuelve a `pending` con espera
   exponencial (1, 2, 4… min, tope 1 h) hasta 5 intentos. Credenciales malas no se reintentan.
 - Un aviso que se queda en `sending` más de 10 minutos se vuelve a tomar.
-- El panel puede reintentar `failed`/`skipped` con `retry_notification`.
+- El panel puede reintentar `failed`/`skipped` con `retry_notification`. Los avisos internos toman los destinatarios actuales de la empresa; el correo de una cotización conserva al cliente y solo se reintenta si el enlace sigue vigente.
 
 ## Plantilla: Bit firma los avisos (TRY-106)
 
@@ -120,6 +121,19 @@ Las órdenes, solicitudes de aprobación y gastos tienen la opción «Reenviar n
   - `useNotificationResend` arma la opción del menú y el resultado.
   - `NotificationResendNotice` muestra el resultado en la página.
   - `useNotificationSettings().resendForRecord` llama al RPC y despacha el aviso.
+
+## Cotización por correo al cliente (TRY-127)
+
+Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/EmailForm.vue`). Es el único correo de la cola que sale hacia un tercero.
+
+- **Flujo:** `order_quote_email_defaults` sugiere el correo (`order.customer_email` o el del contacto) e indica si la empresa puede enviar. `order_quote_send_email` valida y encola, y el panel lo despacha al momento con `/api/notifications/dispatch` (`{ id }`).
+- **Quién:** cualquier miembro del equipo, igual que compartir el enlace. La empresa debe tener encendidos los «Avisos por correo», así que un owner o admin decide si salen correos a su nombre.
+- **Reglas, en la base:** cotización compartida, vigente y sin archivar; un solo destinatario válido; mensaje de hasta 1000 caracteres y sin enlaces; tope de **3 por hora por cotización** y **30 por hora por empresa**. Con el servidor de Flowbit cuenta además para el tope diario.
+- **Por qué el asunto es fijo y el mensaje no admite enlaces:** el servidor de Flowbit lo comparten todas las empresas. Un correo libre hacia cualquier dirección serviría para enviar spam y dañaría la reputación del remitente de todas.
+- **Plantilla:** `buildQuoteCustomerEmail` (`app/utils/quoteEmail.ts`), con el nombre, el logo y el color de la empresa. No la firma Bit ni enlaza al panel. Lleva folio, total y vigencia; nunca costos ni márgenes. Las respuestas llegan a la empresa (`Reply-To`).
+- **Historial:** el trigger `log_quote_email_sent` escribe el evento `emailed` en `order_quote_event` cuando el servidor de correo acepta el envío, con el destinatario en `note`. Un envío fallido no aparece como enviado; el motivo queda en `/admin/notifications`.
+- `entity_type = 'order_quote'`, no `'order'`: así «Reenviar notificación» de la orden no toma este correo.
+- Pruebas: `scripts/ci/check-quote-email.sql` (en `npm run db:check`) y `tests/utils/quoteEmail.test.ts`.
 
 ## Servidor de correo
 

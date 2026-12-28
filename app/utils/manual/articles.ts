@@ -172,10 +172,11 @@ export const ARTICLES: DocArticle[] = [
     description: 'Los socios son las personas o empresas con las que mantienes relaciones comerciales: clientes, proveedores, contactos y colaboradores.',
     importance: 'El catálogo de socios es el núcleo del sistema. Sin socios correctamente registrados no es posible crear órdenes, asignar proyectos, gestionar el equipo o llevar seguimiento CRM. Toda operación en Flowbit está vinculada a un socio.',
     tips: [
+      'Si un cliente quedó repetido, owner y admin pueden unirlo con «Buscar duplicados».',
       'Un socio puede tener múltiples roles: cliente, proveedor y contacto al mismo tiempo.',
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
       'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
-      'Los socios archivados no aparecen en listados activos pero conservan su historial completo.',
+      'Los socios archivados se marcan como «Inactivo» en la lista, no se ofrecen al crear órdenes, leads, proyectos o tickets, y conservan su historial completo.',
       'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
       'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
     ],
@@ -230,9 +231,10 @@ export const ARTICLES: DocArticle[] = [
     description: 'Vista completa de un socio con toda su información, datos de contacto, categorías asignadas y acciones disponibles.',
     importance: 'Esta vista centraliza toda la información de un socio. Es el punto de partida para ver su historial de órdenes, proyectos y actividades CRM asociadas.',
     tips: [
+      'Si el socio está repetido, «Fusionar en otro contacto» (menú de tres puntos) pasa sus órdenes, leads y gastos al que conserves. Solo owner y admin.',
       'Usa el botón "Editar" para modificar los datos del socio.',
-      'Si necesitas archivar al socio, usa el menú de opciones (tres puntos) en la esquina superior.',
-      'Un socio archivado conserva todo su historial pero no aparece en listados ni selectores.',
+      'Para archivar al socio usa «Archivar» en el menú de opciones (tres puntos). El mismo menú muestra «Restaurar» cuando está archivado. Solo owner y admin pueden hacerlo.',
+      'Un socio archivado conserva todo su historial, pero ya no se ofrece al crear órdenes, leads, proyectos ni tickets de punto de venta.',
       'Verifica las categorías asignadas para asegurarte de que la segmentación sea correcta.'
     ],
     relatedModules: [
@@ -241,6 +243,31 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Órdenes', route: '/admin/orders' }
     ],
     tags: ['socio', 'detalle', 'editar', 'historial', 'información']
+  },
+  {
+    id: 'partners-duplicates',
+    routePatterns: ['/admin/partners/duplicates'],
+    module: 'partners',
+    moduleLabel: 'Contactos / Socios',
+    moduleEmoji: '👥',
+    title: 'Fusionar contactos duplicados',
+    viewType: 'list',
+    description: 'Encuentra contactos con el mismo correo, RFC, teléfono o nombre y únelos en uno solo, con todas sus órdenes, pagos, leads y gastos.',
+    importance: 'Un cliente registrado dos veces reparte su saldo entre dos fichas: el estado de cuenta sale incompleto y puede rebasar su límite de crédito sin que nadie lo note.',
+    tips: [
+      'Abre «Buscar duplicados» desde la lista de Contactos. Solo owner y admin pueden fusionar.',
+      'Marca el contacto que se conserva y pulsa «Revisar fusión» en el otro: antes de confirmar verás cuántas órdenes, leads y gastos se mueven.',
+      'La fusión no se puede deshacer. Si dos contactos comparten teléfono pero son personas distintas, déjalos como están.',
+      'Los datos que le falten al contacto que conservas se completan con los del otro. Las notas se juntan y el límite de crédito no cambia: revísalo al terminar.',
+      'Un contacto con cuenta en Flowbit o que sea empleado no se puede retirar. Consérvalo y fusiona el otro en él.',
+      'Cada fusión queda en la Bitácora de auditoría con quién la hizo y cuándo.'
+    ],
+    relatedModules: [
+      { label: 'Lista de Socios', route: '/admin/partners' },
+      { label: 'Cuentas por cobrar', route: '/admin/reports/receivables' },
+      { label: 'Bitácora de auditoría', route: '/admin/audit-log' }
+    ],
+    tags: ['duplicados', 'repetidos', 'fusionar', 'unir', 'combinar', 'contactos', 'clientes', 'limpiar']
   },
 
   // ─── PRODUCTOS ───────────────────────────────────────────────────────────────
@@ -347,6 +374,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Con la mercancía etiquetada, el escáner del punto de venta lee el producto al instante y no tienes que buscarlo a mano. Sirve para productos sin código de fabricante, para reetiquetar precios y para identificar anaqueles.',
     tips: [
       'En «Productos», marca las casillas de los productos y usa «Imprimir etiquetas» en la barra que aparece arriba. En el detalle de un producto, la opción está en el menú de los tres puntos.',
+      '¿Acaba de llegar mercancía? Abre el picking de entrada ya confirmado y usa «Imprimir etiquetas» en su menú: las copias vienen listas con la cantidad que recibiste de cada producto.',
       'Se imprime el código de barras del producto. Si no tiene, se usa su SKU. Si no tiene ninguno de los dos, Flowbit te avisa y lo deja fuera.',
       'Un código de 13 dígitos válido (el de los empaques) se imprime como EAN-13. Cualquier otro valor se imprime como Code 128, que leen todos los escáneres del POS.',
       'Los acentos y la ñ no caben en un código de barras: usa letras sin acento, números y guiones en el SKU (por ejemplo, CAF-500).',
@@ -382,9 +410,10 @@ export const ARTICLES: DocArticle[] = [
     ],
     relatedModules: [
       { label: 'Productos', route: '/admin/products' },
+      { label: 'Pickings', route: '/admin/pickings' },
       { label: 'Terminal POS', route: '/pos' }
     ],
-    relatedArticles: ['products-list', 'products-create'],
+    relatedArticles: ['products-list', 'products-create', 'pickings-detail'],
     tags: ['etiquetas', 'código de barras', 'imprimir', 'EAN-13', 'Code 128', 'SKU', 'precio', 'anaquel', 'POS', 'escáner']
   },
 
@@ -651,15 +680,16 @@ export const ARTICLES: DocArticle[] = [
       'Abre la orden de venta en borrador y usa «Compartir cotización» en el panel «Cotización en línea». El enlace se copia solo.',
       'La vigencia es opcional y cuenta el último día completo. Después de esa fecha el cliente ve la cotización como vencida y ya no puede aceptarla.',
       'El botón «WhatsApp» abre el mensaje listo para enviar con el enlace.',
+      'El botón «Correo» manda la cotización desde Flowbit con el nombre, el logo y el color de tu empresa. Sugiere el correo del contacto y puedes ajustar el mensaje; el total, la vigencia y el enlace se agregan solos.',
       'Si cambias precios o líneas después de compartir, el cliente verá la versión nueva al recargar: el enlace siempre muestra la orden actual.',
-      '«Revocar enlace» invalida el enlace enviado. Si vuelves a compartir se genera uno nuevo.',
-      'El historial muestra cuándo se compartió, cuándo la abrió el cliente por primera vez y qué respondió.',
+      '«Revocar enlace» invalida el enlace enviado, también el que mandaste por correo. Si vuelves a compartir se genera uno nuevo.',
+      'El historial muestra cuándo se compartió, a qué correo se envió, cuándo la abrió el cliente por primera vez y qué respondió.',
       'Tres días antes de que venza una cotización sin respuesta, la campana la muestra en «Cotizaciones por vencer», con si el cliente ya la abrió. Es tu señal para escribirle o extender la vigencia.',
       '¿Quieres enterarte por correo? En Sistema → Notificaciones activa «Cotización aceptada», «Cotización rechazada» y «Cotización por vencer» en el grupo «Ventas».'
     ],
     process: [
       { step: 1, title: 'Arma la cotización', description: 'Crea una orden de venta (o «Crear cotización» desde un lead) y agrega las líneas.' },
-      { step: 2, title: 'Comparte el enlace', description: 'Elige la vigencia y copia el enlace o envíalo por WhatsApp.' },
+      { step: 2, title: 'Comparte el enlace', description: 'Elige la vigencia y copia el enlace, o envíalo por WhatsApp o por correo.' },
       { step: 3, title: 'El cliente responde', description: 'Acepta (la orden se confirma) o rechaza indicando el motivo.' },
       { step: 4, title: 'Recibe el aviso', description: 'La respuesta aparece en la campana (y por correo si lo activaste); al abrir la orden se marca como vista.' },
       { step: 5, title: 'Surte y cobra', description: 'Sigue con «Preparar entrega» y «Registrar cobro» como en cualquier orden.' }
@@ -678,8 +708,16 @@ export const ARTICLES: DocArticle[] = [
         answer: 'La orden sigue en borrador para que ajustes la propuesta y la vuelvas a compartir. Si viene de un lead, el responsable recibe una actividad de seguimiento con el motivo.'
       },
       {
-        question: '¿Se envía algún correo?',
-        answer: 'Al cliente no: tú decides por qué medio le mandas el enlace. A tu equipo sí, si lo activas en Sistema → Notificaciones: un correo cuando el cliente acepta o rechaza, y otro, una sola vez, cuando a la cotización le quedan 3 días o menos sin respuesta. Sin activarlo, los avisos llegan solo a la campana.'
+        question: '¿Por qué no puedo enviarla por correo?',
+        answer: 'Un propietario o administrador debe activar «Avisos por correo» en Sistema → Notificaciones. Además, la cotización tiene que estar compartida y vigente, y puedes enviar la misma hasta 3 veces por hora. Si el correo falla, el panel te dice el motivo.'
+      },
+      {
+        question: '¿A dónde llegan las respuestas del cliente al correo?',
+        answer: 'Al correo de respuesta configurado en Notificaciones o, si no hay uno, al correo de tu empresa. Si usas tu propio servidor (SMTP) sin correo de respuesta, llegan al remitente.'
+      },
+      {
+        question: '¿Se envía algún correo automático?',
+        answer: 'Al cliente no: solo recibe la cotización si tú se la mandas con el botón «Correo». A tu equipo sí, si lo activas en Sistema → Notificaciones: un correo cuando el cliente acepta o rechaza, y otro, una sola vez, cuando a la cotización le quedan 3 días o menos sin respuesta. Sin activarlo, los avisos llegan solo a la campana.'
       }
     ],
     relatedModules: [
@@ -1160,7 +1198,8 @@ export const ARTICLES: DocArticle[] = [
       'Si hay diferencia entre planificado y real, el picking se marcará como parcial.',
       'El código QR visible en esta pantalla puede imprimirse para facilitar el escaneo en almacén.',
       'Desde aquí puedes acceder a la vista de escaneo móvil para el operador de almacén.',
-      'Los pickings completados no pueden editarse; registra cualquier discrepancia en notas.'
+      'Los pickings completados no pueden editarse; registra cualquier discrepancia en notas.',
+      'En una entrada confirmada, el menú tiene «Imprimir etiquetas»: propone una etiqueta por pieza recibida y puedes cambiar las copias antes de imprimir.'
     ],
     relatedModules: [
       { label: 'Escanear Picking', route: '/admin/pickings/:id/scan' },
@@ -2478,12 +2517,24 @@ export const ARTICLES: DocArticle[] = [
       'Mantén tu email actualizado para recibir notificaciones correctamente.',
       'Tu foto de perfil aparece en el avatar del header y en asignaciones.',
       'El nombre de display es el que ven tus compañeros en tareas, aprobaciones y CRM.',
-      'Cambia tu contraseña regularmente para mantener la seguridad de tu cuenta.'
+      'Activa la verificación en dos pasos: además de tu contraseña, Flowbit te pide un código de tu teléfono al iniciar sesión.',
+      'Registra un segundo dispositivo como respaldo (otro teléfono o un gestor como 1Password). Si pierdes el único que tienes, no podrás entrar por tu cuenta.'
+    ],
+    process: [
+      { step: 1, title: 'Abre la verificación en dos pasos', description: 'Está al final de tu perfil. Presiona «Activar» y ponle un nombre al dispositivo.' },
+      { step: 2, title: 'Escanea el código QR', description: 'Usa una app de autenticación: Google Authenticator, Microsoft Authenticator, 1Password u otra. Si no puedes escanear, escribe la clave que aparece al lado.' },
+      { step: 3, title: 'Confirma con el código', description: 'Escribe los 6 dígitos que muestra la app. Al confirmar se cierra tu sesión en los demás dispositivos.' },
+      { step: 4, title: 'Agrega un respaldo', description: 'Presiona «Agregar otro dispositivo» y repite los pasos con un segundo teléfono o gestor de contraseñas.' }
+    ],
+    faqs: [
+      { question: '¿Es obligatoria la verificación en dos pasos?', answer: 'No. Cada persona decide si la activa. La recomendamos si eres owner o admin, porque tu cuenta ve nómina, cobranza y la exportación de datos.' },
+      { question: '¿Qué hago si perdí mi teléfono?', answer: 'Al pedirte el código, elige otro de tus dispositivos registrados. Si no tienes otro, contacta a quien administra tu instalación de Flowbit: comprobará que eres tú y quitará el dispositivo perdido.' },
+      { question: '¿Por qué no funciona mi código?', answer: 'Cambia cada 30 segundos: escribe el que ves en ese momento. Si sigue fallando, activa la fecha y hora automáticas de tu teléfono.' }
     ],
     relatedModules: [
       { label: 'Equipo', route: '/admin/team' }
     ],
-    tags: ['perfil', 'usuario', 'configuración', 'contraseña', 'foto', 'personal']
+    tags: ['perfil', 'usuario', 'configuración', 'contraseña', 'foto', 'personal', 'seguridad', 'verificación en dos pasos', '2fa', 'código']
   },
   {
     id: 'settings',
@@ -2611,6 +2662,7 @@ export const ARTICLES: DocArticle[] = [
       'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
       'En «Ventas», «Cotización aceptada» te avisa que una venta quedó confirmada y toca surtir y cobrar. «Cotización por vencer» llega una sola vez, cuando a una cotización compartida sin respuesta le quedan 3 días o menos.',
       'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
+      'Al activar los avisos, tu equipo también puede mandar cotizaciones al cliente con el botón «Correo» de la orden. Cuentan para el tope diario del servidor de Flowbit y aparecen en el historial.',
       'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».',
       'Los avisos los firma Bit, el mismo asistente del manual: cada correo trae un saludo según lo que pasó, el resumen del registro y el botón para abrirlo.',
       '¿Alguien no recibió un aviso o lo borró? Abre la orden, la solicitud o el gasto y elige «Reenviar notificación» en el menú de opciones. Sale al momento a los destinatarios actuales.'

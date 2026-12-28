@@ -2,6 +2,7 @@
 
 > TRY-65. Migración `20261203120000_lock_down_anon_security_definer.sql`,
 > check `scripts/ci/check-anon-functions.sh`, lista blanca `scripts/ci/anon-functions-allowlist.txt`.
+> TRY-140 agrega `scripts/ci/check-definer-guards.sh` para las que ejecuta `authenticated`.
 
 ## El problema
 
@@ -42,9 +43,51 @@ de aprobaciones solo cuentan relaciones `team`.
 - En RLS y RPC usa siempre esos helpers. Si consultas `rel_partner_company` directamente para
   decidir permisos, filtra `relationship_type = 'team'`.
 - En `partner`, cada quien ve su propio registro y los contactos de sus empresas.
+- Desde TRY-113 los helpers también exigen el código a quien activó la verificación en dos pasos
+  ([`security-mfa.md`](security-mfa.md)).
 - `scripts/ci/check-tenant-isolation.sql` lo prueba con cuatro personas (owner, miembro, contacto
   con cuenta y usuario ajeno). Corre al final de `npm run db:check`. Si agregas una regla de acceso
   delicada, suma ahí su caso.
+
+## Políticas RLS: la empresa una vez por consulta
+
+`user_belongs_to_company(company_id)` depende de la fila: PostgreSQL la ejecuta en cada una y el
+costo crece con la tabla. Desde TRY-148 (`20261227120000_rls_company_once_per_query.sql`) las
+políticas que filtran filas comparan contra la lista de empresas de la persona, que se calcula una
+sola vez:
+
+```sql
+-- Equipo
+USING (company_id = ANY (ARRAY(SELECT public.my_company_ids())))
+-- Solo owner/admin
+USING (company_id = ANY (ARRAY(SELECT public.my_admin_company_ids())))
+```
+
+- **Escríbelo con `= ANY (ARRAY(SELECT …))`, no con `IN (SELECT …)`.** Dentro de un `EXISTS` (tablas
+  hijas como `order_line`), `IN` vuelve a llamar la función por cada fila.
+- **`WITH CHECK` y los RPC** siguen con `user_belongs_to_company` e `is_company_admin`: revisan una
+  fila, no un listado.
+- Las dos funciones le preguntan a esos helpers por cada empresa. La regla de pertenencia vive en un
+  solo lugar: no la copies en ellas.
+
+Ya usan este patrón: órdenes (líneas, pagos y devoluciones), productos, kardex, existencias,
+pickings, proyectos, tareas, leads, actividades, gastos, asistencias y bitácora. Las demás tablas
+conservan el helper por fila, con el mismo acceso.
+
+Medición en PostgreSQL 16 local, como owner de una empresa con 20 000 filas por tabla (30 000 en
+total). Mediana de 3; en Supabase Cloud los tiempos serán otros:
+
+| Consulta | Antes | Después |
+|---|---|---|
+| Contar órdenes | 189 ms | 2 ms |
+| Contar movimientos del kardex | 193 ms | 2 ms |
+| Contar asistencias | 203 ms | 4 ms |
+| `v_orders`, 1000 filas | 1255 ms | 21 ms |
+| `v_order_lines`, contar | 1072 ms | 82 ms |
+| `v_revenue_ledger`, sumar | 447 ms | 29 ms |
+| `v_project_tasks`, contar | 814 ms | 32 ms |
+| Órdenes, página de 1000 | 15 ms | 6 ms |
+| Una orden por id | 0.9 ms | 1.3 ms |
 
 ## Quién es la persona: el correo verificado
 
@@ -104,6 +147,31 @@ su salida muestra la línea exacta que falta.
 > Si borras y recreas una función (`DROP FUNCTION` + `CREATE`), pierde sus permisos.
 > Vuelve a escribir el `GRANT` en la misma migración.
 
+## El check de validación de empresa
+
+Una RPC del panel no la alcanza `anon`, pero sí cualquier usuario con sesión, también el de otra
+empresa. `scripts/ci/check-definer-guards.sh` (TRY-140) falla cuando una función `SECURITY DEFINER`:
+
+- no fija su `search_path` (incluye las de triggers), o
+- la puede ejecutar `authenticated` y no llama a ningún helper: `user_belongs_to_company`,
+  `is_company_admin`, `is_company_member`, `is_company_owner_user`, `is_own_partner`,
+  `hr_is_own_employee`, `valle_is_team_partner`, `approval_can_view` o `approval_assert_owner_or_admin`.
+
+Qué hacer si falla con tu función:
+
+| Caso | Solución |
+|---|---|
+| RPC del panel | Valida con un helper usando el `company_id` de la fila |
+| Solo la llaman otras funciones `SECURITY DEFINER` | `REVOKE ALL … FROM PUBLIC, anon, authenticated` |
+| No necesita empresa (solo mira `auth.uid()`, delega en otra que valida…) | Agrega `firma \| motivo` a `scripts/ci/definer-guards-allowlist.txt` |
+
+Las públicas de `anon-functions-allowlist.txt` no se piden otra vez. Una entrada sin motivo o que ya
+no hace falta también falla, para que la lista no envejezca. Si creas un helper nuevo, súmalo a
+`GUARDS` en el script.
+
+El check confirma que el helper se llama, no que se use bien: si la regla es delicada, agrega su caso
+a `check-tenant-isolation.sql`.
+
 ## Verificar en local
 
 ```bash
@@ -111,5 +179,6 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/flowbit_check npm run d
 ```
 
 Aplica toda la cadena de migraciones y al final imprime
-`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca` y
+`✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca`,
+`✓ N funciones SECURITY DEFINER con search_path fijo; …` y
 `✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos`.

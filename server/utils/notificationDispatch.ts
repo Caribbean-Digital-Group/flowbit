@@ -4,9 +4,11 @@ import nodemailer, { type Transporter } from 'nodemailer'
 import {
   buildNotificationEmail,
   parseNotificationPayload,
-  type NotificationOutboxEvent
+  type BitEmailEvent,
+  type NotificationEmail
 } from '../../app/utils/notifications'
 import { QUOTE_EXPIRY_NOTICE_DAYS } from '../../app/utils/quote'
+import { buildQuoteCustomerEmail, parseQuoteEmailPayload, QUOTE_CUSTOMER_EMAIL_EVENT } from '../../app/utils/quoteEmail'
 import { callStorefrontServiceRpc } from './storefrontStripe'
 import { resolvePublicBaseUrl } from './publicBaseUrl'
 import { decryptSecret, isUsableEncryptionKey } from './secretBox'
@@ -28,11 +30,13 @@ import {
  * 1. `claim_notification_batch` (service_role) toma los avisos listos y los
  *    marca `sending`, con la configuración de envío de cada empresa.
  * 2. Por aviso: se decide servidor (Flowbit o SMTP propio), se arma el correo
- *    con la plantilla de `app/utils/notifications.ts` y se envía con nodemailer.
+ *    con la plantilla de `app/utils/notifications.ts` (o la de `quoteEmail.ts` si
+ *    es una cotización para el cliente, TRY-127) y se envía con nodemailer.
  * 3. `complete_notification` lo cierra: `sent`, `skipped` (sin servidor o tope
  *    diario) o `failed` (con reintento exponencial si el error es temporal).
  *
- * Lo invocan la función programada de Netlify y el botón «Enviar prueba».
+ * Lo invocan la función programada de Netlify y el panel (prueba, reenvío y
+ * cotización por correo).
  */
 
 export interface NotificationEnv {
@@ -90,6 +94,29 @@ const complete = (
     p_retry_in_seconds: retryInSeconds
   })
 
+/** Correo de un aviso. `null` si es una cotización y no hay enlace que mandarle al cliente. */
+const buildEmail = (row: ClaimedNotification, baseUrl: string): NotificationEmail | null => {
+  if (row.event_type === QUOTE_CUSTOMER_EMAIL_EVENT) {
+    const payload = parseQuoteEmailPayload(row.payload)
+    if (!payload || !baseUrl) return null
+    return buildQuoteCustomerEmail({
+      payload,
+      companyName: row.company.name,
+      logoUrl: row.company.logo_url,
+      primaryColor: row.company.primary_color,
+      baseUrl
+    })
+  }
+  return buildNotificationEmail({
+    eventType: row.event_type as BitEmailEvent,
+    payload: parseNotificationPayload(row.payload),
+    companyId: row.company_id,
+    companyName: row.company.name,
+    primaryColor: row.company.primary_color,
+    baseUrl
+  })
+}
+
 export const dispatchNotifications = async (
   event: H3Event,
   options: { limit?: number; onlyId?: string | null } = {}
@@ -140,14 +167,13 @@ export const dispatchNotifications = async (
         continue
       }
 
-      const email = buildNotificationEmail({
-        eventType: row.event_type as NotificationOutboxEvent,
-        payload: parseNotificationPayload(row.payload),
-        companyId: row.company_id,
-        companyName: row.company.name,
-        primaryColor: row.company.primary_color,
-        baseUrl
-      })
+      const email = buildEmail(row, baseUrl)
+      if (!email) {
+        const reason = 'No se pudo armar el enlace de la cotización. Envíala de nuevo desde la orden.'
+        await complete(event, row.id, 'failed', reason, plan.mode, null)
+        results.push({ id: row.id, status: 'failed', error: reason })
+        continue
+      }
 
       let transport = transports.get(plan.transportKey)
       if (!transport) {

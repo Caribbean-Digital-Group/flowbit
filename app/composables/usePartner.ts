@@ -267,21 +267,18 @@ export const usePartner = () => {
   }
 
   /**
-   * Soft delete a partner (set active = false)
+   * Archiva o restaura un contacto. Va por el RPC de edición (solo owner/admin):
+   * la política RLS de `partner` solo deja actualizar el contacto propio, así que
+   * un UPDATE directo cambia 0 filas sin devolver error (TRY-151).
    */
-  const archivePartner = async (id: string): Promise<boolean> => {
-    const { error } = await supabase
-      .from('partner')
-      .update({ active: false })
-      .eq('id', id)
-
-    if (error) {
-      console.error('Error archiving partner:', error)
-      return false
-    }
-
-    return true
+  const setPartnerActive = async (id: string, active: boolean): Promise<boolean> => {
+    const saved = await updatePartner(id, { active })
+    return saved?.active === active
   }
+
+  const archivePartner = (id: string): Promise<boolean> => setPartnerActive(id, false)
+
+  const restorePartner = (id: string): Promise<boolean> => setPartnerActive(id, true)
 
   /**
    * Busca contactos de una empresa por nombre, nombre comercial o email.
@@ -422,6 +419,7 @@ export const usePartner = () => {
     updatePartner,
     updateCurrentPartner,
     archivePartner,
+    restorePartner,
     searchPartners,
     searchPartnersByCompany,
     // Categories

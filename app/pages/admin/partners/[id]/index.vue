@@ -14,7 +14,7 @@ type LeadView = Database['public']['Views']['v_crm_leads']['Row']
 
 const route = useRoute()
 const router = useRouter()
-const { getPartnerById, updatePartner, archivePartner } = usePartner()
+const { getPartnerById, updatePartner, archivePartner, restorePartner } = usePartner()
 const { getOrdersByPartner } = useOrder()
 const { getLeadsByPartner } = useCrmLead()
 const authStore = useAuthStore()
@@ -29,13 +29,34 @@ const initialForm = ref<PartnerFormData>(createEmptyPartnerForm())
 const partnerOrders = ref<OrderView[]>([])
 const partnerLeads = ref<LeadView[]>([])
 const isEditing = ref(false)
+const isArchived = computed(() => partner.value?.active === false)
 
 const partnerId = computed(() => {
   const raw = route.params.id
   return Array.isArray(raw) ? raw[0] : raw
 })
 
+// Fusionar con otro contacto (TRY-123)
+const { getPartnersByCompany } = usePartner()
+const isMergeOpen = ref(false)
+const mergeCandidates = shallowRef<Partner[]>([])
+
+const openMerge = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId) return
+  mergeCandidates.value = await getPartnersByCompany(companyId, { active: true })
+  isMergeOpen.value = true
+}
+
 const menuOptions = computed<MenuOption[]>(() => [
+  ...(isSelectedCompanyAdmin.value
+    ? [{
+        id: 'merge',
+        label: 'Fusionar en otro contacto',
+        icon: 'M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4',
+        action: () => void openMerge()
+      }]
+    : []),
   {
     id: 'statement',
     label: 'Estado de cuenta (cliente)',
@@ -48,13 +69,20 @@ const menuOptions = computed<MenuOption[]>(() => [
     icon: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
     action: () => void router.push(`/admin/reports/receivables/${partnerId.value}?kind=purchase`)
   },
-  {
-    id: 'archive',
-    label: 'Archivar',
-    icon: 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4',
-    action: () => void handleArchive(),
-    variant: 'warning'
-  }
+  isArchived.value
+    ? {
+        id: 'restore',
+        label: 'Restaurar',
+        icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+        action: () => void handleRestore()
+      }
+    : {
+        id: 'archive',
+        label: 'Archivar',
+        icon: 'M5 8h14M5 8a2 2 0 110-4h14a2 2 0 110 4M5 8v10a2 2 0 002 2h10a2 2 0 002-2V8m-9 4h4',
+        action: () => void handleArchive(),
+        variant: 'warning'
+      }
 ])
 
 const metadata = computed(() => {
@@ -201,7 +229,7 @@ const handleArchive = async () => {
   try {
     const ok = await archivePartner(id)
     if (!ok) {
-      errorMessage.value = 'No se pudo archivar el cliente.'
+      errorMessage.value = 'No se pudo archivar el contacto. Solo un owner o admin de la empresa puede hacerlo.'
       return
     }
 
@@ -209,6 +237,22 @@ const handleArchive = async () => {
   } finally {
     isLoading.value = false
   }
+}
+
+const handleRestore = async () => {
+  const id = partnerId.value
+  if (!id) return
+
+  isLoading.value = true
+  errorMessage.value = null
+  const ok = await restorePartner(id)
+  isLoading.value = false
+
+  if (!ok) {
+    errorMessage.value = 'No se pudo restaurar el contacto. Solo un owner o admin de la empresa puede hacerlo.'
+    return
+  }
+  await loadPartner()
 }
 
 watch([partnerId, selectedCompanyId], () => {
@@ -235,6 +279,7 @@ watch([partnerId, selectedCompanyId], () => {
   >
     <template #status>
       <BadgeApp :label="partnerTypeLabel" variant="primary" />
+      <BadgeApp v-if="isArchived" label="Archivado" variant="warning" />
     </template>
 
     <div
@@ -271,6 +316,15 @@ watch([partnerId, selectedCompanyId], () => {
       :leads="partnerLeads"
       :loading="isLoadingMetrics"
       :partner-id="partner?.id ?? null"
+    />
+
+    <PartnerMergeModal
+      v-if="partner && selectedCompanyId"
+      v-model="isMergeOpen"
+      :company-id="selectedCompanyId"
+      :source="partner"
+      :candidates="mergeCandidates"
+      @merged="targetId => navigateTo(`/admin/partners/${targetId}`, { replace: true })"
     />
   </CardSheet>
 </template>

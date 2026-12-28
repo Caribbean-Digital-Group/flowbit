@@ -1,4 +1,4 @@
-# CI: ejecuta las pruebas unitarias, compila la app y valida las migraciones SQL en cada PR hacia develop/main para detectar errores antes de revisar.
+# CI: ejecuta las pruebas unitarias, compila la app, audita dependencias y valida las migraciones SQL en cada PR hacia develop/main para detectar errores antes de revisar.
 name: CI
 
 on:
@@ -33,6 +33,21 @@ jobs:
       # Valida tipos (vue-tsc). `nuxt prepare` corre en el postinstall de npm ci.
       - run: npm run typecheck
 
+  # Auditoría de dependencias (TRY-80): falla con vulnerabilidades altas o críticas
+  # conocidas en dependencias de producción. Las de desarrollo (vitest, playwright…)
+  # no viajan al servidor; las atiende Dependabot. Cómo resolver un fallo:
+  # CONTRIBUTING.md § «Dependencias».
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: npm audit (producción, high+)
+        run: npm audit --omit=dev --audit-level=high
+
   # E2E de humo: compila la app y la recorre con Playwright (Chromium) sin base de
   # datos. Con las credenciales ficticias las llamadas a Supabase fallan a propósito:
   # se prueba que las rutas públicas rendericen, que el panel redirija al login y
@@ -65,7 +80,8 @@ jobs:
   # PostgreSQL 16 limpio con stubs de Supabase (roles, auth, storage). Así un error
   # de SQL se ve en el PR y no hasta que db-migrations.yml hace `db push` en main.
   # Al final verifica que `anon` solo ejecute las funciones SECURITY DEFINER de
-  # scripts/ci/anon-functions-allowlist.txt (TRY-65).
+  # scripts/ci/anon-functions-allowlist.txt (TRY-65),
+  # y que las demás validen la empresa o expliquen por qué no (TRY-140).
   # Corre en cada PR, sin filtro de rutas, para que pueda marcarse como check requerido.
   migrations:
     runs-on: ubuntu-latest
