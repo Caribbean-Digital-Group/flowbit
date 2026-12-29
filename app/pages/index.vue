@@ -98,7 +98,9 @@ const openRegisterForm = () => {
 const handleRegisterQuery = () => {
   if (!route.query.registro) return
   openRegisterForm()
-  router.replace({ query: {}, hash: route.hash })
+  // Conserva el resto (`?redirect=` de una invitación por correo, TRY-141).
+  const { registro: _registro, ...query } = route.query
+  router.replace({ query, hash: route.hash })
 }
 
 onMounted(handleRegisterQuery)

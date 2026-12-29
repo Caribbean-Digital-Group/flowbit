@@ -19,6 +19,7 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `quote_rejected` | El cliente rechaza una cotización, con su motivo | trigger en `order_quote_event` (TRY-124) |
 | `quote_expiring` | A una cotización compartida, en borrador y sin respuesta le quedan 3 días o menos | `enqueue_expiring_quote_notifications`, desde el despacho programado (TRY-124) |
 | `quote_sent_to_customer` | Alguien del equipo envía una cotización **al cliente** desde la orden. No es un aviso que se active: ver «Cotización por correo al cliente» | RPC `order_quote_send_email` (TRY-127) |
+| `team_invitation` | Un owner o admin invita a alguien al equipo o reenvía la invitación. No es un aviso que se active: ver «Invitación al equipo» | RPC `queue_team_invitation_email` (TRY-141) |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
 
 Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver «Reenviar una notificación»).
@@ -95,7 +96,7 @@ _enqueue_notification ──► notification_outbox (pending)
 - `failed`: error de envío. Si es temporal (conexión, 4xx) vuelve a `pending` con espera
   exponencial (1, 2, 4… min, tope 1 h) hasta 5 intentos. Credenciales malas no se reintentan.
 - Un aviso que se queda en `sending` más de 10 minutos se vuelve a tomar.
-- El panel puede reintentar `failed`/`skipped` con `retry_notification`. Los avisos internos toman los destinatarios actuales de la empresa; el correo de una cotización conserva al cliente y solo se reintenta si el enlace sigue vigente.
+- El panel puede reintentar `failed`/`skipped` con `retry_notification`. Los avisos internos toman los destinatarios actuales de la empresa; la cotización y la invitación conservan a su destinatario y solo se reintentan si siguen vigentes.
 
 ## Plantilla: Bit firma los avisos (TRY-106)
 
@@ -124,7 +125,7 @@ Las órdenes, solicitudes de aprobación y gastos tienen la opción «Reenviar n
 
 ## Cotización por correo al cliente (TRY-127)
 
-Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/EmailForm.vue`). Es el único correo de la cola que sale hacia un tercero.
+Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/EmailForm.vue`). Junto con la invitación al equipo, es el único correo de la cola que sale hacia un tercero. Los dos usan la plantilla `buildCompanyEmail` (`app/utils/companyEmail.ts`).
 
 - **Flujo:** `order_quote_email_defaults` sugiere el correo (`order.customer_email` o el del contacto) e indica si la empresa puede enviar. `order_quote_send_email` valida y encola, y el panel lo despacha al momento con `/api/notifications/dispatch` (`{ id }`).
 - **Quién:** cualquier miembro del equipo, igual que compartir el enlace. La empresa debe tener encendidos los «Avisos por correo», así que un owner o admin decide si salen correos a su nombre.
@@ -134,6 +135,25 @@ Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/Email
 - **Historial:** el trigger `log_quote_email_sent` escribe el evento `emailed` en `order_quote_event` cuando el servidor de correo acepta el envío, con el destinatario en `note`. Un envío fallido no aparece como enviado; el motivo queda en `/admin/notifications`.
 - `entity_type = 'order_quote'`, no `'order'`: así «Reenviar notificación» de la orden no toma este correo.
 - Pruebas: `scripts/ci/check-quote-email.sql` (en `npm run db:check`) y `tests/utils/quoteEmail.test.ts`.
+
+## Invitación al equipo (TRY-141)
+
+Al invitar desde **Equipo**, la persona recibe un correo con la empresa, quién invita y el rol. «Reenviar», en
+«Invitaciones enviadas», lo manda otra vez.
+
+- **Flujo:** `invite_partner_by_email` crea la invitación, `queue_team_invitation_email` encola el correo y el panel lo
+  despacha al momento. Son pasos separados: si el correo falla, la invitación queda y el panel explica cómo avisar.
+- **Quién:** solo owner/admin de la empresa. **No depende de los «Avisos por correo»**: esos son automáticos y este lo pide
+  una persona. Una empresa nueva invita antes de configurarlos. Sí usa el servidor elegido ahí (Flowbit o SMTP propio).
+- **Destinatario, en la base:** el correo verificado de la cuenta o, si no hay cuenta, el de la ficha invitada. El navegador no lo elige.
+- **El enlace no da acceso** ni identifica la invitación. Con cuenta abre `/admin/invitations`; sin cuenta, el registro con ese
+  destino. La invitación solo la ve quien confirma ese correo (`docs/security-definer.md`).
+- **Topes:** 3 por hora por invitación, 20 por hora por empresa, 40 por día por persona que invita y 5 por día por destinatario
+  entre todas las empresas. El texto es fijo. Así el servidor compartido no sirve para enviar spam.
+- Si la persona se registra y su proveedor de correo abre la confirmación en otra pestaña, puede perder el destino: verá la
+  invitación en el ícono de invitaciones del encabezado.
+- Pruebas: `scripts/ci/check-team-invitation-email.sql` (en `npm run db:check`), `tests/utils/teamInvitationEmail.test.ts`
+  y `e2e/team-invitation.spec.ts`.
 
 ## Servidor de correo
 

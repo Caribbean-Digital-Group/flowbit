@@ -17,10 +17,11 @@ const props = withDefaults(defineProps<Props>(), {
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  invited: [relationshipId: string | null]
+  /** `emailError` viene cuando la invitación quedó creada pero el correo no salió. */
+  invited: [payload: { email: string, emailError: string | null }]
 }>()
 
-const { inviteByEmail } = useMembership()
+const { inviteByEmail, sendInvitationEmail } = useMembership()
 
 const email = ref('')
 const role = ref<PartnerCompanyRole>('member')
@@ -93,8 +94,16 @@ const handleSubmit = async () => {
       errorMessage.value = result.error ?? 'No se pudo enviar la invitación.'
       return
     }
+    // La invitación ya quedó creada: un fallo del correo se avisa, pero no la deshace.
+    const mail = result.relationshipId ? await sendInvitationEmail(result.relationshipId) : null
+    const delivered = mail?.status === 'sent' || mail?.status === 'queued' || mail?.status === 'retry'
+    emit('invited', { email: trimmed, emailError: delivered ? null : mail?.message ?? 'No se pudo enviar el correo.' })
+    if (!delivered) {
+      emit('update:modelValue', false)
+      resetForm()
+      return
+    }
     successMessage.value = `Invitación enviada a ${trimmed}.`
-    emit('invited', result.relationshipId)
     setTimeout(() => {
       emit('update:modelValue', false)
       resetForm()
