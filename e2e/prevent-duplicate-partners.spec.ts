@@ -93,7 +93,6 @@ test('el alta rápida del POS ofrece usar el cliente que ya existe', async ({ pa
   await page.getByPlaceholder('Teléfono o correo').fill('hola@cafe.test')
   await expect(page.getByText('Tiene el mismo correo')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Crear y asociar' })).toBeEnabled()
-  if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}.pos.png` })
 
   await page.getByRole('button', { name: 'Usar a Café del Centro SA de CV' }).click()
   await expect(page.getByText('Cliente del ticket')).toHaveCount(0)
@@ -120,7 +119,6 @@ test('importar dos veces el mismo CSV omite las filas repetidas en un paso', asy
   await dialog.getByLabel('Archivo CSV de contactos').setInputFiles(file)
   await expect(dialog).toContainText('2 parecidos')
   await expect(dialog.getByRole('button', { name: 'Importar 0 contactos' })).toBeDisabled()
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT })
   await dialog.getByLabel('Omitir los que se parecen a otro contacto').uncheck()
   await expect(dialog.getByRole('button', { name: 'Importar 2 contactos' })).toBeEnabled()
   expect(pageErrors).toEqual([])
