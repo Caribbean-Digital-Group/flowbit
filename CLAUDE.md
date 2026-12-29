@@ -86,7 +86,7 @@ flowbit/
 | Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
 | Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
-| Contactos (Partners) | `/admin/partners` | `usePartner` |
+| Contactos (Partners; importación CSV con aviso de repetidos, solo owner/admin) | `/admin/partners` | `usePartner` |
 | Perfil (con verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa` |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
@@ -108,7 +108,7 @@ flowbit/
 > generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
 
 > Fusión de contactos: el RPC `merge_partner` pasa todo lo de la empresa a un contacto y retira el otro, sin borrar (`partner_merge` guarda la ficha original).
-> Detección pura en `app/utils/partnerDuplicates.ts`. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
+> Detección pura en `app/utils/partnerDuplicates.ts`; la misma avisa al crear, importar por CSV y en el alta rápida del POS (`PartnerDuplicateNotice`), sin bloquear. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
 > `scripts/ci/check-partner-merge.sql` (`moved` o `kept`); si no, la CI falla. Ver `docs/partner-merge.md`.
 
 ### CRM
