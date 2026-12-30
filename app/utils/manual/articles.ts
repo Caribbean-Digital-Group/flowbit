@@ -175,7 +175,7 @@ export const ARTICLES: DocArticle[] = [
       'Si un cliente quedó repetido, owner y admin pueden unirlo con «Buscar duplicados».',
       'Un socio puede tener múltiples roles: cliente, proveedor y contacto al mismo tiempo.',
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
-      'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
+      'Para traer tu cartera desde otro sistema, owner y admin pueden usar «Importar CSV»: descarga la plantilla, llénala y súbela. Marca los contactos que ya tienes y los omite si lo dejas activado.',
       'Los socios archivados se marcan como «Inactivo» en la lista, no se ofrecen al crear órdenes, leads, proyectos o tickets, y conservan su historial completo.',
       'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
       'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
@@ -203,7 +203,7 @@ export const ARTICLES: DocArticle[] = [
       'El RFC es fundamental para la generación de documentos fiscales; verifica que sea correcto.',
       'Agrega la dirección completa para facilitar los pickings y envíos.',
       'Las categorías permiten filtrar y segmentar socios en reportes; asígnalas desde el inicio.',
-      'Si el socio ya es cliente en otro sistema, busca primero si ya fue importado antes de crear uno nuevo.'
+      'Si ya tienes un contacto con el mismo correo, RFC, teléfono o nombre, verás un aviso con el enlace a su ficha. Solo avisa: si es otra persona, guarda sin problema.'
     ],
     fields: [
       { label: 'Nombre / Razón Social', required: true, type: 'text', description: 'Nombre completo de la persona o razón social de la empresa.', tip: 'Usa el nombre oficial que aparece en sus documentos legales para evitar problemas fiscales.' },

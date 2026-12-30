@@ -647,6 +647,25 @@ const selectCustomer = (partner: Partner): void => {
   focusSearch()
 }
 
+/** Clientes parecidos al del alta rápida: se ofrece usar el existente (TRY-153). */
+const customerIndex = computed(() => buildMatchIndex(partners.value))
+const similarCustomers = computed(() => {
+  if (!showQuickCreate.value) return []
+  const contact = quickCreateContact.value.trim()
+  return findSimilarPartners(customerIndex.value, {
+    name: quickCreateName.value,
+    ...(contact.includes('@') ? { email: contact } : { phone: contact })
+  })
+})
+
+const useExistingCustomer = (partner: Partner): void => {
+  selectCustomer(partner)
+  showQuickCreate.value = false
+  quickCreateName.value = ''
+  quickCreateContact.value = ''
+  customerError.value = ''
+}
+
 const quickCreateCustomer = async (): Promise<void> => {
   customerError.value = ''
   const name = quickCreateName.value.trim()
@@ -1854,6 +1873,7 @@ onUnmounted(() => {
             <div v-else class="space-y-2">
               <FormInput v-model="quickCreateName" type="text" placeholder="Nombre del cliente *" size="sm" />
               <FormInput v-model="quickCreateContact" type="text" placeholder="Teléfono o correo" size="sm" />
+              <PartnerDuplicateNotice :matches="similarCustomers" selectable @select="useExistingCustomer" />
               <p v-if="customerError" class="text-xs text-red-600">{{ customerError }}</p>
               <div class="flex gap-2 justify-end">
                 <BtnApp label="Cancelar" variant="ghost" size="sm" @click="showQuickCreate = false" />

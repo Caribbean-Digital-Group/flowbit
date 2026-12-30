@@ -60,9 +60,10 @@ export const normalizePhone = (value: string | null | undefined): string => {
   return digits.length < 10 ? '' : digits.slice(-10)
 }
 
+type MatchFields = Partial<Pick<DuplicateCandidate, 'name' | 'email' | 'phone' | 'mobile' | 'vat' | 'company_type'>>
+
 /** Llaves con las que un contacto puede coincidir con otro. */
-const matchKeys = (partner: DuplicateCandidate): [DuplicateReason, string][] => {
-  const kind = partner.company_type ?? 'person'
+const matchKeys = (partner: MatchFields, kind: string = partner.company_type ?? 'person'): [DuplicateReason, string][] => {
   const keys: [DuplicateReason, string][] = []
   const email = normalizeEmail(partner.email)
   if (email) keys.push(['email', email])
@@ -145,6 +146,77 @@ export const findDuplicateGroups = <T extends DuplicateCandidate>(partners: T[])
     .sort((a, b) =>
       REASON_ORDER.indexOf(a.reasons[0]!) - REASON_ORDER.indexOf(b.reasons[0]!)
       || a.partners[0]!.name.localeCompare(b.partners[0]!.name, 'es-MX'))
+}
+
+// ── Aviso al capturar (TRY-153) ──────────────────────────────────────────────
+
+/** Lo que se está capturando. Sin `company_type` se compara contra personas y empresas. */
+export type PartnerDraft = MatchFields
+
+/** Lo mínimo para comparar y nombrar un contacto en el aviso. */
+export type PartnerMatchSource = MatchFields & Pick<DuplicateCandidate, 'name'>
+
+export interface PartnerMatch<T extends PartnerMatchSource> {
+  partner: T
+  reasons: DuplicateReason[]
+}
+
+export type PartnerMatchIndex<T extends PartnerMatchSource> = Map<string, T[]>
+
+const indexKey = (reason: DuplicateReason, value: string): string => `${reason}|${value}`
+
+/** Suma un contacto al índice (la importación compara también contra las filas anteriores del archivo). */
+export const addToMatchIndex = <T extends PartnerMatchSource>(index: PartnerMatchIndex<T>, partner: T): void => {
+  for (const [reason, value] of matchKeys(partner)) {
+    const key = indexKey(reason, value)
+    const members = index.get(key)
+    if (members) members.push(partner)
+    else index.set(key, [partner])
+  }
+}
+
+/** Se arma una vez por listado: después cada búsqueda es inmediata aunque haya miles de contactos. */
+export const buildMatchIndex = <T extends PartnerMatchSource>(partners: readonly T[]): PartnerMatchIndex<T> => {
+  const index: PartnerMatchIndex<T> = new Map()
+  for (const partner of partners) addToMatchIndex(index, partner)
+  return index
+}
+
+/**
+ * Contactos que se parecen al que se está capturando, primero los que coinciden
+ * en el dato más seguro. Usa el mismo criterio que «Buscar duplicados».
+ */
+export const findSimilarPartners = <T extends PartnerMatchSource>(
+  index: PartnerMatchIndex<T>,
+  draft: PartnerDraft,
+  limit = 3
+): PartnerMatch<T>[] => {
+  const kinds = draft.company_type ? [draft.company_type] : ['person', 'company']
+  const found = new Map<T, Set<DuplicateReason>>()
+  for (const kind of kinds) {
+    for (const [reason, value] of matchKeys(draft, kind)) {
+      for (const partner of index.get(indexKey(reason, value)) ?? []) {
+        const reasons = found.get(partner) ?? new Set<DuplicateReason>()
+        reasons.add(reason)
+        found.set(partner, reasons)
+      }
+    }
+  }
+  return [...found.entries()]
+    .map(([partner, reasons]) => ({ partner, reasons: REASON_ORDER.filter(reason => reasons.has(reason)) }))
+    .sort((a, b) =>
+      REASON_ORDER.indexOf(a.reasons[0]!) - REASON_ORDER.indexOf(b.reasons[0]!)
+      || b.reasons.length - a.reasons.length)
+    .slice(0, limit)
+}
+
+/** Para ir dentro de una frase: «mismo correo y mismo RFC». */
+export const describeMatchReasons = (reasons: readonly DuplicateReason[]): string => {
+  const labels = reasons.map((reason) => {
+    const label = DUPLICATE_REASON_LABELS[reason]
+    return label.charAt(0).toLowerCase() + label.slice(1)
+  })
+  return labels.length < 2 ? labels.join('') : `${labels.slice(0, -1).join(', ')} y ${labels.at(-1)}`
 }
 
 // ── Vista previa de la fusión ────────────────────────────────────────────────
