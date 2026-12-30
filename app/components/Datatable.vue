@@ -9,7 +9,7 @@
       </div>
 
       <!-- Search & Export Actions -->
-      <div class="flex flex-col sm:flex-row gap-3">
+      <div class="flex flex-col sm:flex-row sm:flex-wrap lg:justify-end gap-3">
         <!-- Search Input -->
         <div class="w-80">
             <FormInput

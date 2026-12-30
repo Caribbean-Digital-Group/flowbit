@@ -7,7 +7,7 @@ Permite cargar muchos registros desde un archivo CSV con validación previa y re
 | Módulo | Estado |
 |---|---|
 | Productos (`/admin/products` → «Importar CSV») | Disponible |
-| Contactos | Pendiente (seguimiento en Linear): se crean por RPC con membresía a la empresa |
+| Contactos (`/admin/partners` → «Importar CSV», solo owner/admin) | Disponible (TRY-153) |
 
 ## Flujo
 
@@ -21,7 +21,21 @@ Permite cargar muchos registros desde un archivo CSV con validación previa y re
 
 `nombre` (obligatoria), `sku`, `tipo` (producto/servicio/otro), `precio`, `costo`, `moneda` (3 letras, por defecto MXN), `stock`, `descripcion`. Las cabeceras en español o inglés son equivalentes.
 
-## Reglas de validación
+## Columnas de contactos
+
+`nombre` (obligatoria), `nombre_comercial`, `tipo` (persona/empresa, por defecto persona), `correo`, `telefono`, `movil`,
+`rfc`, `sitio_web`, `calle`, `colonia`, `ciudad`, `estado`, `cp`, `pais` (2 letras), `limite_credito` y `notas`.
+
+Cada fila se crea con `usePartner().createPartner` (RPC `create_partner_for_company`, solo owner/admin).
+
+### Contactos repetidos
+
+La vista previa marca las filas que se parecen a un contacto de la empresa, activo o archivado, o a una fila anterior
+del archivo. El criterio es el de `app/utils/partnerDuplicates.ts` (correo, RFC, teléfono y nombre; ver `docs/partner-merge.md`).
+«Omitir los que se parecen a otro contacto» viene marcado y aplica a todas: importar dos veces el mismo archivo no
+crea nada nuevo. Si no hay columna `tipo`, se compara contra personas y empresas.
+
+## Reglas de validación de productos
 
 - Nombre obligatorio; tipo, números (≥ 0) y moneda con formato válido.
 - SKU único: se rechaza si se repite en el archivo o ya existe en la empresa.
@@ -30,5 +44,5 @@ Permite cargar muchos registros desde un archivo CSV con validación previa y re
 ## Código
 
 - Lógica pura y probada: `app/utils/csvImport.ts`, `tests/utils/csvImport.test.ts`.
-- UI: `app/components/Product/ImportModal.vue`.
+- UI: `app/components/Product/ImportModal.vue` y `app/components/Partner/ImportModal.vue`.
 - Limitación: la creación es fila a fila (sin transacción); si una falla, se reporta y las demás se guardan.

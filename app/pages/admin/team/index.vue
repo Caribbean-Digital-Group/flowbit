@@ -13,7 +13,7 @@ definePageMeta({
 const authStore = useAuthStore()
 const { selectedCompanyId, selectedCompany, companies, partner } = storeToRefs(authStore)
 
-const { getCompanyMembers, updateMemberRole, removeMember } = useMembership()
+const { getCompanyMembers, sendInvitationEmail, updateMemberRole, removeMember } = useMembership()
 
 type TabId = 'members' | 'pending'
 
@@ -29,6 +29,7 @@ const actionError = ref<string | null>(null)
 const actionSuccess = ref<string | null>(null)
 const pendingRoleChange = ref<string | null>(null)
 const pendingRemoval = ref<string | null>(null)
+const pendingResend = ref<string | null>(null)
 
 const currentCompanyRole = computed<PartnerCompanyRole | null>(() => {
   const id = selectedCompanyId.value
@@ -160,6 +161,24 @@ const loadMembers = async () => {
   }
 }
 
+/** La invitación sigue vigente aunque el correo no salga: se explica cómo avisar a la persona. */
+const withoutEmailMessage = (email: string, reason: string): string =>
+  `La invitación de ${email} está pendiente, pero el correo no salió: ${reason} Avísale que entre a Flowbit con ese correo y abra «Invitaciones».`
+
+const handleResend = async (row: Record<string, unknown>) => {
+  const relationshipId = row.relationship_id as string
+  actionError.value = null
+  pendingResend.value = relationshipId
+  try {
+    const result = await sendInvitationEmail(relationshipId)
+    if (result.status === 'sent') flashSuccess(`Invitación reenviada a ${row.partner_email as string}.`)
+    else if (result.status === 'queued' || result.status === 'retry') flashSuccess('El correo quedó en cola y saldrá en unos minutos.')
+    else actionError.value = result.message
+  } finally {
+    pendingResend.value = null
+  }
+}
+
 const flashSuccess = (message: string) => {
   actionSuccess.value = message
   setTimeout(() => {
@@ -167,8 +186,9 @@ const flashSuccess = (message: string) => {
   }, 3500)
 }
 
-const handleInvited = async () => {
-  flashSuccess('Invitación enviada correctamente.')
+const handleInvited = async ({ email, emailError }: { email: string, emailError: string | null }) => {
+  actionError.value = emailError && withoutEmailMessage(email, emailError)
+  if (!emailError) flashSuccess(`Invitación enviada a ${email}.`)
   // La invitación siempre crea una relación de tipo "team"; nos posicionamos
   // automáticamente en esa vista para que el usuario pueda verla aparecer.
   relationshipScope.value = 'team'
@@ -533,6 +553,15 @@ const handlePrimaryCta = () => {
 
         <template #actions="{ row }">
           <div class="flex items-center justify-center gap-2">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 transition-colors disabled:opacity-50"
+              :disabled="pendingResend === row.relationship_id"
+              :aria-label="`Reenviar invitación a ${row.partner_email as string}`"
+              @click="handleResend(row)"
+            >
+              {{ pendingResend === row.relationship_id ? 'Enviando…' : 'Reenviar' }}
+            </button>
             <button
               type="button"
               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-red-700 bg-red-50 hover:bg-red-100 transition-colors disabled:opacity-50"

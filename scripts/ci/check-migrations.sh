@@ -59,11 +59,17 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-part
 # Toda función SECURITY DEFINER fija su search_path y valida la empresa, o explica por qué no (TRY-140).
 "$ROOT/scripts/ci/check-definer-guards.sh"
 
+# Ninguna política RLS nueva pregunta por la empresa en cada fila (TRY-150).
+"$ROOT/scripts/ci/check-rls-per-row.sh"
+
 # Un contacto o un usuario ajeno no ve ni cambia datos de la empresa (TRY-138).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-tenant-isolation.sql"
 
 # El correo de una cotización solo sale con permiso, vigente y al destinatario indicado (TRY-127).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-quote-email.sql"
+
+# La invitación al equipo solo la envía owner/admin, al correo de la persona invitada y con topes (TRY-141).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-team-invitation-email.sql"
 
 # Cada quien ve las metas de venta que le tocan y «vendido» coincide con el reporte de ventas (TRY-126).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-sales-targets.sql"

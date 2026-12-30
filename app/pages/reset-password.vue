@@ -98,6 +98,7 @@
               type="password"
               label="Nueva contraseña"
               placeholder="••••••••"
+              :hint="`Mínimo ${PASSWORD_MIN_LENGTH} caracteres.`"
               required
             />
 
@@ -131,6 +132,7 @@
 
 <script setup lang="ts">
 import { isMfaPending } from '~/utils/mfa'
+import { PASSWORD_MIN_LENGTH, newPasswordError } from '~/utils/password'
 
 definePageMeta({ layout: false })
 
@@ -178,18 +180,10 @@ onMounted(async () => {
 const handleUpdatePassword = async () => {
   if (isUpdating.value) return
 
-  if (newPassword.value !== confirmPassword.value) {
-    updateError.value = 'Las contraseñas no coinciden.'
-    return
-  }
-
-  if (newPassword.value.length < 6) {
-    updateError.value = 'La contraseña debe tener al menos 6 caracteres.'
-    return
-  }
+  updateError.value = newPasswordError(newPassword.value, confirmPassword.value)
+  if (updateError.value) return
 
   isUpdating.value = true
-  updateError.value = null
 
   try {
     const { success, error } = await updatePassword(newPassword.value)

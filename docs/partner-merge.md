@@ -24,6 +24,20 @@ Corre en el navegador sobre los contactos activos de la empresa. Dos contactos s
 RFC y teléfono solo cuentan entre contactos del mismo tipo: una persona suele llevar los de la empresa donde trabaja.
 La detección solo propone; nunca fusiona sola.
 
+## Aviso al capturar (TRY-153)
+
+El mismo criterio avisa «Ya existe un contacto parecido» antes de crear el duplicado. Nunca impide guardar.
+
+| Dónde | Qué ofrece |
+|---|---|
+| `/admin/partners/create` | Enlace a la ficha existente, en otra pestaña para no perder lo capturado |
+| Alta rápida del POS | «Usar este»: asocia el cliente existente al ticket |
+| Importación CSV | Marca las filas y permite omitirlas todas en un paso (`docs/csv-import.md`) |
+
+`buildMatchIndex` arma un índice por listado y `findSimilarPartners` consulta en él, así que escribir no recorre todos
+los contactos. Si no se conoce el tipo, RFC y teléfono se comparan contra personas y empresas. Los archivados también
+se muestran, salvo en el POS, que solo carga activos: a veces conviene restaurar en lugar de crear.
+
 ## Qué hace `merge_partner(p_company_id, p_source, p_target)`
 
 Todo ocurre en una transacción y solo para owner/admin. `preview_partner_merge` devuelve los conteos y el motivo si no se puede.

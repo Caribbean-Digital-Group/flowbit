@@ -26,11 +26,11 @@ export type NotificationEventType =
   | 'quote_rejected'
   | 'quote_expiring'
 
-/** Todo lo que pasa por la cola: los avisos, la prueba y el correo de una cotización al cliente (`quoteEmail.ts`). */
-export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer'
+/** Todo lo que pasa por la cola: los avisos, la prueba y los correos hacia otra persona: cotización (`quoteEmail.ts`) e invitación (`teamInvitationEmail.ts`). */
+export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer' | 'team_invitation'
 
 /** Correos que firma Bit: los que recibe el equipo. */
-export type BitEmailEvent = Exclude<NotificationOutboxEvent, 'quote_sent_to_customer'>
+export type BitEmailEvent = Exclude<NotificationOutboxEvent, 'quote_sent_to_customer' | 'team_invitation'>
 
 export type NotificationEventGroup = 'sales' | 'payments' | 'approvals' | 'expenses'
 
@@ -122,7 +122,8 @@ export const isNotificationEventType = (value: string): value is NotificationEve
 export const NOTIFICATION_EVENT_LABELS: Record<NotificationOutboxEvent, string> = {
   ...Object.fromEntries(NOTIFICATION_EVENTS.map(e => [e.key, e.label])) as Record<NotificationEventType, string>,
   test: 'Correo de prueba',
-  quote_sent_to_customer: 'Cotización enviada al cliente'
+  quote_sent_to_customer: 'Cotización enviada al cliente',
+  team_invitation: 'Invitación al equipo'
 }
 
 // ─── Envío ──────────────────────────────────────────────────────────────────

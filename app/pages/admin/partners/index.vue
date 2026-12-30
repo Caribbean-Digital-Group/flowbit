@@ -46,6 +46,7 @@ const { getOverduePartnerIds } = useReceivables()
 
 const partners = ref<Record<string, unknown>[]>([])
 const isLoadingPartners = ref(false)
+const showImport = ref(false)
 const archiveError = ref<string | null>(null)
 /** Contactos con saldo vencido: se cargan aparte para no frenar el listado. */
 const overdueIds = ref<Set<string>>(new Set())
@@ -188,6 +189,9 @@ const createPartner = () => {
       @create="createPartner"
     >
       <template v-if="isSelectedCompanyAdmin" #headerActions>
+        <BtnApp variant="secondary" size="sm" @click="showImport = true">
+          Importar CSV
+        </BtnApp>
         <BtnApp variant="secondary" size="sm" @click="navigateTo('/admin/partners/duplicates')">
           Buscar duplicados
         </BtnApp>
@@ -236,5 +240,11 @@ const createPartner = () => {
         <BtnDelete @click="archiveMany(selected)" />
       </template>
     </Datatable>
+
+    <PartnerImportModal
+      v-model="showImport"
+      :company-id="selectedCompanyId"
+      @imported="loadPartners"
+    />
   </div>
 </template>
