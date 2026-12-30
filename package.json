@@ -51,7 +51,7 @@
     "vue-router": "^4.6.4"
   },
   "devDependencies": {
-    "@playwright/test": "1.63.0",
+    "@playwright/test": "1.66.1",
     "@types/nodemailer": "^8.0.2",
     "typescript": "^5.9.3",
     "unplugin": "^3.7.0",
