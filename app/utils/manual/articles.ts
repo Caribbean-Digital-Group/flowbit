@@ -2434,8 +2434,9 @@ export const ARTICLES: DocArticle[] = [
     description: 'El módulo de equipo permite gestionar los miembros que tienen acceso a tu empresa en Flowbit, sus roles y niveles de permiso.',
     importance: 'Una gestión correcta del equipo garantiza que cada persona tenga el acceso apropiado y que la información sensible esté protegida. Los roles determinan las capacidades de cada miembro.',
     tips: [
-      'Invita a colaboradores por email; recibirán una notificación para aceptar la invitación.',
-      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, verá la invitación en cuanto se registre y confirme ese correo.',
+      'Al invitar, la persona recibe un correo con el enlace para aceptar. Si no le llega, usa «Reenviar» en «Invitaciones enviadas» y pídele que revise el spam.',
+      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, el enlace abre el registro y verá la invitación en cuanto confirme ese correo.',
+      'Si el correo no sale, la invitación sigue pendiente: avísale a la persona que entre a Flowbit y abra «Invitaciones».',
       'Los roles determinan los permisos: Owner > Admin > Member > Viewer.',
       'El Owner tiene control total incluyendo facturación; limita el número de Owners.',
       'Los Viewer solo pueden consultar; no pueden crear ni modificar información.',
@@ -2443,7 +2444,7 @@ export const ARTICLES: DocArticle[] = [
     ],
     process: [
       { step: 1, title: 'Invitar Colaborador', description: 'Ingresa el email del colaborador y selecciona el rol apropiado para sus funciones.' },
-      { step: 2, title: 'Aceptar Invitación', description: 'El colaborador recibe un email y acepta la invitación desde su cuenta.' },
+      { step: 2, title: 'Aceptar Invitación', description: 'El colaborador recibe un correo, entra con esa misma dirección y acepta la invitación.' },
       { step: 3, title: 'Acceso Activo', description: 'El miembro ya puede acceder a la empresa con el rol y permisos asignados.' },
       { step: 4, title: 'Gestión Continua', description: 'Ajusta roles o remueve miembros según cambios en el equipo o la organización.' }
     ],

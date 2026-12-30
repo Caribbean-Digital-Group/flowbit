@@ -307,7 +307,8 @@ flowbit/
 > `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
 > sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados
 > (`Tables<'notification_settings'>`, `Tables<'notification_outbox'>`). Proveedor recomendado y variables: `docs/notifications.md`.
-> Bit firma los correos (avatar `public/email/bit.png`, saludo por evento en `BIT_EMAIL_INTROS`). Órdenes, solicitudes y gastos
+> Los correos hacia otra persona (cotización al cliente e invitación al equipo, `queue_team_invitation_email`) usan `app/utils/companyEmail.ts`, con destinatario y topes validados en la base.
+> Bit firma los correos internos (avatar `public/email/bit.png`, saludo por evento en `BIT_EMAIL_INTROS`). Órdenes, solicitudes y gastos
 > tienen «Reenviar notificación» en su menú (owner/admin, RPC `resend_record_notification`, `useNotificationResend`).
 >
 > Bitácora de auditoría: el trigger genérico `audit_row_change()` escribe `audit_log` (solo campos cambiados; columnas
@@ -676,7 +677,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - Las pantallas operan sobre `selectedCompanyId` (empresa en uso), nunca sobre la predeterminada
 - Todos los datos de negocio están scoped por `company_id`
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
-- Invitaciones: flujo asincrónico via `useMembership`
+- Invitaciones: flujo asincrónico via `useMembership`; el correo sale aparte (`sendInvitationEmail`) y nunca impide invitar
 
 - Verificación en dos pasos (TOTP), opcional por persona: la exige la base en los helpers de pertenencia (sin código, una sesión de quien la activó no pertenece a nada). `authStore.mfaPending` indica que falta el código y `FormMfaChallenge` lo pide; toda pantalla nueva de inicio de sesión debe contemplarlo. Ver `docs/security-mfa.md`
 

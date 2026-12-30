@@ -1,4 +1,5 @@
 import type { Database } from '~/types/database.types'
+import type { TestEmailResult } from '~/composables/useNotificationSettings'
 
 type PartnerCompanyRole = Database['public']['Enums']['partner_company_role']
 type InvitationStatus = Database['public']['Enums']['invitation_status']
@@ -55,11 +56,12 @@ interface MutationResult {
 
 /**
  * Composable para gestionar la membresía de los partners a una company:
- * listar miembros, invitar nuevos, responder invitaciones recibidas,
+ * listar miembros, invitar nuevos (con correo), responder invitaciones recibidas,
  * cambiar roles y dar de baja a miembros existentes.
  */
 export const useMembership = () => {
   const supabase = useSupabase()
+  const { dispatchNow } = useNotificationSettings()
 
   const formatError = (err: { message?: string; code?: string } | null): string => {
     if (!err) return 'Error desconocido'
@@ -156,6 +158,27 @@ export const useMembership = () => {
     return { success: true, relationshipId: data, error: null }
   }
 
+  /**
+   * Manda (o reenvía) el correo de una invitación pendiente (TRY-141). La invitación
+   * ya existe: si el correo falla, sigue vigente dentro de Flowbit.
+   */
+  const sendInvitationEmail = async (relationshipId: string): Promise<TestEmailResult> => {
+    const { data, error } = await supabase.rpc(
+      'queue_team_invitation_email' as never,
+      { p_relationship_id: relationshipId } as never
+    ) as {
+      data: string | null
+      error: { message: string; code?: string; hint?: string } | null
+    }
+
+    if (error || !data) {
+      console.error('Error queueing invitation email:', error)
+      // Con HINT, el mensaje de la base ya está escrito para la persona.
+      return { status: 'failed', message: error?.hint ? error.message : 'No se pudo preparar el correo.' }
+    }
+    return dispatchNow(data, 'Correo enviado.', 'No se pudo enviar el correo.')
+  }
+
   const respondInvitation = async (
     relationshipId: string,
     accept: boolean
@@ -227,6 +250,7 @@ export const useMembership = () => {
     getCompanyMembers,
     getMyInvitations,
     inviteByEmail,
+    sendInvitationEmail,
     respondInvitation,
     updateMemberRole,
     removeMember
