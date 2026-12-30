@@ -918,6 +918,8 @@ const recentActivity = computed<ActivityItem[]>(() => {
         :loading="isPeriodLoading || isLoading"
       />
 
+      <DashboardSalesTargetCard :company-id="selectedCompanyId" :currency="selectedCompany?.currency" />
+
       <NuxtLink
         v-if="restockCount > 0"
         to="/admin/inventory/restock"

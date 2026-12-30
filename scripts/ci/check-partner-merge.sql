@@ -37,6 +37,7 @@ INSERT INTO partner_ref VALUES
     ('order.created_by_partner_id', 'kept'),
     ('employee.partner_id', 'kept'),
     ('project_timesheet.partner_id', 'kept'),
+    ('sales_target.partner_id', 'kept'),
     ('approval_manager.partner_id', 'kept'),
     ('approval_request.requesting_partner_id', 'kept'),
     ('approval_request.captured_by_partner_id', 'kept'),

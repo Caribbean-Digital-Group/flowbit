@@ -70,3 +70,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-quot
 
 # La invitación al equipo solo la envía owner/admin, al correo de la persona invitada y con topes (TRY-141).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-team-invitation-email.sql"
+
+# Cada quien ve las metas de venta que le tocan y «vendido» coincide con el reporte de ventas (TRY-126).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-sales-targets.sql"

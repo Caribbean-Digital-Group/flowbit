@@ -568,6 +568,13 @@ const menuGroups: MenuGroup[] = [
         ]
       },
       {
+        title: 'Metas de venta',
+        to: '/admin/sales-targets',
+        iconPaths: [
+          'M3 21V4m0 0h13l-2 4 2 4H3'
+        ]
+      },
+      {
         title: 'Cuentas por cobrar',
         to: '/admin/reports/receivables',
         iconPaths: [

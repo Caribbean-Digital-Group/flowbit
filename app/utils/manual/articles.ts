@@ -963,6 +963,46 @@ export const ARTICLES: DocArticle[] = [
     tags: ['estado de resultados', 'utilidad', 'pérdidas y ganancias', 'gastos', 'ingresos', 'reporte']
   },
   {
+    id: 'sales-targets',
+    routePatterns: ['/admin/sales-targets'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Metas de venta',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Define cuánto quieres vender cada mes y sabe a tiempo si vas a llegar.',
+    description: 'Una meta mensual para toda la empresa y otra para cada persona del equipo. Junto a cada una ves lo vendido, el porcentaje de avance, cuánto falta y cuánto hay que vender por día hábil para llegar. La meta de la empresa y la tuya aparecen también en el dashboard.',
+    importance: 'El reporte de ventas te dice cuánto llevas; la meta te dice si es suficiente. Ver el ritmo necesario por día permite corregir a mitad de mes, no cuando ya cerró.',
+    tips: [
+      'Lo vendido es lo cobrado menos reembolsos, con IVA: la misma cifra «Cobrado neto» del reporte de ventas. Captura la meta también con IVA.',
+      'Una venta cuenta para quien creó la orden. Si alguien captura las órdenes de otra persona, la venta queda a nombre de quien capturó.',
+      'Los pedidos de la tienda en línea suman a la empresa, pero a ningún vendedor.',
+      'Usa «Copiar del mes anterior» y ajusta solo lo que cambia, por ejemplo en temporada alta.',
+      'La meta de la empresa no se calcula sumando las del equipo: puedes pedir un poco más en las individuales para tener margen.'
+    ],
+    process: [
+      { step: 1, title: 'Elige el mes', description: 'Abre Ventas/Compras → Metas de venta. Empieza en el mes en curso; con las flechas cambias de mes.' },
+      { step: 2, title: 'Captura las metas', description: 'Escribe la de «Toda la empresa» y, si quieres, la de cada persona. Déjala vacía para no ponerle meta.' },
+      { step: 3, title: 'Guarda', description: 'Desde ese momento cada quien ve su avance en el dashboard.' },
+      { step: 4, title: 'Revisa el ritmo', description: '«Por debajo del ritmo» significa que lo vendido no alcanza lo que tocaba a los días hábiles que ya pasaron.' }
+    ],
+    faqs: [
+      { question: '¿Quién ve las metas?', answer: 'El owner y los administradores ven y editan todas. Cada miembro ve la de la empresa y la suya, no las de sus compañeros.' },
+      { question: '¿Por qué una venta confirmada no suma?', answer: 'Porque todavía no se cobra. Suma en el mes en que registras el cobro, igual que en el reporte de ventas.' },
+      { question: '¿Cuentan los sábados?', answer: 'Las ventas del fin de semana sí suman. El ritmo por día se calcula de lunes a viernes, sin descontar días festivos.' },
+      { question: '¿Calcula comisiones?', answer: 'No. Solo compara lo vendido contra la meta.' }
+    ],
+    relatedModules: [
+      { label: 'Reporte de ventas', route: '/admin/reports/sales' },
+      { label: 'Dashboard', route: '/admin' },
+      { label: 'Equipo', route: '/admin/team' }
+    ],
+    relatedArticles: ['sales-report', 'orders-list', 'receivables-aging'],
+    tags: ['metas', 'objetivos', 'vendedores', 'ventas', 'avance', 'ritmo', 'cuota']
+  },
+  {
     id: 'expense-budgets',
     routePatterns: ['/admin/expense-budgets'],
     module: 'orders',

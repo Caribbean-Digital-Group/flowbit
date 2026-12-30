@@ -38,6 +38,7 @@ const ARTICLE_LOCATIONS: Record<string, LocationId> = {
   'payment-methods-list': 'banco',
   'payment-methods-detail': 'banco',
   'sales-report': 'banco',
+  'sales-targets': 'banco',
   'expenses-list': 'banco',
   'expenses-create': 'banco',
   'expense-categories-list': 'banco',
