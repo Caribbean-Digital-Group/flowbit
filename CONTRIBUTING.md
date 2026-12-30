@@ -120,6 +120,9 @@ dependencia **de producción** tiene una vulnerabilidad alta o crítica conocida
 - Si la dependencia es transitiva y su paquete padre aún no publica el arreglo, fija la versión corregida en `overrides`
   de `package.json` y pruébala con `npm run build`. Hoy hay uno: `tar` 8 dentro de `@mapbox/node-pre-gyp`
   (llega por `nuxt → nitropack → @vercel/nft`, solo se usa al compilar). Quítalo cuando `node-pre-gyp` pida `tar` 8 por su cuenta.
+- `unplugin` está en `devDependencies` aunque el código no lo importe. Fija la versión 3 en la raíz de `node_modules`:
+  sin ella, el lockfile que escribe npm 11 (el que usa Dependabot) falla en `npm ci` con npm 10 (Node 22, el de la CI)
+  con `Missing: unplugin@… from lock file`. Quítala cuando la CI use npm 11 o cuando ningún paquete pida `unplugin` 2.
 - Las vulnerabilidades de desarrollo (`vitest`, `playwright`…) no bloquean el PR: no viajan al servidor.
 
 ## Checklist de PR
