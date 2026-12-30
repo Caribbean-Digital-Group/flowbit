@@ -87,7 +87,7 @@ flowbit/
 | Agenda | `/admin/agenda` | — |
 | Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
 | Contactos (Partners; importación CSV con aviso de repetidos, solo owner/admin) | `/admin/partners` | `usePartner` |
-| Perfil (con verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa` |
+| Perfil (con cambio de contraseña y verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa`, `useSupabaseAuth` |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
 | Contactos duplicados (detectar y fusionar; solo owner/admin) | `/admin/partners/duplicates` + «Fusionar en otro contacto» en la ficha | `usePartnerMerge` |
@@ -565,7 +565,7 @@ El composable `useSupabase.ts` también exporta:
 ```ts
 useSupabaseUser()      // Retorna el usuario autenticado actual
 useSupabaseSession()   // Retorna la sesión actual
-useSupabaseAuth()      // Retorna { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword }
+useSupabaseAuth()      // Retorna { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
 ```
 
 ---
