@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectDelimiter, parseCsv, parseNumber, validateProductRows } from '../../app/utils/csvImport'
+import { detectDelimiter, PARTNER_CSV_TEMPLATE, parseCsv, parseNumber, validatePartnerRows, validateProductRows } from '../../app/utils/csvImport'
 
 describe('parseCsv', () => {
   it('maneja comillas, comillas escapadas y saltos dentro de campos', () => {
@@ -52,5 +52,49 @@ describe('validateProductRows', () => {
 
   it('avisa cuando falta la columna de nombre', () => {
     expect(validateProductRows(parseCsv('sku\nA')).missingColumns).toEqual(['nombre'])
+  })
+})
+
+describe('validatePartnerRows (TRY-153)', () => {
+  it('la plantilla es válida y completa', () => {
+    const r = validatePartnerRows(parseCsv(PARTNER_CSV_TEMPLATE))
+    expect(r.errors).toEqual([])
+    expect(r.valid[0]?.data).toMatchObject({
+      name: 'Café del Sol SA de CV', company_type: 'company', vat: 'CSO010101AB1', country_code: 'MX', credit_limit: 5000
+    })
+    expect(r.valid[0]?.duplicate).toBeNull()
+  })
+
+  it('reporta todos los problemas de la fila con su número', () => {
+    const r = validatePartnerRows(parseCsv(`nombre,tipo,correo,pais,limite_credito,cp\n,otro,no-es-correo,México,-1,${'9'.repeat(21)}`))
+    expect(r.valid).toEqual([])
+    expect(r.errors[0]?.line).toBe(2)
+    for (const text of ['nombre es obligatorio', 'Tipo', 'Correo', 'País', 'Límite de crédito', 'Código postal']) {
+      expect(r.errors[0]?.message).toContain(text)
+    }
+  })
+
+  it('importar dos veces el mismo archivo marca todas las filas como repetidas', () => {
+    const rows = parseCsv('nombre,telefono,rfc\nAna Ruiz,5511112222,\nTaller Díaz,,TDI010101AB1\nLuis,,')
+    const first = validatePartnerRows(rows)
+    expect(first.valid.every(v => v.duplicate === null)).toBe(true)
+    const second = validatePartnerRows(rows, first.valid.map(v => v.data))
+    expect(second.valid).toHaveLength(3)
+    expect(second.valid.every(v => v.duplicate !== null)).toBe(true)
+  })
+
+  it('sin columna tipo encuentra a la empresa que ya existe', () => {
+    const r = validatePartnerRows(parseCsv('nombre,rfc\nOtro nombre,CSO010101AB1'), [{ name: 'Café', vat: 'CSO010101AB1', company_type: 'company' }])
+    expect(r.valid[0]?.duplicate).toBe('se parece a «Café» (mismo RFC)')
+  })
+
+  it('marca las filas repetidas dentro del archivo', () => {
+    const r = validatePartnerRows(parseCsv('nombre,correo\nAna,a@b.co\nAna María,A@B.co'))
+    expect(r.valid.map(v => v.duplicate)).toEqual([null, 'repite la fila 2 (mismo correo)'])
+  })
+
+  it('avisa cuando falta la columna de nombre', () => {
+    expect(validatePartnerRows(parseCsv('correo\na@b.co')).missingColumns).toEqual(['nombre'])
+    expect(validatePartnerRows([]).missingColumns).toEqual(['nombre'])
   })
 })

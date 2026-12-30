@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildMatchIndex,
+  describeMatchReasons,
+  findSimilarPartners,
   findDuplicateGroups,
   mergeBlockerMessage,
   normalizeName,
@@ -125,5 +128,35 @@ describe('toMergePreview', () => {
     expect(toMergePreview(null)).toBeNull()
     expect(toMergePreview([])).toBeNull()
     expect(toMergePreview({ blocker: null })).toBeNull()
+  })
+})
+
+describe('aviso al capturar (TRY-153)', () => {
+  const contacts = [
+    { name: 'Café del Sol SA de CV', email: 'Hola@Cafe.test', phone: '+52 55 1234 5678', mobile: null, vat: 'CSO010101AB1', company_type: 'company' as const },
+    { name: 'Ana Ruiz', email: null, phone: null, mobile: '55 9999 0000', vat: null, company_type: 'person' as const }
+  ]
+  const index = buildMatchIndex(contacts)
+
+  it('encuentra por correo, teléfono, RFC y nombre, con el dato más seguro primero', () => {
+    const [match] = findSimilarPartners(index, { name: 'cafe del sol', email: 'hola@cafe.test', phone: '5512345678', vat: 'cso-010101-ab1' })
+    expect(match?.partner.name).toBe('Café del Sol SA de CV')
+    expect(match?.reasons).toEqual(['email', 'vat', 'phone', 'name'])
+    expect(describeMatchReasons(match!.reasons)).toBe('mismo correo, mismo RFC, mismo teléfono y mismo nombre')
+  })
+
+  it('sin tipo compara contra personas y empresas; con tipo, solo contra el suyo', () => {
+    expect(findSimilarPartners(index, { phone: '5512345678' })).toHaveLength(1)
+    expect(findSimilarPartners(index, { phone: '5512345678', company_type: 'person' })).toEqual([])
+  })
+
+  it('no avisa con un formulario vacío ni con datos incompletos', () => {
+    expect(findSimilarPartners(index, { name: '', email: '', phone: '55 12', vat: '' })).toEqual([])
+    expect(findSimilarPartners(index, { name: 'Ana' })).toEqual([])
+  })
+
+  it('respeta el límite de resultados', () => {
+    const many = buildMatchIndex(Array.from({ length: 5000 }, () => ({ name: 'Ana Ruiz' })))
+    expect(findSimilarPartners(many, { name: 'ana ruiz' })).toHaveLength(3)
   })
 })

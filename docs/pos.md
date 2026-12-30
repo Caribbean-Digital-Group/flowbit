@@ -57,7 +57,7 @@ El historial de cortes está en **Punto de Venta → Sesiones de caja** del pane
 |---|---|
 | `F1` / `?` | Ayuda con el mapa de atajos |
 | `F2` | Foco en búsqueda de productos |
-| `F3` | Buscar / asociar cliente (alta rápida incluida) |
+| `F3` | Buscar / asociar cliente (alta rápida incluida; si ya existe un cliente parecido, ofrece usarlo) |
 | `F4` | Aplicar descuento (línea seleccionada o ticket) |
 | `F6` | Poner ticket en espera / ver tickets en espera |
 | `F7` | Movimiento de efectivo (entrada/salida) |

@@ -64,3 +64,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-tena
 
 # El correo de una cotización solo sale con permiso, vigente y al destinatario indicado (TRY-127).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-quote-email.sql"
+
+# La invitación al equipo solo la envía owner/admin, al correo de la persona invitada y con topes (TRY-141).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-team-invitation-email.sql"
