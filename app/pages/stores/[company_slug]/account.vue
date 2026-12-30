@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
 import type { StorefrontMyOrder } from '~/composables/useStorefront'
+import { PASSWORD_MIN_LENGTH, newPasswordError } from '~/utils/password'
 
 definePageMeta({ layout: 'storefront' })
 
@@ -53,6 +54,11 @@ const handleSubmit = async () => {
   if (!email.value.trim() || !password.value) {
     authError.value = 'Escribe tu correo y contraseña.'
     return
+  }
+  if (mode.value === 'register') {
+    // Este formulario no pide confirmación
+    authError.value = newPasswordError(password.value, password.value)
+    if (authError.value) return
   }
   isSubmitting.value = true
   try {
@@ -143,7 +149,7 @@ useHead(() => ({
           v-model="password"
           label="Contraseña"
           type="password"
-          :placeholder="mode === 'register' ? 'Mínimo 6 caracteres' : 'Tu contraseña'"
+          :placeholder="mode === 'register' ? `Mínimo ${PASSWORD_MIN_LENGTH} caracteres` : 'Tu contraseña'"
           required
           size="md"
         />

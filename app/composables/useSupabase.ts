@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
+import { passwordErrorMessage } from '~/utils/password'
 
 let supabaseClient: SupabaseClient<Database> | null = null
 
@@ -51,6 +52,33 @@ interface AuthResult {
   success: boolean
   error: string | null
   requiresConfirmation?: boolean
+}
+
+interface ChangePasswordResult extends AuthResult {
+  /** `false` si la contraseña cambió pero las otras sesiones siguen abiertas. */
+  otherSessionsClosed: boolean
+}
+
+/**
+ * Comprueba una contraseña sin tocar la sesión en uso (TRY-149).
+ * Va en un cliente aparte y en memoria: iniciar sesión en el cliente de la app la reemplazaría por una
+ * sin el código de la verificación en dos pasos.
+ */
+const checkPassword = async (credentials: LoginCredentials): Promise<string | null> => {
+  const config = useRuntimeConfig()
+  const client = createClient<Database>(
+    config.public.supabaseUrl as string,
+    config.public.supabasePublishableKey as string,
+    { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, storageKey: 'flowbit:password-check' } }
+  )
+  const { error } = await client.auth.signInWithPassword(credentials)
+  if (error) {
+    if (error.code !== 'invalid_credentials') console.error('Error checking current password:', error)
+    return passwordErrorMessage(error)
+  }
+  const { error: signOutError } = await client.auth.signOut({ scope: 'local' })
+  if (signOutError) console.error('Error closing password check session:', signOutError)
+  return null
 }
 
 export const useSupabaseAuth = () => {
@@ -202,11 +230,27 @@ export const useSupabaseAuth = () => {
 
     if (error) {
       console.error('Error updating password:', error)
-      return { success: false, error: error.message }
+      return { success: false, error: passwordErrorMessage(error) }
     }
 
     return { success: true, error: null }
   }
 
-  return { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword }
+  /** Cambia la contraseña de quien tiene la sesión abierta y cierra sus demás sesiones. */
+  const changePassword = async (currentPassword: string, newPassword: string): Promise<ChangePasswordResult> => {
+    const email = authStore.user?.email
+    if (!email) return { success: false, error: passwordErrorMessage({ code: 'session_not_found' }), otherSessionsClosed: false }
+
+    const checkError = await checkPassword({ email, password: currentPassword })
+    if (checkError) return { success: false, error: checkError, otherSessionsClosed: false }
+
+    const result = await updatePassword(newPassword)
+    if (!result.success) return { ...result, otherSessionsClosed: false }
+
+    const { error } = await supabase.auth.signOut({ scope: 'others' })
+    if (error) console.error('Error signing out other sessions:', error)
+    return { success: true, error: null, otherSessionsClosed: !error }
+  }
+
+  return { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
 }

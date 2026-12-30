@@ -2517,6 +2517,7 @@ export const ARTICLES: DocArticle[] = [
       'Mantén tu email actualizado para recibir notificaciones correctamente.',
       'Tu foto de perfil aparece en el avatar del header y en asignaciones.',
       'El nombre de display es el que ven tus compañeros en tareas, aprobaciones y CRM.',
+      'Cambia tu contraseña en la sección «Contraseña» de tu perfil. Usa una distinta a la de otros sitios: si se filtra en uno, no abre Flowbit.',
       'Activa la verificación en dos pasos: además de tu contraseña, Flowbit te pide un código de tu teléfono al iniciar sesión.',
       'Registra un segundo dispositivo como respaldo (otro teléfono o un gestor como 1Password). Si pierdes el único que tienes, no podrás entrar por tu cuenta.'
     ],
@@ -2527,6 +2528,7 @@ export const ARTICLES: DocArticle[] = [
       { step: 4, title: 'Agrega un respaldo', description: 'Presiona «Agregar otro dispositivo» y repite los pasos con un segundo teléfono o gestor de contraseñas.' }
     ],
     faqs: [
+      { question: '¿Cómo cambio mi contraseña?', answer: 'En tu perfil, presiona «Cambiar contraseña», escribe la actual y dos veces la nueva (mínimo 8 caracteres). Se cierra tu sesión en los demás dispositivos; en algunos puede tardar hasta una hora. Si no recuerdas la actual, cierra sesión y usa «¿Olvidaste tu contraseña?».' },
       { question: '¿Es obligatoria la verificación en dos pasos?', answer: 'No. Cada persona decide si la activa. La recomendamos si eres owner o admin, porque tu cuenta ve nómina, cobranza y la exportación de datos.' },
       { question: '¿Qué hago si perdí mi teléfono?', answer: 'Al pedirte el código, elige otro de tus dispositivos registrados. Si no tienes otro, contacta a quien administra tu instalación de Flowbit: comprobará que eres tú y quitará el dispositivo perdido.' },
       { question: '¿Por qué no funciona mi código?', answer: 'Cambia cada 30 segundos: escribe el que ves en ese momento. Si sigue fallando, activa la fecha y hora automáticas de tu teléfono.' }
