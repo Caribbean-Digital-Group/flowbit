@@ -95,6 +95,7 @@ comentario de por qué.
 También corre `scripts/ci/check-definer-guards.sh`: falla si una función `SECURITY DEFINER` no fija su
 `search_path`, o si la puede ejecutar cualquier usuario con sesión y no valida la empresa. Si no
 necesita validarla, agrégala con su motivo a `scripts/ci/definer-guards-allowlist.txt`.
+`scripts/ci/check-rls-per-row.sh` falla si una política RLS nueva pregunta por la empresa en cada fila.
 Patrón completo en [`docs/security-definer.md`](docs/security-definer.md).
 
 ## Dependencias

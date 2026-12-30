@@ -74,6 +74,14 @@ Ya usan este patrón: órdenes (líneas, pagos y devoluciones), productos, karde
 pickings, proyectos, tareas, leads, actividades, gastos, asistencias y bitácora. Las demás tablas
 conservan el helper por fila, con el mismo acceso.
 
+**Contactos (TRY-150).** `partner` no tiene `company_id`: su política busca la relación en
+`rel_partner_company`, que filtra por empresa con el mismo patrón
+(`20261230120000_rls_partner_once_per_query.sql`).
+
+**Las que faltan** están en `scripts/ci/rls-per-row-pending.txt`. `scripts/ci/check-rls-per-row.sh`
+corre en `npm run db:check` y falla si una política nueva llama a un helper de empresa en su `USING`, o
+si conviertes una y no quitas su línea. La lista solo se acorta.
+
 Medición en PostgreSQL 16 local, como owner de una empresa con 20 000 filas por tabla (30 000 en
 total). Mediana de 3; en Supabase Cloud los tiempos serán otros:
 
@@ -88,6 +96,16 @@ total). Mediana de 3; en Supabase Cloud los tiempos serán otros:
 | `v_project_tasks`, contar | 814 ms | 32 ms |
 | Órdenes, página de 1000 | 15 ms | 6 ms |
 | Una orden por id | 0.9 ms | 1.3 ms |
+
+Contactos, como owner de una empresa con 5 000 contactos (7 500 en total):
+
+| Consulta | Antes | Después |
+|---|---|---|
+| Contar contactos | 194 ms | 21 ms |
+| Contactos, página de 1000 por nombre | 26 ms | 4 ms |
+| Contar relaciones de la empresa | 150 ms | 2 ms |
+| Relaciones con su contacto, 1000 por nombre | 52 ms | 6 ms |
+| Un contacto por id | 1.0 ms | 1.1 ms |
 
 ## Quién es la persona: el correo verificado
 
@@ -180,5 +198,6 @@ DATABASE_URL=postgres://postgres:postgres@localhost:5432/flowbit_check npm run d
 
 Aplica toda la cadena de migraciones y al final imprime
 `✓ anon solo ejecuta las N funciones SECURITY DEFINER de la lista blanca`,
-`✓ N funciones SECURITY DEFINER con search_path fijo; …` y
+`✓ N funciones SECURITY DEFINER con search_path fijo; …`,
+`✓ ninguna política RLS nueva pregunta por la empresa en cada fila; …` y
 `✓ aislamiento entre empresas: equipo, contactos y usuarios ajenos`.
