@@ -86,8 +86,8 @@ flowbit/
 | Dashboard (con «Primeros pasos» para empresas nuevas, `app/utils/onboarding.ts`; foto agregada en un RPC, `docs/dashboard.md`) | `/admin` | `useDashboard`, `useSalesReport`, `useOnboarding` |
 | Agenda | `/admin/agenda` | — |
 | Valle Bit (vista de juego: mapa recorrible, marcadores, avatar, Bit, misiones, acciones rápidas, experiencia, logros y ranking) | `/valle-bit` (`?lugar=tablon` abre un lugar) | `useValleWorld`, `useValleAvatar`, `useValleMission`, `useValleActions`, `useValleProgress`, `useValleLearning`, `useValleSound` |
-| Contactos (Partners) | `/admin/partners` | `usePartner` |
-| Perfil (con verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa` |
+| Contactos (Partners; importación CSV con aviso de repetidos, solo owner/admin) | `/admin/partners` | `usePartner` |
+| Perfil (con cambio de contraseña y verificación en dos pasos, `docs/security-mfa.md`) | `/admin/profile` | `useMfa`, `useSupabaseAuth` |
 | Configuración | `/admin/settings` | — |
 | Invitaciones | `/admin/invitations` | `useMembership` |
 | Contactos duplicados (detectar y fusionar; solo owner/admin) | `/admin/partners/duplicates` + «Fusionar en otro contacto» en la ficha | `usePartnerMerge` |
@@ -108,7 +108,7 @@ flowbit/
 > generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
 
 > Fusión de contactos: el RPC `merge_partner` pasa todo lo de la empresa a un contacto y retira el otro, sin borrar (`partner_merge` guarda la ficha original).
-> Detección pura en `app/utils/partnerDuplicates.ts`. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
+> Detección pura en `app/utils/partnerDuplicates.ts`; la misma avisa al crear, importar por CSV y en el alta rápida del POS (`PartnerDuplicateNotice`), sin bloquear. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
 > `scripts/ci/check-partner-merge.sql` (`moved` o `kept`); si no, la CI falla. Ver `docs/partner-merge.md`.
 
 ### CRM
@@ -132,6 +132,7 @@ flowbit/
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Listas de precios por cliente y por volumen (escalones, vigencia, lista predeterminada; se aplican en órdenes de venta) | `/admin/pricelists` + tarjeta en `/admin/partners/[id]` | `usePricelist` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
+| Metas de venta mensuales (empresa y por vendedor, con avance en el dashboard; solo owner/admin edita) | `/admin/sales-targets` | `useSalesTarget` |
 | Cotizaciones en línea (enlace público, envío por correo al cliente, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
 | Gastos | `/admin/expenses` | `useExpense`, `useExpenseLookups` |
 | Categorías de gasto | `/admin/expense-categories` | `useExpenseCategory` |
@@ -151,6 +152,9 @@ flowbit/
 >
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
 > El correo al cliente se encola con `order_quote_send_email` y usa `app/utils/quoteEmail.ts`; el historial lo registra solo cuando sale (`docs/notifications.md`).
+>
+> Metas de venta: vendido = cobrado neto con IVA (`v_revenue_ledger`), atribuido a quien creó la orden (`created_by_partner_id`); la tienda en línea solo suma a la empresa.
+> `sales_target.partner_id` nulo = meta de la empresa. Avance y ritmo puros en `app/utils/salesTargets.ts` (`docs/sales-targets.md`).
 >
 > Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
 > owner/admin autorizan con `p_override_credit_limit`. No aplica a compras, POS, tienda ni cotización aceptada (`docs/sales-flow-analysis.md` §13).
@@ -307,7 +311,8 @@ flowbit/
 > `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
 > sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados
 > (`Tables<'notification_settings'>`, `Tables<'notification_outbox'>`). Proveedor recomendado y variables: `docs/notifications.md`.
-> Bit firma los correos (avatar `public/email/bit.png`, saludo por evento en `BIT_EMAIL_INTROS`). Órdenes, solicitudes y gastos
+> Los correos hacia otra persona (cotización al cliente e invitación al equipo, `queue_team_invitation_email`) usan `app/utils/companyEmail.ts`, con destinatario y topes validados en la base.
+> Bit firma los correos internos (avatar `public/email/bit.png`, saludo por evento en `BIT_EMAIL_INTROS`). Órdenes, solicitudes y gastos
 > tienen «Reenviar notificación» en su menú (owner/admin, RPC `resend_record_notification`, `useNotificationResend`).
 >
 > Bitácora de auditoría: el trigger genérico `audit_row_change()` escribe `audit_log` (solo campos cambiados; columnas
@@ -564,7 +569,7 @@ El composable `useSupabase.ts` también exporta:
 ```ts
 useSupabaseUser()      // Retorna el usuario autenticado actual
 useSupabaseSession()   // Retorna la sesión actual
-useSupabaseAuth()      // Retorna { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword }
+useSupabaseAuth()      // Retorna { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
 ```
 
 ---
@@ -610,7 +615,7 @@ CREATE INDEX idx_entity_active  ON public.entity(active);
 ### Reglas obligatorias
 
 - `company_id` — FK a `company` en toda tabla de negocio (multi-tenant)
-- RLS habilitado en **todas** las tablas. Para filtrar filas: `USING (company_id = ANY (ARRAY(SELECT public.my_company_ids())))`, o `my_admin_company_ids()` si es solo owner/admin; no `user_belongs_to_company(company_id)`, que se ejecuta por fila. En `WITH CHECK` sí va el helper. Ver `docs/security-definer.md`
+- RLS habilitado en **todas** las tablas. Para filtrar filas: `USING (company_id = ANY (ARRAY(SELECT public.my_company_ids())))`, o `my_admin_company_ids()` si es solo owner/admin; no `user_belongs_to_company(company_id)`, que se ejecuta por fila. En `WITH CHECK` sí va el helper. Lo revisa `scripts/ci/check-rls-per-row.sh`; las que faltan por convertir están en `rls-per-row-pending.txt`. Ver `docs/security-definer.md`
 - Campos de auditoría: `created_at`, `updated_at`, `created_by`, `updated_by`
 - Soft delete: `active BOOLEAN DEFAULT true`
 - PKs: UUID con `gen_random_uuid()`
@@ -676,7 +681,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - Las pantallas operan sobre `selectedCompanyId` (empresa en uso), nunca sobre la predeterminada
 - Todos los datos de negocio están scoped por `company_id`
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
-- Invitaciones: flujo asincrónico via `useMembership`
+- Invitaciones: flujo asincrónico via `useMembership`; el correo sale aparte (`sendInvitationEmail`) y nunca impide invitar
 
 - Verificación en dos pasos (TOTP), opcional por persona: la exige la base en los helpers de pertenencia (sin código, una sesión de quien la activó no pertenece a nada). `authStore.mfaPending` indica que falta el código y `FormMfaChallenge` lo pide; toda pantalla nueva de inicio de sesión debe contemplarlo. Ver `docs/security-mfa.md`
 
@@ -699,7 +704,7 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Flujo de efectivo, Cuentas por cobrar, Líneas de orden, Listas de precios, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Flujo de efectivo, Metas de venta, Cuentas por cobrar, Líneas de orden, Listas de precios, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas, Mis horas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)

@@ -126,7 +126,7 @@
           v-model="registerForm.password"
           type="password"
           label="Contraseña"
-          placeholder="Mínimo 8 caracteres"
+          :placeholder="`Mínimo ${PASSWORD_MIN_LENGTH} caracteres`"
           required
         />
 
@@ -256,6 +256,7 @@
 
 <script setup lang="ts">
 import { sanitizeRedirect } from '~/utils/authRedirect'
+import { PASSWORD_MIN_LENGTH, newPasswordError } from '~/utils/password'
 
 const route = useRoute()
 type View = 'login' | 'forgot-password' | 'register'
@@ -346,18 +347,10 @@ const handleMfaVerified = async () => {
 const handleRegister = async () => {
   if (isRegisterLoading.value) return
 
-  if (registerForm.password !== registerForm.confirmPassword) {
-    registerError.value = 'Las contraseñas no coinciden.'
-    return
-  }
-
-  if (registerForm.password.length < 8) {
-    registerError.value = 'La contraseña debe tener al menos 8 caracteres.'
-    return
-  }
+  registerError.value = newPasswordError(registerForm.password, registerForm.confirmPassword)
+  if (registerError.value) return
 
   isRegisterLoading.value = true
-  registerError.value = null
 
   try {
     const { success, error, requiresConfirmation } = await signUp({

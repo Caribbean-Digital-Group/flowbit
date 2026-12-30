@@ -38,6 +38,18 @@ abrir Flowbit, así que la regla está en los helpers de los que dependen el RLS
 - Se pueden registrar varios dispositivos. No hay códigos de respaldo: el segundo dispositivo es el respaldo.
 - Quitar el último dispositivo desactiva la verificación. Quitar cualquiera exige una sesión `aal2`.
 
+## Cambiar la contraseña con la sesión abierta
+
+`ProfileChangePassword` (TRY-149) usa `changePassword` de `useSupabaseAuth`: comprueba la contraseña
+actual, la cambia y cierra las demás sesiones (`signOut({ scope: 'others' })`).
+
+- La comprobación va en un cliente de Supabase aparte y en memoria. Iniciar sesión otra vez en el
+  cliente de la app cambiaría una sesión `aal2` por una `aal1` y volvería a pedir el código.
+- Un dispositivo cerrado conserva su JWT hasta que vence (una hora por defecto en Supabase).
+- El mínimo de 8 caracteres (`PASSWORD_MIN_LENGTH`, `app/utils/password.ts`) es el mismo en registro,
+  recuperación, perfil y cuenta de la tienda. Lo revisa el navegador: para que también lo exija el
+  servidor, ponlo en Supabase (Authentication → Sign In / Providers → Email → Minimum password length).
+
 ## Alguien perdió su dispositivo
 
 Flowbit no tiene un botón para esto, a propósito: sería una forma de saltarse la verificación. Quien
@@ -68,4 +80,5 @@ está habilitada en ese servidor.
 
 - `scripts/ci/check-tenant-isolation.sql`: qué ve y qué puede hacer una sesión sin código.
 - `e2e/mfa.spec.ts`: las pantallas, con un Supabase simulado.
-- `tests/utils/mfa.test.ts`: reglas puras.
+- `tests/utils/mfa.test.ts` y `tests/utils/password.test.ts`: reglas puras.
+- `e2e/change-password.spec.ts`: cambio de contraseña, con un Supabase simulado.

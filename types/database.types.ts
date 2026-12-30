@@ -4974,6 +4974,65 @@ export type Database = {
           },
         ]
       }
+      partner_merge: {
+        Row: {
+          company_id: string
+          created_at: string
+          created_by: string | null
+          description: string
+          id: string
+          moved: NonNullable<Json>
+          source_partner_id: string | null
+          source_snapshot: NonNullable<Json>
+          target_partner_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          description: string
+          id?: string
+          moved?: NonNullable<Json>
+          source_partner_id?: string | null
+          source_snapshot: NonNullable<Json>
+          target_partner_id?: string | null
+        }
+        Update: {
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          description?: string
+          id?: string
+          moved?: NonNullable<Json>
+          source_partner_id?: string | null
+          source_snapshot?: NonNullable<Json>
+          target_partner_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "partner_merge_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_merge_source_partner_id_fkey"
+            columns: ["source_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "partner_merge_target_partner_id_fkey"
+            columns: ["target_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       partner_pricelist: {
         Row: {
           active: boolean | null
@@ -12623,6 +12682,14 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: string[]
       }
+      _partner_merge_blocker: {
+        Args: { p_company_id: string; p_source: string; p_target: string }
+        Returns: string
+      }
+      _partner_merge_counts: {
+        Args: { p_company_id: string; p_partner: string }
+        Returns: Json
+      }
       _prepare_order_delivery: { Args: { p_order_id: string }; Returns: Json }
       _quote_actor_name: { Args: Record<PropertyKey, never>; Returns: string }
       _quote_effective_status: {
@@ -14427,6 +14494,15 @@ export type Database = {
         Returns: Json
       }
       max_owned_companies: { Args: Record<PropertyKey, never>; Returns: number }
+      merge_partner: {
+        Args: { p_company_id: string; p_source: string; p_target: string }
+        Returns: Json
+      }
+      my_admin_company_ids: {
+        Args: Record<PropertyKey, never>
+        Returns: string[]
+      }
+      my_company_ids: { Args: Record<PropertyKey, never>; Returns: string[] }
       open_pos_session: {
         Args: {
           p_notes?: string
@@ -14445,8 +14521,16 @@ export type Database = {
         }
         Returns: number
       }
+      order_quote_email_defaults: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
       order_quote_mark_seen: { Args: { p_order_id: string }; Returns: boolean }
       order_quote_revoke: { Args: { p_order_id: string }; Returns: boolean }
+      order_quote_send_email: {
+        Args: { p_message?: string; p_order_id: string; p_recipient: string }
+        Returns: string
+      }
       order_quote_share: {
         Args: { p_order_id: string; p_valid_until?: string }
         Returns: string
@@ -14569,6 +14653,10 @@ export type Database = {
           product_name: string
           requested: number
         }[]
+      }
+      preview_partner_merge: {
+        Args: { p_company_id: string; p_source: string; p_target: string }
+        Returns: Json
       }
       project_task_timesheet_hours: {
         Args: { p_task_id: string }
@@ -14776,6 +14864,10 @@ export type Database = {
       }
       seed_crm_stages: { Args: { p_company_id: string }; Returns: undefined }
       seed_product_uoms: { Args: { p_company_id: string }; Returns: undefined }
+      session_mfa_satisfied: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       set_default_company: { Args: { p_company_id: string }; Returns: boolean }
       set_picking_status: {
         Args: {

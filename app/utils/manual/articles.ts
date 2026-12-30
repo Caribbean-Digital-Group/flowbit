@@ -175,7 +175,7 @@ export const ARTICLES: DocArticle[] = [
       'Si un cliente quedó repetido, owner y admin pueden unirlo con «Buscar duplicados».',
       'Un socio puede tener múltiples roles: cliente, proveedor y contacto al mismo tiempo.',
       'Usa las categorías para segmentar socios (Cliente Premium, Proveedor Estratégico, etc.).',
-      'Antes de crear un socio nuevo, verifica que no exista con el mismo email para evitar duplicados.',
+      'Para traer tu cartera desde otro sistema, owner y admin pueden usar «Importar CSV»: descarga la plantilla, llénala y súbela. Marca los contactos que ya tienes y los omite si lo dejas activado.',
       'Los socios archivados se marcan como «Inactivo» en la lista, no se ofrecen al crear órdenes, leads, proyectos o tickets, y conservan su historial completo.',
       'La búsqueda localiza socios por nombre, email o RFC en tiempo real.',
       'La columna «Cobranza» marca con «Vencido» a los clientes con saldo atrasado; haz clic en el badge para abrir su estado de cuenta. Escribe «vencido» en la búsqueda para listar solo a esos clientes.'
@@ -203,7 +203,7 @@ export const ARTICLES: DocArticle[] = [
       'El RFC es fundamental para la generación de documentos fiscales; verifica que sea correcto.',
       'Agrega la dirección completa para facilitar los pickings y envíos.',
       'Las categorías permiten filtrar y segmentar socios en reportes; asígnalas desde el inicio.',
-      'Si el socio ya es cliente en otro sistema, busca primero si ya fue importado antes de crear uno nuevo.'
+      'Si ya tienes un contacto con el mismo correo, RFC, teléfono o nombre, verás un aviso con el enlace a su ficha. Solo avisa: si es otra persona, guarda sin problema.'
     ],
     fields: [
       { label: 'Nombre / Razón Social', required: true, type: 'text', description: 'Nombre completo de la persona o razón social de la empresa.', tip: 'Usa el nombre oficial que aparece en sus documentos legales para evitar problemas fiscales.' },
@@ -961,6 +961,46 @@ export const ARTICLES: DocArticle[] = [
     ],
     relatedArticles: ['sales-report', 'expenses-list', 'expense-categories-list', 'expense-budgets'],
     tags: ['estado de resultados', 'utilidad', 'pérdidas y ganancias', 'gastos', 'ingresos', 'reporte']
+  },
+  {
+    id: 'sales-targets',
+    routePatterns: ['/admin/sales-targets'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Metas de venta',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Define cuánto quieres vender cada mes y sabe a tiempo si vas a llegar.',
+    description: 'Una meta mensual para toda la empresa y otra para cada persona del equipo. Junto a cada una ves lo vendido, el porcentaje de avance, cuánto falta y cuánto hay que vender por día hábil para llegar. La meta de la empresa y la tuya aparecen también en el dashboard.',
+    importance: 'El reporte de ventas te dice cuánto llevas; la meta te dice si es suficiente. Ver el ritmo necesario por día permite corregir a mitad de mes, no cuando ya cerró.',
+    tips: [
+      'Lo vendido es lo cobrado menos reembolsos, con IVA: la misma cifra «Cobrado neto» del reporte de ventas. Captura la meta también con IVA.',
+      'Una venta cuenta para quien creó la orden. Si alguien captura las órdenes de otra persona, la venta queda a nombre de quien capturó.',
+      'Los pedidos de la tienda en línea suman a la empresa, pero a ningún vendedor.',
+      'Usa «Copiar del mes anterior» y ajusta solo lo que cambia, por ejemplo en temporada alta.',
+      'La meta de la empresa no se calcula sumando las del equipo: puedes pedir un poco más en las individuales para tener margen.'
+    ],
+    process: [
+      { step: 1, title: 'Elige el mes', description: 'Abre Ventas/Compras → Metas de venta. Empieza en el mes en curso; con las flechas cambias de mes.' },
+      { step: 2, title: 'Captura las metas', description: 'Escribe la de «Toda la empresa» y, si quieres, la de cada persona. Déjala vacía para no ponerle meta.' },
+      { step: 3, title: 'Guarda', description: 'Desde ese momento cada quien ve su avance en el dashboard.' },
+      { step: 4, title: 'Revisa el ritmo', description: '«Por debajo del ritmo» significa que lo vendido no alcanza lo que tocaba a los días hábiles que ya pasaron.' }
+    ],
+    faqs: [
+      { question: '¿Quién ve las metas?', answer: 'El owner y los administradores ven y editan todas. Cada miembro ve la de la empresa y la suya, no las de sus compañeros.' },
+      { question: '¿Por qué una venta confirmada no suma?', answer: 'Porque todavía no se cobra. Suma en el mes en que registras el cobro, igual que en el reporte de ventas.' },
+      { question: '¿Cuentan los sábados?', answer: 'Las ventas del fin de semana sí suman. El ritmo por día se calcula de lunes a viernes, sin descontar días festivos.' },
+      { question: '¿Calcula comisiones?', answer: 'No. Solo compara lo vendido contra la meta.' }
+    ],
+    relatedModules: [
+      { label: 'Reporte de ventas', route: '/admin/reports/sales' },
+      { label: 'Dashboard', route: '/admin' },
+      { label: 'Equipo', route: '/admin/team' }
+    ],
+    relatedArticles: ['sales-report', 'orders-list', 'receivables-aging'],
+    tags: ['metas', 'objetivos', 'vendedores', 'ventas', 'avance', 'ritmo', 'cuota']
   },
   {
     id: 'expense-budgets',
@@ -2434,8 +2474,9 @@ export const ARTICLES: DocArticle[] = [
     description: 'El módulo de equipo permite gestionar los miembros que tienen acceso a tu empresa en Flowbit, sus roles y niveles de permiso.',
     importance: 'Una gestión correcta del equipo garantiza que cada persona tenga el acceso apropiado y que la información sensible esté protegida. Los roles determinan las capacidades de cada miembro.',
     tips: [
-      'Invita a colaboradores por email; recibirán una notificación para aceptar la invitación.',
-      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, verá la invitación en cuanto se registre y confirme ese correo.',
+      'Al invitar, la persona recibe un correo con el enlace para aceptar. Si no le llega, usa «Reenviar» en «Invitaciones enviadas» y pídele que revise el spam.',
+      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, el enlace abre el registro y verá la invitación en cuanto confirme ese correo.',
+      'Si el correo no sale, la invitación sigue pendiente: avísale a la persona que entre a Flowbit y abra «Invitaciones».',
       'Los roles determinan los permisos: Owner > Admin > Member > Viewer.',
       'El Owner tiene control total incluyendo facturación; limita el número de Owners.',
       'Los Viewer solo pueden consultar; no pueden crear ni modificar información.',
@@ -2443,7 +2484,7 @@ export const ARTICLES: DocArticle[] = [
     ],
     process: [
       { step: 1, title: 'Invitar Colaborador', description: 'Ingresa el email del colaborador y selecciona el rol apropiado para sus funciones.' },
-      { step: 2, title: 'Aceptar Invitación', description: 'El colaborador recibe un email y acepta la invitación desde su cuenta.' },
+      { step: 2, title: 'Aceptar Invitación', description: 'El colaborador recibe un correo, entra con esa misma dirección y acepta la invitación.' },
       { step: 3, title: 'Acceso Activo', description: 'El miembro ya puede acceder a la empresa con el rol y permisos asignados.' },
       { step: 4, title: 'Gestión Continua', description: 'Ajusta roles o remueve miembros según cambios en el equipo o la organización.' }
     ],
@@ -2517,6 +2558,7 @@ export const ARTICLES: DocArticle[] = [
       'Mantén tu email actualizado para recibir notificaciones correctamente.',
       'Tu foto de perfil aparece en el avatar del header y en asignaciones.',
       'El nombre de display es el que ven tus compañeros en tareas, aprobaciones y CRM.',
+      'Cambia tu contraseña en la sección «Contraseña» de tu perfil. Usa una distinta a la de otros sitios: si se filtra en uno, no abre Flowbit.',
       'Activa la verificación en dos pasos: además de tu contraseña, Flowbit te pide un código de tu teléfono al iniciar sesión.',
       'Registra un segundo dispositivo como respaldo (otro teléfono o un gestor como 1Password). Si pierdes el único que tienes, no podrás entrar por tu cuenta.'
     ],
@@ -2527,6 +2569,7 @@ export const ARTICLES: DocArticle[] = [
       { step: 4, title: 'Agrega un respaldo', description: 'Presiona «Agregar otro dispositivo» y repite los pasos con un segundo teléfono o gestor de contraseñas.' }
     ],
     faqs: [
+      { question: '¿Cómo cambio mi contraseña?', answer: 'En tu perfil, presiona «Cambiar contraseña», escribe la actual y dos veces la nueva (mínimo 8 caracteres). Se cierra tu sesión en los demás dispositivos; en algunos puede tardar hasta una hora. Si no recuerdas la actual, cierra sesión y usa «¿Olvidaste tu contraseña?».' },
       { question: '¿Es obligatoria la verificación en dos pasos?', answer: 'No. Cada persona decide si la activa. La recomendamos si eres owner o admin, porque tu cuenta ve nómina, cobranza y la exportación de datos.' },
       { question: '¿Qué hago si perdí mi teléfono?', answer: 'Al pedirte el código, elige otro de tus dispositivos registrados. Si no tienes otro, contacta a quien administra tu instalación de Flowbit: comprobará que eres tú y quitará el dispositivo perdido.' },
       { question: '¿Por qué no funciona mi código?', answer: 'Cambia cada 30 segundos: escribe el que ves en ese momento. Si sigue fallando, activa la fecha y hora automáticas de tu teléfono.' }

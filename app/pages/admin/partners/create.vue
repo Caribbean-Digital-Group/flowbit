@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { storeToRefs } from 'pinia'
+import type { Tables } from '~/types/database.types'
+import { buildMatchIndex, findSimilarPartners } from '~/utils/partnerDuplicates'
 import { createEmptyPartnerForm, type PartnerFormData } from '~/components/Partner/Form.vue'
 
 definePageMeta({
@@ -7,7 +9,7 @@ definePageMeta({
 })
 
 const router = useRouter()
-const { createPartner } = usePartner()
+const { createPartner, getPartnersByCompany } = usePartner()
 
 const authStore = useAuthStore()
 const { selectedCompanyId } = storeToRefs(authStore)
@@ -15,6 +17,26 @@ const { selectedCompanyId } = storeToRefs(authStore)
 const formData = ref<PartnerFormData>(createEmptyPartnerForm())
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
+
+/** Contactos de la empresa, para avisar si ya existe uno parecido (TRY-153). Se cargan sin frenar la captura. */
+const contacts = shallowRef<Tables<'partner'>[]>([])
+let contactsSeq = 0
+watch(selectedCompanyId, async (companyId) => {
+  const seq = ++contactsSeq
+  contacts.value = []
+  if (!companyId) return
+  const list = await getPartnersByCompany(companyId)
+  if (seq === contactsSeq) contacts.value = list
+}, { immediate: true })
+
+const contactIndex = computed(() => buildMatchIndex(contacts.value))
+const similarContacts = computed(() => findSimilarPartners(contactIndex.value, {
+  name: formData.value.name,
+  email: formData.value.email,
+  phone: formData.value.phone,
+  mobile: formData.value.mobile,
+  vat: formData.value.vat
+}))
 
 const handleBack = () => {
   router.push('/admin/partners')
@@ -78,6 +100,8 @@ const handleCancel = () => {
     >
       {{ errorMessage }}
     </div>
+
+    <PartnerDuplicateNotice :matches="similarContacts" class="mb-6" />
 
     <PartnerForm v-model="formData" />
   </CardSheet>
