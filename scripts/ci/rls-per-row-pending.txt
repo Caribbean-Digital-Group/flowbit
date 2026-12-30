@@ -1,0 +1,163 @@
+# Políticas RLS que todavía preguntan por la empresa en cada fila (TRY-150): tabla | política.
+# La lista solo se acorta: al convertir una política, quita su línea. No agregues nuevas.
+# Cómo se escriben: docs/security-definer.md, «Políticas RLS: la empresa una vez por consulta».
+approval_activity | approval_activity_select_own
+approval_category | approval_category_admin_all
+approval_category | approval_category_select_company
+approval_delegation | approval_delegation_select
+approval_delegation | approval_delegation_write
+approval_flow | approval_flow_admin_all
+approval_flow | approval_flow_select_company
+approval_flow_step | approval_flow_step_admin_all
+approval_flow_step | approval_flow_step_select_company
+approval_flow_step_approver | approval_flow_step_approver_admin_all
+approval_flow_step_approver | approval_flow_step_approver_select_company
+approval_manager | approval_manager_admin_all
+approval_manager | approval_manager_select_company
+approval_manager_category | approval_manager_category_admin_all
+approval_manager_category | approval_manager_category_select
+approval_rejection_reason | approval_rejection_reason_admin_all
+approval_rejection_reason | approval_rejection_reason_select_company
+approval_request_attachment | approval_request_attachment_update
+approval_request_template | approval_request_template_select
+approval_request_template | approval_request_template_write
+approval_settings | approval_settings_admin_all
+approval_settings | approval_settings_select_company
+company | Owners and admins can update companies
+company | Users can view their companies
+crm_history | Users can view crm history
+crm_lead_order | Users can manage crm lead orders
+crm_lead_order | Users can view crm lead orders
+crm_lead_stage | Users can manage company crm stages
+crm_lead_stage | Users can view company crm stages
+crm_lost_reason | Users can manage company crm lost reasons
+crm_lost_reason | Users can view company crm lost reasons
+employee | employee_admin_update
+employee | employee_select_company
+employee_department | employee_department_admin_update
+employee_department | employee_department_select_company
+employee_private | employee_private_admin_select
+employee_private | employee_private_admin_update
+expense_budget | expense_budget_select_company
+expense_budget | expense_budget_update_admin
+expense_category | expense_category_select_company
+expense_category | expense_category_update_company
+hr_absence | hr_absence_admin_update
+hr_absence | hr_absence_select_own_or_admin
+hr_holiday | hr_holiday_admin_update
+hr_holiday | hr_holiday_select_company
+hr_kiosk | hr_kiosk_admin_select
+hr_kiosk | hr_kiosk_admin_update
+hr_leave_allocation | hr_leave_allocation_admin_update
+hr_leave_allocation | hr_leave_allocation_select_own_or_admin
+hr_leave_request | hr_leave_request_select_own_or_admin
+hr_leave_request | hr_leave_request_update_own_or_admin
+hr_leave_type | hr_leave_type_admin_update
+hr_leave_type | hr_leave_type_select_company
+hr_salary | hr_salary_admin_select
+hr_salary | hr_salary_admin_update
+hr_settings | hr_settings_admin_select
+hr_settings | hr_settings_admin_update
+hr_work_schedule | hr_work_schedule_admin_update
+hr_work_schedule | hr_work_schedule_select_company
+hr_work_schedule_line | hr_work_schedule_line_select_company
+inventory_settings | Users can manage inventory settings
+inventory_settings | Users can view inventory settings
+notification_outbox | notification_outbox_admin_select
+notification_settings | notification_settings_admin_select
+notification_settings | notification_settings_admin_update
+order_quote_event | order_quote_event_select_company
+partner_merge | partner_merge_select_admin
+partner_pricelist | partner_pricelist_select_company
+partner_pricelist | partner_pricelist_update_admin
+payment_method | payment_method_admin_all
+payment_method | payment_method_select_company
+payroll_adjustment | payroll_adjustment_admin_select
+payroll_adjustment | payroll_adjustment_admin_update
+payroll_fiscal_config | payroll_fiscal_config_admin_select
+payroll_fiscal_config | payroll_fiscal_config_admin_update
+payroll_period | payroll_period_admin_select
+payroll_period | payroll_period_admin_update
+payroll_slip | payroll_slip_select
+pos_cash_movement | pos_cash_movement_select_company
+pos_payment | pos_payment_select_company
+pos_register | pos_register_admin_all
+pos_register | pos_register_select_company
+pos_session | pos_session_select_company
+pos_session_count | pos_session_count_select_company
+product_category | Users can manage company categories
+product_category | Users can view company categories
+product_pricelist | Users can view company pricelists
+product_pricelist | product_pricelist_update_admin
+product_pricelist_item | Users can view pricelist items
+product_pricelist_item | product_pricelist_item_delete_admin
+product_pricelist_item | product_pricelist_item_update_admin
+product_supplier | product_supplier_select
+product_supplier | product_supplier_update
+product_uom | Users can manage company UOMs
+product_uom | Users can view company UOMs
+project_timesheet | Members edit own timesheets, admins any
+project_timesheet | Members view own timesheets, admins all
+project_type | Users can manage company project types
+project_type | Users can view company project types
+sales_settings | sales_settings_admin_update
+sales_settings | sales_settings_select_team
+stock_count | Members can view stock counts
+stock_count_line | Members can view stock count lines
+storefront_analytics_daily | storefront_analytics_daily_select_company
+storefront_analytics_daily_dim | storefront_analytics_dim_select_company
+storefront_coupon | storefront_coupon_admin_all
+storefront_coupon | storefront_coupon_select_company
+storefront_event | storefront_event_select_company
+storefront_payment_event | storefront_payment_event_admin_select
+storefront_session | storefront_session_select_company
+storefront_settings | storefront_settings_admin_all
+storefront_settings | storefront_settings_select_company
+storefront_shipping_method | storefront_shipping_admin_all
+storefront_shipping_method | storefront_shipping_select_company
+valle_guide_completion | valle_guide_completion_select_own
+valle_mission | valle_mission_select_team
+valle_settings | valle_settings_select_team
+valle_xp_event | valle_xp_event_select_own
+warehouse | Users can manage company warehouses
+warehouse | Users can view company warehouses
+website_author | website_author_select_member
+website_author | website_author_update_member
+website_category | website_category_select_member
+website_category | website_category_update_member
+website_comment | website_comment_delete_member
+website_comment | website_comment_select_member
+website_comment | website_comment_update_member
+website_contact_submission | website_contact_submission_select_member
+website_contact_submission | website_contact_submission_update_member
+website_gallery | website_gallery_select_member
+website_gallery | website_gallery_update_member
+website_gallery_item | website_gallery_item_delete_member
+website_gallery_item | website_gallery_item_select_member
+website_gallery_item | website_gallery_item_update_member
+website_media | website_media_delete_member
+website_media | website_media_select_member
+website_media | website_media_update_member
+website_menu | website_menu_admin_all
+website_menu | website_menu_select_member
+website_menu_item | website_menu_item_admin_all
+website_menu_item | website_menu_item_select_member
+website_page | website_page_select_member
+website_page | website_page_update_member
+website_page_revision | website_page_revision_delete_member
+website_page_revision | website_page_revision_select_member
+website_post | website_post_select_member
+website_post | website_post_update_member
+website_post_revision | website_post_revision_delete_member
+website_post_revision | website_post_revision_select_member
+website_post_tag | website_post_tag_delete_member
+website_post_tag | website_post_tag_select_member
+website_post_view | website_post_view_select_member
+website_reaction | website_reaction_select_member
+website_redirect | website_redirect_delete_admin
+website_redirect | website_redirect_select_member
+website_redirect | website_redirect_update_member
+website_settings | website_settings_admin_all
+website_settings | website_settings_select_member
+website_tag | website_tag_select_member
+website_tag | website_tag_update_member

@@ -100,6 +100,9 @@ SELECT pg_temp.expect(public.user_belongs_to_company(:'company') AND public.is_c
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.project WHERE company_id = :'company'), 'el miembro no ve los proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'contact_partner'), 'el miembro no ve los contactos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'owner_partner'), 'el miembro no ve a su equipo');
+-- Contactos y relaciones resuelven la empresa una vez por consulta (TRY-150).
+SELECT pg_temp.expect((SELECT count(*) = 3 FROM public.rel_partner_company WHERE company_id = :'company'), 'el miembro no ve las relaciones de su empresa');
+SELECT pg_temp.expect(pg_temp.denied(format('INSERT INTO public.rel_partner_company (partner_id, company_id, role) VALUES (%L, %L, ''admin'')', :'contact_partner', :'company')), 'un miembro crea relaciones');
 SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{1,1,1,1,0}', 'el miembro no ve las tablas del equipo, o ve la bitácora');
 SELECT pg_temp.expect((SELECT array_agg(id) FROM public.my_company_ids() id WHERE id = :'company') = ARRAY[:'company'::uuid]
     AND NOT EXISTS (SELECT 1 FROM public.my_admin_company_ids() id WHERE id = :'company'), 'my_company_ids no coincide con el rol');
@@ -110,6 +113,8 @@ SELECT pg_temp.login(:'outsider');
 SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company'), 'un usuario ajeno cuenta como miembro');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project WHERE company_id = :'company'), 'un usuario ajeno ve proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner), 'un usuario ajeno ve contactos que no son suyos');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.rel_partner_company WHERE company_id = :'company'), 'un usuario ajeno ve relaciones de la empresa');
+SELECT pg_temp.expect(pg_temp.denied(format('INSERT INTO public.rel_partner_company (partner_id, company_id, role) VALUES (%L, %L, ''admin'')', :'contact_partner', :'company')), 'un usuario ajeno crea relaciones');
 SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{0,0,0,0,0}', 'un usuario ajeno ve tablas de la empresa');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_status(%L, ''paused'')', :'project')), 'un usuario ajeno cambia proyectos');
 SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.set_project_task_status(%L, ''completed'')', :'task')), 'un usuario ajeno cambia tareas');
@@ -119,6 +124,7 @@ SELECT pg_temp.expect(pg_temp.denied(format('SELECT public.recompute_project_ord
 SELECT pg_temp.login(:'contact');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner WHERE id = :'contact_partner' AND user_id = :'contact'), 'el contacto no ve su propio registro');
 SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.partner), 'el contacto ve otros contactos');
+SELECT pg_temp.expect((SELECT count(*) = 1 FROM public.rel_partner_company WHERE company_id = :'company'), 'el contacto no ve solo su propia relación');
 SELECT pg_temp.expect(pg_temp.visible(:'company', :'draft_order') = '{0,0,0,0,0}', 'un contacto ve tablas de la empresa');
 SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT public.is_company_member(:'company')
     AND NOT public.is_company_admin(:'company') AND NOT public.is_company_owner_user(:'company'), 'un contacto cuenta como miembro');
@@ -253,6 +259,7 @@ SELECT pg_temp.expect(NOT public.user_belongs_to_company(:'company') AND NOT pub
     AND NOT public.is_company_admin(:'company') AND NOT public.is_company_owner_user(:'company'), 'sin el código, la sesión conserva la membresía');
 SELECT pg_temp.expect(public.current_user_partner_row_id() IS NULL, 'sin el código, la sesión conserva su identidad');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.partner), 'sin el código se leen contactos');
+SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.rel_partner_company), 'sin el código se leen relaciones');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.project), 'sin el código se leen proyectos');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.order), 'sin el código se leen órdenes');
 SELECT pg_temp.expect((SELECT count(*) = 0 FROM public.company WHERE id = :'company'), 'sin el código se lee la empresa');
