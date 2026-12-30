@@ -64,3 +64,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-tena
 
 # El correo de una cotización solo sale con permiso, vigente y al destinatario indicado (TRY-127).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-quote-email.sql"
+
+# Cada quien ve las metas de venta que le tocan y «vendido» coincide con el reporte de ventas (TRY-126).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-sales-targets.sql"
