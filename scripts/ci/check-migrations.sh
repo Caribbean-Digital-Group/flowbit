@@ -76,3 +76,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-sale
 
 # El vendedor de una orden solo lo reasignan owner/admin y las metas lo siguen (TRY-158).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-order-salesperson.sql"
+
+# Un pedido de la tienda en línea avisa una vez al confirmarse y respeta la configuración (TRY-167).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-storefront-order-notification.sql"
