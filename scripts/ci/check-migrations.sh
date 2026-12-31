@@ -79,3 +79,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-orde
 
 # Un pedido de la tienda en línea avisa una vez al confirmarse y respeta la configuración (TRY-167).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-storefront-order-notification.sql"
+
+# Servicios: el equipo crea borradores, solo owner/admin controla el ciclo de vida, y nada cruza de empresa (TRY-168).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-service-contracts.sql"
