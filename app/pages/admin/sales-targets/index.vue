@@ -240,7 +240,7 @@ const save = async (): Promise<void> => {
       </ul>
 
       <p class="text-xs text-slate-400">
-        Una venta cuenta para quien creó la orden, en el mes en que se cobra. Los pedidos de la tienda en línea solo suman a la empresa.
+        Una venta cuenta para el vendedor de la orden, en el mes en que se cobra. Los pedidos de la tienda en línea solo suman a la empresa.
         Días hábiles: lunes a viernes, sin descontar festivos.
       </p>
     </template>

@@ -153,7 +153,7 @@ flowbit/
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
 > El correo al cliente se encola con `order_quote_send_email` y usa `app/utils/quoteEmail.ts`; el historial lo registra solo cuando sale (`docs/notifications.md`).
 >
-> Metas de venta: vendido = cobrado neto con IVA (`v_revenue_ledger`), atribuido a quien creó la orden (`created_by_partner_id`); la tienda en línea solo suma a la empresa.
+> Metas de venta: vendido = cobrado neto con IVA (`v_revenue_ledger`), atribuido al vendedor de la orden (`salesperson_partner_id`: al crear, quien la crea; solo owner/admin lo reasignan, lo valida un trigger); la tienda en línea solo suma a la empresa.
 > `sales_target.partner_id` nulo = meta de la empresa. Avance y ritmo puros en `app/utils/salesTargets.ts` (`docs/sales-targets.md`).
 >
 > Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;

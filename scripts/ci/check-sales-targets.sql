@@ -56,8 +56,8 @@ INSERT INTO sale (seller, kind, amount, paid_at, active) VALUES
     (:'owner_partner', 'purchase', 9000, '2026-11-15 12:00+00', true),
     (:'member_partner', 'sale', 7000, '2026-12-01 00:00+00', true),
     (:'member_partner', 'sale', 8000, '2026-11-15 12:00+00', false);
-INSERT INTO public."order" (id, company_id, name, order_type, partner_id, created_by_partner_id, order_state, currency, amount_untaxed, amount_total, active)
-SELECT id, :'company', 'T-' || row_number() OVER (), kind, :'customer', seller, 'posted', (SELECT currency FROM public.company WHERE id = :'company'), 100, 116, active FROM sale;
+INSERT INTO public."order" (id, company_id, name, order_type, partner_id, created_by_partner_id, salesperson_partner_id, order_state, currency, amount_untaxed, amount_total, active)
+SELECT id, :'company', 'T-' || row_number() OVER (), kind, :'customer', :'owner_partner', seller, 'posted', (SELECT currency FROM public.company WHERE id = :'company'), 100, 116, active FROM sale;
 INSERT INTO public.order_payment (company_id, order_id, amount, paid_at) SELECT :'company', id, amount, paid_at FROM sale;
 SET LOCAL session_replication_role = origin;
 SET LOCAL ROLE authenticated;

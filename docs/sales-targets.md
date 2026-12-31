@@ -11,10 +11,29 @@ Meta mensual de la empresa y de cada persona del equipo, con su avance. Tarea: T
 
 - **Lo cobrado menos reembolsos, con IVA**, en el mes del cobro. Es «Cobrado neto» del reporte de ventas
   (`v_revenue_ledger`), con los mismos límites de mes. Las órdenes archivadas no cuentan.
-- **Vendedor = quien creó la orden** (`order.created_by_partner_id`), también en el punto de venta. La
-  orden no tiene un campo de vendedor.
+- **Vendedor = `order.salesperson_partner_id`** (TRY-158). Ver «Vendedor de la orden».
 - **Los pedidos de la tienda en línea** no tienen vendedor: solo suman a la empresa. Por eso las ventas
   por persona pueden sumar menos que el total.
+
+## Vendedor de la orden
+
+`20261231120000_order_salesperson.sql`. `order.created_by_partner_id` sigue diciendo quién capturó la orden;
+quién hizo la venta va aparte.
+
+| Origen de la orden | Vendedor al crearla |
+|---|---|
+| Panel | Quien la crea |
+| Cotización desde un lead | El responsable del lead, si sigue en el equipo; si no, quien la crea |
+| Punto de venta | Quien cobra |
+| Tienda en línea, compras | Ninguno |
+
+- **Reasignar:** solo owner/admin, al crear la orden o con «Cambiar vendedor» en su menú, también si ya está
+  confirmada o cobrada. Una archivada hay que restaurarla antes. Lo valida la base
+  (`order_salesperson_before_write`), que además exige que la persona sea del equipo y esté activa.
+- **El cambio es retroactivo:** todo lo cobrado de la orden pasa al vendedor nuevo, también en meses pasados.
+  Queda en la bitácora de auditoría.
+- Las ventas anteriores a este campo quedaron a nombre de quien las creó.
+- Duplicar una orden no copia el vendedor: es quien crea la copia.
 
 ## Modelo
 
@@ -46,9 +65,9 @@ Cálculo puro en `app/utils/salesTargets.ts`, probado en `tests/utils/salesTarge
 ## Pruebas
 
 - `scripts/ci/check-sales-targets.sql`: permisos, una meta por mes y mismo vendido que el reporte.
+- `scripts/ci/check-order-salesperson.sql`: vendedor al crear, quién reasigna, bitácora y metas.
 - `e2e/sales-targets.spec.ts`: captura y vista de miembro, con un Supabase simulado.
 
 ## Pendiente
 
-Las comisiones (TRY-55) necesitan poder reasignar una venta: conviene agregar antes un campo «Vendedor»
-a la orden.
+Las comisiones (TRY-55) ya pueden partir de `salesperson_partner_id`.

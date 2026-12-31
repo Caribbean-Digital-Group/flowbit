@@ -35,6 +35,7 @@ INSERT INTO partner_ref VALUES
     ('partner_merge.source_partner_id', 'kept'),
     ('partner_merge.target_partner_id', 'kept'),
     ('order.created_by_partner_id', 'kept'),
+    ('order.salesperson_partner_id', 'kept'),
     ('employee.partner_id', 'kept'),
     ('project_timesheet.partner_id', 'kept'),
     ('sales_target.partner_id', 'kept'),
