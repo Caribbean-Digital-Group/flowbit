@@ -40,7 +40,7 @@
     "@types/qrcode": "^1.5.6",
     "@types/sanitize-html": "^2.16.1",
     "happy-dom": "^21.0.4",
-    "nodemailer": "^10.6.5",
+    "nodemailer": "^10.6.11",
     "nuxt": "^4.3.0",
     "pinia": "^3.0.4",
     "qrcode": "^1.5.4",
