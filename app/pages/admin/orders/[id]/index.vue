@@ -334,9 +334,8 @@ const mapViewToForm = (v: OrderViewRow): OrderFormData => {
     partner_name: v.partner_name ?? '',
     created_by_partner_id: v.created_by_partner_id ?? null,
     created_by_partner_name: v.created_by_partner_name ?? '',
-    // Llegan al tipo con `npm run db:types` (TRY-158)
-    salesperson_partner_id: (row['salesperson_partner_id'] as string | null) ?? null,
-    salesperson_name: (row['salesperson_name'] as string | null) ?? '',
+    salesperson_partner_id: v.salesperson_partner_id ?? null,
+    salesperson_name: v.salesperson_name ?? '',
     order_date: v.order_date ?? '',
     confirmation_date: v.confirmation_date ?? null,
     delivery_date: v.delivery_date ?? '',
