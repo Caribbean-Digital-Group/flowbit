@@ -30,6 +30,11 @@ quién hizo la venta va aparte.
 - **Reasignar:** solo owner/admin, al crear la orden o con «Cambiar vendedor» en su menú, también si ya está
   confirmada o cobrada. Una archivada hay que restaurarla antes. Lo valida la base
   (`order_salesperson_before_write`), que además exige que la persona sea del equipo y esté activa.
+- **No se rodea escribiendo la orden por la API** (TRY-165, `20261231162559_harden_order_salesperson_guard.sql`):
+  con sesión, al crear una venta solo la propia persona queda como vendedor sin más permiso; cualquier otro
+  vendedor exige owner/admin, venga de `salesperson_partner_id` o de `created_by_partner_id`. Después de crear
+  la orden, `created_by_partner_id` no cambia, y el tipo (venta o compra) solo cambia en borrador. Un borrador
+  que pasa a compra y vuelve a venta queda a nombre de quien lo creó.
 - **El cambio es retroactivo:** todo lo cobrado de la orden pasa al vendedor nuevo, también en meses pasados.
   Queda en la bitácora de auditoría.
 - Las ventas anteriores a este campo quedaron a nombre de quien las creó.
@@ -65,7 +70,7 @@ Cálculo puro en `app/utils/salesTargets.ts`, probado en `tests/utils/salesTarge
 ## Pruebas
 
 - `scripts/ci/check-sales-targets.sql`: permisos, una meta por mes y mismo vendido que el reporte.
-- `scripts/ci/check-order-salesperson.sql`: vendedor al crear, quién reasigna, bitácora y metas.
+- `scripts/ci/check-order-salesperson.sql`: vendedor al crear, quién reasigna, los intentos de fijarlo por la API, bitácora y metas.
 - `e2e/sales-targets.spec.ts`: captura y vista de miembro, con un Supabase simulado.
 
 ## Pendiente
