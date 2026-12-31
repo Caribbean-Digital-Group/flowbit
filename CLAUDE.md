@@ -303,10 +303,10 @@ flowbit/
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Exportar datos de la empresa (ZIP de CSV, solo owner/admin) | `/admin/data-export` | `useCompanyDataExport` |
 | Bitácora de auditoría (quién cambió qué y cuándo, solo owner/admin; «Historial de cambios» en orden, producto y gasto) | `/admin/audit-log` | `useAuditLog` |
-| Notificaciones por correo (cotizaciones, pagos, aprobaciones, gastos; servidor de Flowbit o SMTP propio, solo owner/admin) | `/admin/notifications` | `useNotificationSettings` |
+| Notificaciones por correo (pedidos de la tienda, cotizaciones, pagos, aprobaciones, gastos; servidor de Flowbit o SMTP propio, solo owner/admin) | `/admin/notifications` | `useNotificationSettings` |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
 
-> Notificaciones por correo: triggers en `order_payment`, `approval_request`, `expense` y `order_quote_event` encolan en `notification_outbox`
+> Notificaciones por correo: triggers en `order_payment`, `approval_request`, `expense`, `order_quote_event` y `order` (pedido de la tienda en línea) encolan en `notification_outbox`
 > (nunca rompen la operación); las cotizaciones por vencer las encola el despacho programado (`enqueue_expiring_quote_notifications`); `/api/notifications/dispatch` envía con nodemailer, lo llama la función programada
 > `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
 > sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados

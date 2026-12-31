@@ -18,6 +18,7 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `quote_accepted` | El cliente acepta una cotización en `/q/[token]` (la orden queda confirmada) | trigger en `order_quote_event` (TRY-124) |
 | `quote_rejected` | El cliente rechaza una cotización, con su motivo | trigger en `order_quote_event` (TRY-124) |
 | `quote_expiring` | A una cotización compartida, en borrador y sin respuesta le quedan 3 días o menos | `enqueue_expiring_quote_notifications`, desde el despacho programado (TRY-124) |
+| `storefront_order_created` | Un cliente hace un pedido en la tienda en línea (la orden `origin = 'storefront'` pasa a `posted`) | trigger en `order` (TRY-167) |
 | `quote_sent_to_customer` | Alguien del equipo envía una cotización **al cliente** desde la orden. No es un aviso que se active: ver «Cotización por correo al cliente» | RPC `order_quote_send_email` (TRY-127) |
 | `team_invitation` | Un owner o admin invita a alguien al equipo o reenvía la invitación. No es un aviso que se active: ver «Invitación al equipo» | RPC `queue_team_invitation_email` (TRY-141) |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
@@ -45,6 +46,20 @@ Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver
 - «Por vencer» usa `CURRENT_DATE` de la base (UTC), igual que el estado «vencida» de
   `_quote_effective_status`. La zona horaria por empresa queda en TRY-69.
 
+### Pedido de la tienda en línea (grupo «Ventas», TRY-167)
+
+- **Cuándo:** el trigger `notify_storefront_order_email` se dispara cuando una orden de la tienda pasa a `posted`.
+  `place_storefront_order` la inserta en borrador, agrega las líneas y la confirma al final, así que el total ya está calculado.
+- **Qué trae:** folio, cliente y su contacto, número de artículos (solo líneas con producto), forma de pago, envío con ciudad,
+  cupón y la nota del cliente.
+- **Con tarjeta** avisa igual, antes de que Stripe confirme: el correo dice que el cobro está en espera y `payment_received`
+  avisa después. Quien active los dos recibe dos correos por pedido con tarjeta.
+- `dedupe_key = storefront_order:<orden>`: una vez por orden, aunque se reabra y se confirme de nuevo.
+- **Por defecto:** entra en los eventos de las empresas que configuren sus avisos desde ahora. Las que ya tenían
+  configuración lo activan en `/admin/notifications`.
+- La orden admite «Reenviar notificación» con este aviso (`entity_type = 'order'`).
+- No avisa por ventas del panel ni del POS. Prueba: `scripts/ci/check-storefront-order-notification.sql` (en `npm run db:check`).
+
 Fuera, a propósito:
 
 - **Tickets del POS** (`source = 'pos'`): uno por venta inundaría el buzón.
@@ -58,7 +73,7 @@ Privacidad: las solicitudes de **categorías confidenciales** y los permisos de 
 ## Arquitectura
 
 ```
-order_payment / approval_request / expense / order_quote_event
+order_payment / approval_request / expense / order_quote_event / order (tienda)
         │ trigger AFTER (traga sus errores: nunca rompe la operación)
         ▼
 _enqueue_notification ──► notification_outbox (pending)
