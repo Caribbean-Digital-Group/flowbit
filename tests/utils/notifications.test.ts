@@ -109,7 +109,8 @@ describe('formulario ↔ columnas', () => {
   it('el catálogo coincide con el CHECK de la migración', () => {
     expect(NOTIFICATION_EVENT_KEYS).toEqual([
       'payment_received', 'payment_sent', 'approval_submitted', 'approval_decided', 'expense_created', 'expense_paid',
-      'quote_accepted', 'quote_rejected', 'quote_expiring'
+      'quote_accepted', 'quote_rejected', 'quote_expiring',
+      'storefront_order_created'
     ])
   })
 })
@@ -239,9 +240,9 @@ describe('buildNotificationEmail', () => {
 })
 
 describe('eventos de cotizaciones (TRY-124)', () => {
-  it('agrupa aceptada, rechazada y por vencer en «Ventas»', () => {
+  it('agrupa las cotizaciones y el pedido de la tienda en «Ventas»', () => {
     const sales = NOTIFICATION_EVENTS.filter(e => e.group === 'sales').map(e => e.key)
-    expect(sales).toEqual(['quote_accepted', 'quote_rejected', 'quote_expiring'])
+    expect(sales).toEqual(['quote_accepted', 'quote_rejected', 'quote_expiring', 'storefront_order_created'])
     expect(NOTIFICATION_EVENT_GROUP_LABELS.sales).toBe('Ventas')
   })
 
@@ -273,5 +274,33 @@ describe('eventos de cotizaciones (TRY-124)', () => {
       expect(NOTIFICATION_EVENT_KEYS).toContain(key)
       expect(BIT_EMAIL_INTROS[key]('Acme')).toContain('Acme')
     }
+  })
+})
+
+describe('pedido de la tienda en línea (TRY-167)', () => {
+  it('está en el catálogo y activo por defecto (igual que el DEFAULT de la tabla)', () => {
+    const event = NOTIFICATION_EVENTS.find(e => e.key === 'storefront_order_created')
+    expect(event?.label).toBe('Pedido de la tienda en línea')
+    expect(DEFAULT_ENABLED_EVENTS).toContain('storefront_order_created')
+  })
+
+  it('Bit saluda con el nombre de la empresa y el correo abre la orden', () => {
+    const email = buildNotificationEmail({
+      eventType: 'storefront_order_created',
+      payload: {
+        headline: 'Pedido nuevo de la tienda en línea: SO-000040',
+        amount: 250,
+        currency: 'MXN',
+        details: [{ label: 'Cliente', value: 'Ana Pérez' }, { label: 'Pago', value: 'Transferencia (por cobrar)' }],
+        path: '/admin/orders/abc'
+      },
+      companyId: 'c1',
+      companyName: 'Acme',
+      baseUrl: 'https://flowbit.test'
+    })
+    expect(email.subject).toBe('[Acme] Pedido nuevo de la tienda en línea: SO-000040')
+    expect(email.html).toContain('tienda en línea de Acme')
+    expect(email.html).toContain('Transferencia (por cobrar)')
+    expect(email.html).toContain('https://flowbit.test/admin/orders/abc?company=c1')
   })
 })

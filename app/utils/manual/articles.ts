@@ -2697,8 +2697,8 @@ export const ARTICLES: DocArticle[] = [
     viewType: 'config',
     level: 'basico',
     isNew: true,
-    summary: 'Recibe un correo cada vez que entra un cobro, un cliente responde una cotización, llega una solicitud de aprobación o se registra un gasto, con un botón que abre el registro en Flowbit.',
-    description: 'Activa avisos por correo para tu empresa y elige qué eventos los generan: cotizaciones aceptadas, rechazadas o por vencer, cobros de clientes, pagos a proveedores, solicitudes de aprobación enviadas o resueltas, gastos registrados y gastos pagados. Los correos llegan al correo de la empresa o a la lista de destinatarios que definas, y cada uno trae el botón «Ver en Flowbit» que abre la orden, la solicitud o el gasto. Está en Sistema → Notificaciones.',
+    summary: 'Recibe un correo cada vez que entra un pedido de tu tienda en línea, se registra un cobro, un cliente responde una cotización, llega una solicitud de aprobación o se registra un gasto, con un botón que abre el registro en Flowbit.',
+    description: 'Activa avisos por correo para tu empresa y elige qué eventos los generan: pedidos de la tienda en línea, cotizaciones aceptadas, rechazadas o por vencer, cobros de clientes, pagos a proveedores, solicitudes de aprobación enviadas o resueltas, gastos registrados y gastos pagados. Los correos llegan al correo de la empresa o a la lista de destinatarios que definas, y cada uno trae el botón «Ver en Flowbit» que abre la orden, la solicitud o el gasto. Está en Sistema → Notificaciones.',
     importance: 'No todos en la empresa entran al panel a diario. Con los avisos por correo el dueño se entera de cada cobro sin abrir Flowbit, un aprobador ve la solicitud en su bandeja aunque no revise la campana, y los gastos no pasan desapercibidos.',
     tips: [
       'Lo más fácil es dejar el «Servidor de Flowbit»: no hay que configurar nada y las respuestas a los avisos llegan al correo de tu empresa.',
@@ -2708,6 +2708,7 @@ export const ARTICLES: DocArticle[] = [
       'Usa «Enviar correo de prueba» después de configurar: si algo falla, el mensaje dice qué revisar (usuario, contraseña, puerto o cifrado).',
       'Los cobros del punto de venta no generan aviso (serían uno por ticket). Para la caja, revisa el corte de cada sesión.',
       'En «Ventas», «Cotización aceptada» te avisa que una venta quedó confirmada y toca surtir y cobrar. «Cotización por vencer» llega una sola vez, cuando a una cotización compartida sin respuesta le quedan 3 días o menos.',
+      '¿Vendes en tu tienda en línea? «Pedido de la tienda en línea» te avisa en cuanto el cliente termina su compra, con lo que pidió, cómo paga y a dónde va. Con transferencia o pago contra entrega es la única forma de enterarte sin abrir «Por surtir».',
       'Las solicitudes de categorías confidenciales y los permisos de RR. HH. avisan sin título ni monto: el detalle solo se ve dentro de Flowbit.',
       'Al activar los avisos, tu equipo también puede mandar cotizaciones al cliente con el botón «Correo» de la orden. Cuentan para el tope diario del servidor de Flowbit y aparecen en el historial.',
       'Si un aviso falla, el historial muestra el motivo y el botón «Reintentar».',
@@ -2726,6 +2727,7 @@ export const ARTICLES: DocArticle[] = [
       { question: '¿Dónde queda mi contraseña SMTP?', answer: 'Se guarda cifrada en el servidor y nunca vuelve a mostrarse, ni a ti ni a tu equipo. Para cambiarla, escribe una nueva.' },
       { question: '¿Por qué el aviso dice «Omitido»?', answer: 'No había destinatarios (la empresa no tiene correo y la lista está vacía) o se alcanzó el tope diario del servidor de Flowbit. Corrige el motivo y presiona «Reintentar».' },
       { question: 'El enlace abre otra empresa', answer: 'El botón «Ver en Flowbit» cambia solo a la empresa correcta si tienes varias. Si no tienes acceso a esa empresa, verás tu empresa en uso.' },
+      { question: 'Activé «Pedido de la tienda en línea» y también «Cobro recibido». ¿Me llegan dos correos por un pedido con tarjeta?', answer: 'Sí: uno cuando el cliente hace el pedido y otro cuando el cobro con tarjeta se confirma. Si solo quieres uno, deja activo el que te sirva.' },
       { question: '¿Cómo reenvío un aviso?', answer: 'En el detalle de la orden, la solicitud o el gasto, abre el menú de opciones y elige «Reenviar notificación». Solo lo ven el propietario y los administradores. Se reenvía el último aviso del registro, marcado como «Reenvío», hasta 3 veces por hora.' },
       { question: '¿Por qué no veo «Reenviar notificación»?', answer: 'Solo aparece para el propietario o un administrador, y cuando el registro ya pudo generar avisos: una orden confirmada o una solicitud ya enviada. Si el registro nunca tuvo aviso (por ejemplo, el evento estaba apagado), Flowbit te lo dirá al intentarlo.' }
     ],
@@ -2734,7 +2736,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Configuración', route: '/admin/settings' }
     ],
     relatedArticles: ['settings'],
-    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos', 'reenviar', 'bit', 'cotizaciones', 'ventas']
+    tags: ['notificaciones', 'correo', 'email', 'avisos', 'smtp', 'gmail', 'outlook', 'pagos', 'aprobaciones', 'gastos', 'reenviar', 'bit', 'cotizaciones', 'ventas', 'tienda en línea', 'pedidos']
   },
 
   // ─── MULTIEMPRESA ─────────────────────────────────────────────────────────────
@@ -2975,6 +2977,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'La tienda no es un sistema aparte: sus pedidos son órdenes de venta reales. Entender el flujo evita el error más común, creer que el stock ya se descontó cuando en realidad se descuenta al confirmar el picking de salida.',
     tips: [
       'Los pedidos en línea llegan a Órdenes con el badge «Tienda en línea»; filtra por ese origen para atenderlos primero.',
+      'Para enterarte de cada pedido sin estar en el panel, activa «Pedido de la tienda en línea» en Sistema → Notificaciones: llega un correo con lo que pidió el cliente y un botón que abre la orden.',
       'Un pedido nace confirmado y con su entrega preparada: el stock queda apartado en el almacén de la tienda y aparece en «Por surtir».',
       'Si el cliente pagó con tarjeta, el cobro se registra solo. Los pagos manuales (transferencia, contra entrega) se registran con «Registrar cobro» cuando confirmes que el dinero entró.',
       'El costo de envío se agrega como una línea más de la orden para que los totales e impuestos cuadren.',

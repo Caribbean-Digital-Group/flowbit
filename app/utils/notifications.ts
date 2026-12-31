@@ -25,6 +25,7 @@ export type NotificationEventType =
   | 'quote_accepted'
   | 'quote_rejected'
   | 'quote_expiring'
+  | 'storefront_order_created'
 
 /** Todo lo que pasa por la cola: los avisos, la prueba y los correos hacia otra persona: cotización (`quoteEmail.ts`) e invitación (`teamInvitationEmail.ts`). */
 export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer' | 'team_invitation'
@@ -102,6 +103,12 @@ export const NOTIFICATION_EVENTS: NotificationEventDefinition[] = [
     group: 'sales',
     label: 'Cotización por vencer',
     description: `Una sola vez, cuando a una cotización compartida sin respuesta le quedan ${QUOTE_EXPIRY_NOTICE_DAYS} días o menos de vigencia.`
+  },
+  {
+    key: 'storefront_order_created',
+    group: 'sales',
+    label: 'Pedido de la tienda en línea',
+    description: 'Cuando un cliente hace un pedido en tu tienda en línea, con cualquier forma de pago. El cobro se avisa aparte, en «Cobro recibido».'
   }
 ]
 
@@ -113,7 +120,8 @@ export const DEFAULT_ENABLED_EVENTS: NotificationEventType[] = [
   'approval_submitted',
   'approval_decided',
   'expense_created',
-  'quote_accepted'
+  'quote_accepted',
+  'storefront_order_created'
 ]
 
 export const isNotificationEventType = (value: string): value is NotificationEventType =>
@@ -346,6 +354,7 @@ export const BIT_EMAIL_INTROS: Record<BitEmailEvent, (company: string) => string
   quote_accepted: company => `¡Venta cerrada! Un cliente aceptó una cotización de ${company}. Estos son los datos:`,
   quote_rejected: company => `Un cliente respondió que no a una cotización de ${company}. Te dejo su motivo para dar seguimiento:`,
   quote_expiring: company => `Una cotización de ${company} está por vencer y el cliente aún no responde. Buen momento para escribirle:`,
+  storefront_order_created: company => `¡Entró un pedido en la tienda en línea de ${company}! Esto es lo que pidió el cliente:`,
   test: company => `¡Hola! Soy Bit, tu asistente en Flowbit. A partir de ahora te aviso por aquí lo importante de ${company}.`
 }
 

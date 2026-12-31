@@ -83,6 +83,11 @@ Desde `20261103130000`/`20261103140000`:
 3. Confirmar el picking descuenta el inventario y marca la orden como entregada.
    Si se surte parcialmente, se crea un backorder con lo pendiente.
 
+### Aviso por correo del pedido
+Al confirmarse el pedido, la empresa puede recibir un correo con el evento
+`storefront_order_created` (grupo «Ventas» de `/admin/notifications`). Lo encola un
+trigger en `order` y nunca rompe el checkout. Ver `docs/notifications.md`.
+
 ### Pagos
 El checkout ofrece dos vías:
 
