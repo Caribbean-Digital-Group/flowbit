@@ -60,6 +60,22 @@ SELECT pg_temp.expect((SELECT reference = 'OC-1' FROM public."order" WHERE id = 
 SELECT pg_temp.expect(pg_temp.fails(format('UPDATE public."order" SET salesperson_partner_id = %L WHERE id = %L', :'owner_partner', :'sale')), 'un miembro cambió el vendedor');
 SELECT pg_temp.expect(pg_temp.fails(format('INSERT INTO public."order" (company_id, order_type, partner_id, salesperson_partner_id) VALUES (%L, ''sale'', %L, %L)', :'company', :'customer', :'owner_partner')), 'un miembro creó una venta a nombre de otra persona');
 
+-- created_by_partner_id también viene del cliente: no sirve para poner a otra persona de vendedor (TRY-165).
+SELECT pg_temp.expect(pg_temp.fails(format('INSERT INTO public."order" (company_id, order_type, partner_id, created_by_partner_id, salesperson_partner_id) VALUES (%L, ''sale'', %L, %L, %L)', :'company', :'customer', :'owner_partner', :'owner_partner')), 'un miembro creó una venta con otra persona como creadora y vendedora');
+SELECT pg_temp.expect(pg_temp.fails(format('INSERT INTO public."order" (company_id, order_type, partner_id, created_by_partner_id) VALUES (%L, ''sale'', %L, %L)', :'company', :'customer', :'owner_partner')), 'un miembro creó una venta a nombre de otra persona con created_by_partner_id');
+SELECT pg_temp.expect(pg_temp.fails(format('INSERT INTO public."order" (company_id, order_type, partner_id, created_by_partner_id) VALUES (%L, ''sale'', %L, %L)', :'company', :'customer', :'customer')), 'un miembro dejó a un cliente como vendedor al crear');
+-- A su propio nombre sí, también sin pasar por create_order.
+INSERT INTO public."order" (company_id, order_type, partner_id, created_by_partner_id) VALUES (:'company', 'sale', :'customer', :'member_partner') RETURNING id AS own \gset
+SELECT pg_temp.expect(pg_temp.seller(:'own') = :'member_partner', 'un miembro no pudo crear una venta a su nombre');
+-- Quién capturó la orden no cambia, ni al pasar un borrador a compra y de vuelta a venta.
+UPDATE public."order" SET created_by_partner_id = :'owner_partner' WHERE id = :'own';
+SELECT pg_temp.expect((SELECT created_by_partner_id = :'member_partner' FROM public."order" WHERE id = :'own'), 'un miembro cambió quién creó la orden');
+UPDATE public."order" SET order_type = 'purchase' WHERE id = :'own';
+SELECT pg_temp.expect(pg_temp.seller(:'own') IS NULL, 'una venta pasada a compra conservó vendedor');
+UPDATE public."order" SET order_type = 'sale', created_by_partner_id = :'owner_partner' WHERE id = :'own';
+SELECT pg_temp.expect((SELECT salesperson_partner_id = :'member_partner' AND created_by_partner_id = :'member_partner' FROM public."order" WHERE id = :'own'),
+    'compra y de vuelta a venta dejó a otra persona como vendedor');
+
 -- Desde un lead: su responsable, aunque la cree otra persona.
 SELECT pg_temp.login(:'owner');
 INSERT INTO public.crm_lead_stage (company_id, name) VALUES (:'company', 'Etapa de prueba') RETURNING id AS stage \gset
@@ -89,6 +105,11 @@ SELECT pg_temp.expect((SELECT sum(sold) FILTER (WHERE partner_id = :'owner_partn
     FROM public.get_sales_target_progress(:'company', 2026, 11)), 'la meta no siguió al vendedor nuevo');
 SELECT pg_temp.expect(EXISTS (SELECT 1 FROM public.audit_log WHERE record_id = :'sale' AND changes ? 'salesperson_partner_id'), 'la reasignación no quedó en la bitácora');
 SELECT pg_temp.expect(pg_temp.fails(format('UPDATE public."order" SET salesperson_partner_id = %L WHERE id = %L', :'customer', :'sale')), 'un cliente quedó como vendedor');
+
+-- Una orden confirmada no cambia de tipo: así se quitaba el vendedor que puso el owner (TRY-165).
+SELECT pg_temp.login(:'member');
+SELECT pg_temp.expect(pg_temp.fails(format('UPDATE public."order" SET order_type = ''purchase'' WHERE id = %L', :'sale')), 'un miembro pasó a compra una venta confirmada');
+SELECT pg_temp.expect(pg_temp.seller(:'sale') = :'owner_partner', 'la venta confirmada perdió el vendedor que asignó el owner');
 
 -- Tienda en línea (sin quien la cree): sin vendedor.
 RESET ROLE;
