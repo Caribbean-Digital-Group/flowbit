@@ -16,6 +16,8 @@ export interface ProductFormData {
   tax_rate: number
   tax_included: boolean
   is_stockable: boolean
+  /** Tarifa de servicio: se puede elegir como tarifa base de un contrato (TRY-169). */
+  is_rate: boolean
   stock_quantity: number
   stock_min: number
   stock_max: number
@@ -57,6 +59,7 @@ export const createEmptyProductForm = (): ProductFormData => ({
   tax_rate: 16.00,
   tax_included: false,
   is_stockable: true,
+  is_rate: false,
   stock_quantity: 0,
   stock_min: 0,
   stock_max: 0,
@@ -98,6 +101,11 @@ const props = withDefaults(defineProps<Props>(), {
 const isExisting = computed(() => Boolean(props.productId))
 
 const formData = defineModel<ProductFormData>({ required: true })
+
+// Una tarifa de servicio no lleva inventario: al marcarla se apaga «Gestionar inventario».
+watch(() => formData.value.is_rate, (isRate) => {
+  if (isRate) formData.value.is_stockable = false
+})
 
 const productTypeOptions = [
   { value: 'product', label: 'Producto' },
@@ -334,10 +342,28 @@ const formatCurrency = (value: number): string => {
               <input
                 v-model="formData.is_stockable"
                 type="checkbox"
-                :disabled="readonly"
+                :disabled="readonly || formData.is_rate"
                 class="w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500"
               />
               <span class="text-sm text-slate-700">Gestionar inventario</span>
+            </label>
+          </div>
+
+          <div class="sm:col-span-2">
+            <label class="flex items-start gap-2 cursor-pointer">
+              <input
+                id="product-is-rate"
+                v-model="formData.is_rate"
+                type="checkbox"
+                :disabled="readonly"
+                class="mt-0.5 w-4 h-4 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500"
+              />
+              <span class="text-sm text-slate-700">
+                Es una tarifa de servicio
+                <span class="block text-slate-500">
+                  Se puede elegir como tarifa base de un servicio. Una tarifa no lleva inventario.
+                </span>
+              </span>
             </label>
           </div>
 

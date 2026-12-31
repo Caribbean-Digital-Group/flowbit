@@ -33,7 +33,9 @@ const mapFormToProductInsert = (value: ProductFormData): Omit<TablesInsert<'prod
   currency: value.currency.trim() || 'MXN',
   tax_rate: value.tax_rate,
   tax_included: value.tax_included,
-  is_stockable: value.is_stockable,
+  // Una tarifa de servicio no lleva inventario (lo exige la base).
+  is_stockable: value.is_stockable && !value.is_rate,
+  is_rate: value.is_rate,
   stock_quantity: value.stock_quantity,
   stock_min: value.stock_min,
   stock_max: value.stock_max,
