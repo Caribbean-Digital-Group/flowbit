@@ -1,5 +1,3 @@
-import type { TablesUpdate } from '../../types/database.types'
-
 /** Lo que se necesita de una persona del equipo para ofrecerla como vendedor. */
 export interface SalespersonCandidate {
   partner_id: string
@@ -18,9 +16,3 @@ export const toSalespersonOptions = (members: readonly SalespersonCandidate[]): 
       label: m.partner_display_name?.trim() || m.partner_name?.trim() || 'Sin nombre'
     }))
     .sort((a, b) => a.label.localeCompare(b.label, 'es-MX'))
-
-/** La columna llega a los tipos generados con `npm run db:types`; entonces esto se vuelve un objeto simple. */
-export const salespersonUpdate = (partnerId: string): TablesUpdate<'order'> => {
-  const update: Record<string, unknown> = { salesperson_partner_id: partnerId }
-  return update as TablesUpdate<'order'>
-}

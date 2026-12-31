@@ -352,7 +352,7 @@ const handleSave = async () => {
     const salespersonId = formData.value.salesperson_partner_id
     const salesperson = isAdmin.value && formData.value.order_type === 'sale'
       && salespersonId && salespersonId !== authStore.partner?.id
-      ? salespersonUpdate(salespersonId)
+      ? { salesperson_partner_id: salespersonId }
       : {}
     const updated = await updateOrder(orderId, companyId, { ...mapFormToOrderUpdate(formData.value), ...salesperson })
     if (!updated) {
