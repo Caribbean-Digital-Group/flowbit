@@ -514,7 +514,7 @@ const formatCurrency = (value: number): string => {
           v-model="formData.order_type"
           label="Tipo"
           :options="orderTypeOptions"
-          :readonly="readonly"
+          :readonly="readonly || formData.order_state !== 'draft'"
           required
           size="md"
         />
