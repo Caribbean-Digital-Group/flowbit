@@ -1,4 +1,5 @@
 import type { Database, Json, Tables, TablesInsert, TablesUpdate } from './database.types'
+import type { TableRow } from './rows.types'
 
 /**
  * Tipos del motor de aprobaciones sobre los tipos generados (`database.types.ts`).
@@ -89,7 +90,7 @@ export type ApprovalDelegationRow = Tables<'approval_delegation'>
 
 // ─── Solicitudes ────────────────────────────────────────────────────────────
 
-export type ApprovalRequestRow = Override<Tables<'approval_request'>, {
+export type ApprovalRequestRow = Override<TableRow<'approval_request'>, {
   priority: ApprovalPriority
   field_values: ApprovalFieldValues
 }>

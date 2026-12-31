@@ -1,8 +1,9 @@
-import type { Database, Tables, TablesUpdate } from '~/types/database.types'
+import type { Database, TablesUpdate } from '~/types/database.types'
+import type { TableRow } from '~/types/rows.types'
 import type { DeliveryShortage, PrepareDeliveryResult } from '~/types/sales.types'
 import { isCreditLimitError } from '~/utils/receivables'
 
-type Order = Tables<'order'>
+type Order = TableRow<'order'>
 type OrderRowView = Database['public']['Views']['v_orders']['Row']
 type OrderUpdate = TablesUpdate<'order'>
 type OrderType = Database['public']['Enums']['order_type']

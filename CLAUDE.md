@@ -395,6 +395,7 @@ pages/admin/{module}/
 
 - Siempre estricto; nunca usar `any`
 - Usar tipos generados de `~/types/database.types` — `Tables<'entity'>`, `TablesInsert<'entity'>`, `TablesUpdate<'entity'>`
+- Filas leídas de `order` o `approval_request`: `TableRow<'tabla'>` de `~/types/rows.types`, no `Tables<'tabla'>`. Sus tipos generados incluyen un campo calculado (una función que recibe la fila) que `select('*')` no devuelve
 - Props siempre con `interface Props` + `withDefaults(defineProps<Props>(), {...})`
 - Emits siempre tipados: `defineEmits<{ 'event-name': [payload: Type] }>()`
 - `const` sobre `let`, nunca `var`
