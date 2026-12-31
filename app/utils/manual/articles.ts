@@ -2475,7 +2475,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'Una gestión correcta del equipo garantiza que cada persona tenga el acceso apropiado y que la información sensible esté protegida. Los roles determinan las capacidades de cada miembro.',
     tips: [
       'Al invitar, la persona recibe un correo con el enlace para aceptar. Si no le llega, usa «Reenviar» en «Invitaciones enviadas» y pídele que revise el spam.',
-      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, el enlace abre el registro y verá la invitación en cuanto confirme ese correo.',
+      'Invita al correo con el que la persona entra a Flowbit. Si aún no tiene cuenta, el enlace abre el registro y, al confirmar ese correo, llega directo a la invitación.',
       'Si el correo no sale, la invitación sigue pendiente: avísale a la persona que entre a Flowbit y abra «Invitaciones».',
       'Los roles determinan los permisos: Owner > Admin > Member > Viewer.',
       'El Owner tiene control total incluyendo facturación; limita el número de Owners.',

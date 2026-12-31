@@ -24,6 +24,7 @@ export default defineEventHandler(async (event) => {
     'Disallow: /api/',
     'Disallow: /health',
     'Disallow: /reset-password',
+    'Disallow: /confirm',
     'Disallow: /stores/*/cart',
     'Disallow: /stores/*/checkout',
     'Disallow: /stores/*/account',

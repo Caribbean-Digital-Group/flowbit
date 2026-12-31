@@ -356,7 +356,7 @@ const handleRegister = async () => {
     const { success, error, requiresConfirmation } = await signUp({
       email: registerForm.email,
       password: registerForm.password,
-    })
+    }, route.query.redirect)
 
     if (!success) {
       registerError.value = error
