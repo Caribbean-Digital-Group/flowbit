@@ -3,7 +3,7 @@ import { test, expect } from './fixtures'
 
 /**
  * Aviso de contacto parecido (TRY-153) contra un Supabase simulado en el navegador:
- * al capturar un contacto, en el alta rápida del POS y al importar por CSV. Nunca impide guardar.
+ * al capturar un contacto, en el alta rápida del POS, en un lead (TRY-156) y al importar por CSV. Nunca impide guardar.
  */
 const USER_ID = '00000000-0000-4000-8000-0000000000a1'
 const COMPANY_ID = '00000000-0000-4000-8000-0000000000c1'
@@ -51,6 +51,7 @@ const openAt = async (page: Page, path: string): Promise<Contact[]> => {
       '/rest/v1/rpc/get_partner_companies': [{ company_id: COMPANY_ID, company_name: 'Demo', role: 'owner', is_default: true }],
       '/rest/v1/pos_session': [{ id: 's-1', company_id: COMPANY_ID, register_id: 'reg-1', status: 'open' }],
       '/rest/v1/pos_register': [{ id: 'reg-1', company_id: COMPANY_ID, name: 'Caja 1', default_partner_id: null }],
+      '/rest/v1/v_crm_leads': [{ id: 'l-1', company_id: COMPANY_ID, name: 'Lead abierto', stage_id: 'st-1', partner_id: null, contact_name: 'Laura', contact_email: 'hola@cafe.test' }],
       '/rest/v1/company': [{ id: COMPANY_ID, name: 'Demo', display_name: 'Demo', is_active: true }],
     }
     const found = rows[pathname] ?? []
@@ -98,6 +99,41 @@ test('el alta rápida del POS ofrece usar el cliente que ya existe', async ({ pa
   await expect(page.getByText('Cliente del ticket')).toHaveCount(0)
   await expect(page.getByText('Café del Centro SA de CV')).toBeVisible()
   expect(contacts).toHaveLength(1)
+  expect(pageErrors).toEqual([])
+})
+
+test('un lead ofrece usar el contacto que ya existe', async ({ page, pageErrors }) => {
+  const contacts = await openAt(page, '/admin/crm/leads/create')
+  await page.getByPlaceholder('Juan Pérez').fill('Laura')
+  await expect(page.getByText('Ya existe un contacto parecido')).toHaveCount(0)
+  await page.getByPlaceholder('juan@empresa.com').fill('hola@cafe.test')
+  await expect(page.getByText('Tiene el mismo correo')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Usar a Café del Centro SA de CV' }).click()
+  await expect(page.getByText('Ya existe un contacto parecido')).toHaveCount(0)
+  await expect(page.getByLabel('Partner vinculado')).toHaveText('Café del Centro SA de CV')
+  expect(contacts).toHaveLength(1)
+  expect(pageErrors).toEqual([])
+})
+
+test('el detalle de un lead avisa al editarlo, no al consultarlo', async ({ page, pageErrors }) => {
+  await openAt(page, '/admin/crm/leads/l-1')
+  await expect(page.getByRole('heading', { name: 'Lead abierto' })).toBeVisible()
+  await expect(page.getByText('Ya existe un contacto parecido')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Editar' }).first().click()
+  await expect(page.getByText('Tiene el mismo correo')).toBeVisible()
+  expect(pageErrors).toEqual([])
+})
+
+test('un lead crea a otra persona con el mismo nombre y hereda su correo', async ({ page, pageErrors }) => {
+  const contacts = await openAt(page, '/admin/crm/leads/create')
+  await page.getByPlaceholder('Juan Pérez').fill('Café del Centro')
+  await page.getByPlaceholder('juan@empresa.com').fill('otra@cafe.test')
+  await expect(page.getByText('Tiene el mismo nombre')).toBeVisible()
+  await page.getByRole('button', { name: 'Crear nuevo contacto' }).click()
+  await expect.poll(() => contacts.length).toBe(2)
+  expect(contacts[1]).toMatchObject({ name: 'Café del Centro', email: 'otra@cafe.test', company_type: 'person' })
+  await expect(page.getByRole('button', { name: 'Crear nuevo contacto' })).toHaveCount(0)
   expect(pageErrors).toEqual([])
 })
 

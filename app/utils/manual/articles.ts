@@ -1824,11 +1824,12 @@ export const ARTICLES: DocArticle[] = [
       'El título debe describir claramente la oportunidad: "Venta ERP a Empresa XYZ".',
       'El valor estimado ayuda a priorizar: trabaja primero las oportunidades de mayor impacto.',
       'Asigna la etapa inicial correctamente según el avance real de la negociación.',
+      'Si el nombre, correo o teléfono coincide con un contacto que ya tienes, aparece «Ya existe un contacto parecido»: elige «Usar este» para no duplicarlo. Si es otra persona, continúa sin problema.',
       'Programa una primera actividad de seguimiento inmediatamente al crear el lead.'
     ],
     fields: [
       { label: 'Título / Oportunidad', required: true, type: 'text', description: 'Nombre descriptivo de la oportunidad de negocio.', tip: 'Incluye el cliente y el producto/servicio: "Digitalización Contabilidad - Empresa ABC".' },
-      { label: 'Socio / Prospecto', required: false, type: 'relation', description: 'Empresa o persona con quien se trabaja la oportunidad.', tip: 'Si es un cliente nuevo, créalo primero en el módulo de Socios.' },
+      { label: 'Socio / Prospecto', required: false, type: 'relation', description: 'Empresa o persona con quien se trabaja la oportunidad.', tip: 'Si es nuevo, captura su nombre, correo y teléfono y elige «Crear nuevo contacto»: se da de alta con esos datos.' },
       { label: 'Etapa del Pipeline', required: true, type: 'select', description: 'Etapa actual de la negociación en el proceso de ventas.', tip: 'Sé honesto con la etapa real; no adelantes etapas por optimismo excesivo.' },
       { label: 'Responsable', required: false, type: 'relation', description: 'Miembro del equipo encargado de dar seguimiento al lead.', tip: 'El responsable recibirá alertas de actividades vencidas para no perder el seguimiento.' },
       { label: 'Valor Estimado', required: false, type: 'number', description: 'Valor monetario potencial de la oportunidad si se gana.', tip: 'Útil para priorizar y calcular el forecast de ventas; actualízalo si cambia la propuesta.' },

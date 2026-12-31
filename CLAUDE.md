@@ -108,7 +108,7 @@ flowbit/
 > generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
 
 > Fusión de contactos: el RPC `merge_partner` pasa todo lo de la empresa a un contacto y retira el otro, sin borrar (`partner_merge` guarda la ficha original).
-> Detección pura en `app/utils/partnerDuplicates.ts`; la misma avisa al crear, importar por CSV y en el alta rápida del POS (`PartnerDuplicateNotice`), sin bloquear. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
+> Detección pura en `app/utils/partnerDuplicates.ts`; la misma avisa al crear, importar por CSV, en el alta rápida del POS y en los leads (`PartnerDuplicateNotice`), sin bloquear. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
 > `scripts/ci/check-partner-merge.sql` (`moved` o `kept`); si no, la CI falla. Ver `docs/partner-merge.md`.
 
 ### CRM
