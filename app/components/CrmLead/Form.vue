@@ -66,12 +66,17 @@ export const currencyOptions = [
 </script>
 
 <script setup lang="ts">
+import type { Tables } from '~/types/database.types'
+import type { PartnerMatch } from '~/utils/partnerDuplicates'
+
 interface Props {
   readonly?: boolean
   stageOptions?: { value: string; label: string }[]
   partnerOptions?: { value: string; label: string }[]
   responsibleOptions?: { value: string; label: string }[]
   isCreatingPartner?: boolean
+  /** Contactos que se parecen al del lead: solo avisa (TRY-156). */
+  similarContacts?: PartnerMatch<Tables<'partner'>>[]
 }
 
 const props = withDefaults(defineProps<Props>(), {
@@ -79,10 +84,14 @@ const props = withDefaults(defineProps<Props>(), {
   stageOptions: () => [],
   partnerOptions: () => [],
   responsibleOptions: () => [],
-  isCreatingPartner: false
+  isCreatingPartner: false,
+  similarContacts: () => []
 })
 
-const emit = defineEmits<{ 'create-partner': [] }>()
+const emit = defineEmits<{
+  'create-partner': []
+  'use-partner': [partner: Tables<'partner'>]
+}>()
 
 const formData = defineModel<CrmLeadFormData>({ required: true })
 
@@ -216,6 +225,12 @@ const formatCurrency = (value: number): string =>
                 </svg>
                 {{ isCreatingPartner ? 'Creando contacto…' : 'Crear nuevo contacto' }}
               </button>
+              <PartnerDuplicateNotice
+                :matches="similarContacts"
+                selectable
+                class="mt-3"
+                @select="emit('use-partner', $event)"
+              />
             </div>
           </div>
 

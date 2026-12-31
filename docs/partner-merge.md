@@ -32,6 +32,7 @@ El mismo criterio avisa «Ya existe un contacto parecido» antes de crear el dup
 |---|---|
 | `/admin/partners/create` | Enlace a la ficha existente, en otra pestaña para no perder lo capturado |
 | Alta rápida del POS | «Usar este»: asocia el cliente existente al ticket |
+| Alta y edición de un lead | «Usar este»: vincula el contacto existente. El contacto nuevo hereda el correo y el teléfono del lead (`useCrmLeadContact`, TRY-156) |
 | Importación CSV | Marca las filas y permite omitirlas todas en un paso (`docs/csv-import.md`) |
 
 `buildMatchIndex` arma un índice por listado y `findSimilarPartners` consulta en él, así que escribir no recorre todos
