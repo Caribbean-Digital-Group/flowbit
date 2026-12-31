@@ -7366,6 +7366,64 @@ export type Database = {
           },
         ]
       }
+      sales_target: {
+        Row: {
+          active: boolean | null
+          amount: number
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          id: string
+          month: number
+          partner_id: string | null
+          updated_at: string | null
+          updated_by: string | null
+          year: number
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean | null
+          amount?: number
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          month: number
+          partner_id?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          year: number
+        }
+        Update: {
+          active?: boolean | null
+          amount?: number
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          month?: number
+          partner_id?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+          year?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_target_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_target_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       stock_count: {
         Row: {
           active: boolean | null
@@ -14159,6 +14217,15 @@ export type Database = {
         Args: { p_company_id: string; p_from: string; p_to: string }
         Returns: Json
       }
+      get_sales_target_progress: {
+        Args: { p_company_id: string; p_month: number; p_year: number }
+        Returns: {
+          partner_id: string
+          partner_name: string
+          sold: number
+          target: number
+        }[]
+      }
       get_storefront: { Args: { p_slug: string }; Returns: Json }
       get_storefront_active_visitors: {
         Args: { p_company_id: string }
@@ -14664,6 +14731,10 @@ export type Database = {
       }
       queue_notification_test: {
         Args: { p_company_id: string }
+        Returns: string
+      }
+      queue_team_invitation_email: {
+        Args: { p_relationship_id: string }
         Returns: string
       }
       react_website_post: {
