@@ -16,6 +16,7 @@ BEGIN;
 CREATE TEMP TABLE partner_ref (ref TEXT PRIMARY KEY, kind TEXT NOT NULL) ON COMMIT DROP;
 INSERT INTO partner_ref VALUES
     ('order.partner_id', 'moved'),
+    ('service_contract.partner_id', 'moved'),
     ('expense.partner_id', 'moved'),
     ('crm_lead.partner_id', 'moved'),
     ('crm_lead.responsible_partner_id', 'moved'),
@@ -36,6 +37,8 @@ INSERT INTO partner_ref VALUES
     ('partner_merge.target_partner_id', 'kept'),
     ('order.created_by_partner_id', 'kept'),
     ('order.salesperson_partner_id', 'kept'),
+    ('service_contract.salesperson_partner_id', 'kept'),
+    ('service_contract_event.actor_partner_id', 'kept'),
     ('employee.partner_id', 'kept'),
     ('project_timesheet.partner_id', 'kept'),
     ('sales_target.partner_id', 'kept'),
