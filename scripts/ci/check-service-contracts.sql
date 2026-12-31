@@ -204,4 +204,4 @@ SELECT public.merge_partner(:'company', :'customer', :'duplicate') \g /dev/null
 SELECT pg_temp.expect((SELECT partner_id = :'duplicate' FROM public.service_contract WHERE id = :'second'), 'la fusión no pasó el servicio activo al contacto destino');
 
 ROLLBACK;
-cho '✓ servicios: borradores del equipo, ciclo de vida solo owner/admin, folio, tarifa y periodos'
+\echo '✓ servicios: borradores del equipo, ciclo de vida solo owner/admin, folio, tarifa y periodos'
