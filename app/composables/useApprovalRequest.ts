@@ -1,4 +1,4 @@
-import type { Tables } from '~/types/database.types'
+import type { TableRow } from '~/types/rows.types'
 import type { ApprovalActionRpc, ApprovalRpcArgs } from '~/composables/useApprovalClient'
 import type {
   ApprovalBulkResult,
@@ -303,7 +303,7 @@ export const useApprovalRequest = () => {
     const data = await rpc(fn, args, context)
     // `ApprovalActionRpc` solo admite RPC que devuelven una fila de `approval_request`
     // (`SetofOptions.to`); TypeScript no lo deduce dentro del genérico, de ahí la anotación.
-    const row = data ? toApprovalRequestRow(data as Tables<'approval_request'>) : null
+    const row = data ? toApprovalRequestRow(data as TableRow<'approval_request'>) : null
     return { data: row, errorMessage: row ? null : lastError.value }
   }
 

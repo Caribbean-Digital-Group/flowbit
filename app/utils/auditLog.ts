@@ -64,6 +64,7 @@ export const AUDIT_FIELD_LABELS: Record<string, string> = {
   order_type: 'Tipo de orden',
   order_date: 'Fecha de la orden',
   partner_id: 'Contacto',
+  salesperson_partner_id: 'Vendedor',
   payment_status: 'Estado de pago',
   delivery_status: 'Estado de entrega',
   payment_method_id: 'Método de pago',

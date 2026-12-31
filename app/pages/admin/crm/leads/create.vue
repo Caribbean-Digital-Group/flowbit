@@ -15,17 +15,24 @@ const { selectedCompanyId } = storeToRefs(authStore)
 
 const { createLead } = useCrmLead()
 const { getStagesByCompany } = useCrmStage()
-const { getPartnersByCompany, createPartner } = usePartner()
+const { getPartnersByCompany } = usePartner()
 const { getCompanyMembers } = useMembership()
 
 const formData = ref<CrmLeadFormData>(createEmptyCrmLeadForm())
 const isSaving = ref(false)
-const isCreatingPartner = ref(false)
 const errorMessage = ref<string | null>(null)
+
+const {
+  contacts,
+  partnerOptions,
+  similarContacts,
+  isCreatingPartner,
+  linkContact,
+  createContact
+} = useCrmLeadContact(formData, selectedCompanyId, errorMessage)
 
 const stages = ref<CrmLeadStageRow[]>([])
 const stageOptions = ref<{ value: string; label: string }[]>([])
-const partnerOptions = ref<{ value: string; label: string }[]>([])
 const memberOptions = ref<{ value: string; label: string }[]>([])
 
 const loadOptions = async () => {
@@ -34,16 +41,13 @@ const loadOptions = async () => {
 
   const [stageList, partners, members] = await Promise.all([
     getStagesByCompany(companyId),
-    getPartnersByCompany(companyId, { active: true }),
+    getPartnersByCompany(companyId),
     getCompanyMembers(companyId, 'team')
   ])
 
   stages.value = stageList
   stageOptions.value = stageList.filter(s => !s.is_lost).map(s => ({ value: s.id, label: s.name }))
-  partnerOptions.value = partners.map(p => ({
-    value: p.id,
-    label: (p.display_name?.trim() || p.name)?.trim() || p.id
-  }))
+  contacts.value = partners
   memberOptions.value = members
     .filter(m => m.is_active && m.partner_user_id)
     .map(m => ({
@@ -103,30 +107,6 @@ const mapFormToInsert = (
   priority: value.priority,
   tags: value.tags ? value.tags.split(',').map(t => t.trim()).filter(Boolean) : []
 })
-
-const handleCreatePartner = async () => {
-  const companyId = selectedCompanyId.value
-  if (!companyId) return
-  const rawName = (formData.value.contact_name || formData.value.contact_company).trim()
-  if (!rawName) { errorMessage.value = 'Ingresa el nombre del contacto o empresa antes de crear el partner.'; return }
-
-  const duplicate = partnerOptions.value.some(p => p.label.toLowerCase() === rawName.toLowerCase())
-  if (duplicate) { errorMessage.value = `Ya existe un partner con el nombre "${rawName}".`; return }
-
-  isCreatingPartner.value = true
-  errorMessage.value = null
-  try {
-    const created = await createPartner(companyId, {
-      name: rawName,
-      display_name: formData.value.contact_name.trim() || null
-    })
-    if (!created) { errorMessage.value = 'No se pudo crear el contacto. Verifica tus permisos.'; return }
-    partnerOptions.value = [...partnerOptions.value, { value: created.id, label: created.display_name?.trim() || created.name }]
-    formData.value.partner_id = created.id
-  } finally {
-    isCreatingPartner.value = false
-  }
-}
 
 const handleBack = () => router.push('/admin/crm/leads')
 
@@ -195,7 +175,9 @@ const handleCancel = () => router.push('/admin/crm/leads')
       :partner-options="partnerOptions"
       :responsible-options="memberOptions"
       :is-creating-partner="isCreatingPartner"
-      @create-partner="handleCreatePartner"
+      :similar-contacts="similarContacts"
+      @create-partner="createContact"
+      @use-partner="linkContact"
     />
   </CardSheet>
 </template>

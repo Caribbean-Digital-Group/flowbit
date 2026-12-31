@@ -108,7 +108,7 @@ flowbit/
 > generados sin casts; `types/valle.types.ts` solo estrecha dificultad y estado de misión. Reglas y decisiones: `docs/valle-bit.md`.
 
 > Fusión de contactos: el RPC `merge_partner` pasa todo lo de la empresa a un contacto y retira el otro, sin borrar (`partner_merge` guarda la ficha original).
-> Detección pura en `app/utils/partnerDuplicates.ts`; la misma avisa al crear, importar por CSV y en el alta rápida del POS (`PartnerDuplicateNotice`), sin bloquear. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
+> Detección pura en `app/utils/partnerDuplicates.ts`; la misma avisa al crear, importar por CSV, en el alta rápida del POS y en los leads (`PartnerDuplicateNotice`), sin bloquear. Al crear una tabla con llave foránea hacia `partner`, clasifícala en
 > `scripts/ci/check-partner-merge.sql` (`moved` o `kept`); si no, la CI falla. Ver `docs/partner-merge.md`.
 
 ### CRM
@@ -153,7 +153,7 @@ flowbit/
 > Cotizaciones compartibles: token + estado `quote_*` solo por RPC, bitácora `order_quote_event`; aceptar confirma la orden (`docs/sales-flow-analysis.md` §9).
 > El correo al cliente se encola con `order_quote_send_email` y usa `app/utils/quoteEmail.ts`; el historial lo registra solo cuando sale (`docs/notifications.md`).
 >
-> Metas de venta: vendido = cobrado neto con IVA (`v_revenue_ledger`), atribuido a quien creó la orden (`created_by_partner_id`); la tienda en línea solo suma a la empresa.
+> Metas de venta: vendido = cobrado neto con IVA (`v_revenue_ledger`), atribuido al vendedor de la orden (`salesperson_partner_id`: al crear, quien la crea; solo owner/admin lo reasignan, lo valida un trigger); la tienda en línea solo suma a la empresa.
 > `sales_target.partner_id` nulo = meta de la empresa. Avance y ritmo puros en `app/utils/salesTargets.ts` (`docs/sales-targets.md`).
 >
 > Límite de crédito: con `sales_settings.block_over_credit_limit` (apagado por defecto, solo owner/admin) `post_order` rechaza ventas que exceden `partner.credit_limit`;
@@ -395,6 +395,7 @@ pages/admin/{module}/
 
 - Siempre estricto; nunca usar `any`
 - Usar tipos generados de `~/types/database.types` — `Tables<'entity'>`, `TablesInsert<'entity'>`, `TablesUpdate<'entity'>`
+- Filas leídas de `order` o `approval_request`: `TableRow<'tabla'>` de `~/types/rows.types`, no `Tables<'tabla'>`. Sus tipos generados incluyen un campo calculado (una función que recibe la fila) que `select('*')` no devuelve
 - Props siempre con `interface Props` + `withDefaults(defineProps<Props>(), {...})`
 - Emits siempre tipados: `defineEmits<{ 'event-name': [payload: Type] }>()`
 - `const` sobre `let`, nunca `var`
@@ -683,6 +684,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
 - Invitaciones: flujo asincrónico via `useMembership`; el correo sale aparte (`sendInvitationEmail`) y nunca impide invitar
 
+- Registro: el correo de confirmación vuelve a `/confirm?redirect=`, que abre el destino saneado con `sanitizeRedirect`. Ver `docs/signup-redirect.md`
 - Verificación en dos pasos (TOTP), opcional por persona: la exige la base en los helpers de pertenencia (sin código, una sesión de quien la activó no pertenece a nada). `authStore.mfaPending` indica que falta el código y `FormMfaChallenge` lo pide; toda pantalla nueva de inicio de sesión debe contemplarlo. Ver `docs/security-mfa.md`
 
 ### Computed del auth store

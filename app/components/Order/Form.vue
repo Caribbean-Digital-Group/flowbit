@@ -34,6 +34,9 @@ export interface OrderFormData {
   partner_name: string
   created_by_partner_id: string | null
   created_by_partner_name: string
+  /** Quién hizo la venta (TRY-158). `null` en compras y en pedidos de la tienda en línea. */
+  salesperson_partner_id: string | null
+  salesperson_name: string
   order_date: string
   confirmation_date: string | null
   delivery_date: string
@@ -80,6 +83,8 @@ export const createEmptyOrderForm = (): OrderFormData => ({
   partner_name: '',
   created_by_partner_id: null,
   created_by_partner_name: '',
+  salesperson_partner_id: null,
+  salesperson_name: '',
   order_date: localDateKey(),
   confirmation_date: null,
   delivery_date: '',
@@ -144,6 +149,8 @@ interface Props {
   projectOptions?: { value: string; label: string }[]
   paymentMethodOptions?: { value: string; label: string }[]
   warehouseOptions?: { value: string; label: string }[]
+  /** Equipo que puede ser vendedor. Vacío = el campo es de solo lectura. */
+  salespersonOptions?: { value: string; label: string }[]
   /** Permite catálogo, autocompletado y alta de productos al guardar la línea. */
   companyId?: string | null
 }
@@ -154,6 +161,7 @@ const props = withDefaults(defineProps<Props>(), {
   projectOptions: () => [],
   paymentMethodOptions: () => [],
   warehouseOptions: () => [],
+  salespersonOptions: () => [],
   companyId: null
 })
 
@@ -190,6 +198,14 @@ const deliveryStatusBadgeVariant: Record<DeliveryStatus, 'success' | 'warning' |
 const warehouseSelectModel = computed({
   get: () => formData.value.warehouse_id ?? '',
   set: (v: string) => { formData.value.warehouse_id = v || null }
+})
+
+const salespersonSelectModel = computed({
+  get: () => formData.value.salesperson_partner_id ?? '',
+  set: (v: string) => {
+    formData.value.salesperson_partner_id = v || null
+    formData.value.salesperson_name = props.salespersonOptions.find(o => o.value === v)?.label ?? ''
+  }
 })
 
 const warehouseLabel = computed(() =>
@@ -619,6 +635,27 @@ const formatCurrency = (value: number): string => {
           v-else
           :model-value="warehouseLabel"
           :label="formData.order_type === 'purchase' ? 'Almacén de recepción' : 'Almacén de salida'"
+          readonly
+          size="md"
+        />
+      </div>
+
+      <!-- Vendedor: solo en ventas -->
+      <div v-if="formData.order_type === 'sale'">
+        <FormSelect
+          v-if="isEditing && salespersonOptions.length > 0"
+          id="order-salesperson"
+          v-model="salespersonSelectModel"
+          label="Vendedor"
+          :options="salespersonOptions"
+          placeholder="Selecciona…"
+          size="md"
+        />
+        <FormInput
+          v-else
+          id="order-salesperson"
+          :model-value="formData.salesperson_name || 'Sin vendedor'"
+          label="Vendedor"
           readonly
           size="md"
         />

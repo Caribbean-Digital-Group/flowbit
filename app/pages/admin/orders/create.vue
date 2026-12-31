@@ -46,6 +46,7 @@ const { getProjectsByCompany } = useProject()
 const { getAllByCompany: getPaymentMethodsByCompany } = usePaymentMethod()
 const { getWarehousesByCompany } = useWarehouse()
 const { getDefaultTerms } = useSalesSettings()
+const { getCompanyMembers } = useMembership()
 
 const formData = ref<OrderFormData>(createEmptyOrderForm())
 const orderLines = ref<OrderLine[]>([])
@@ -53,6 +54,8 @@ const partnerOptions = ref<{ value: string; label: string }[]>([])
 const projectOptions = ref<{ value: string; label: string }[]>([])
 const paymentMethodOptions = ref<{ value: string; label: string }[]>([])
 const warehouseOptions = ref<{ value: string; label: string }[]>([])
+/** Solo owner/admin eligen vendedor; para los demás es quien crea la orden (TRY-158). */
+const salespersonOptions = ref<{ value: string; label: string }[]>([])
 const isSaving = ref(false)
 const errorMessage = ref<string | null>(null)
 
@@ -89,6 +92,20 @@ const mapFormToOrderUpdate = (value: OrderFormData): TablesUpdate<'order'> => ({
   // Entrega y pago los deriva la base de datos; warehouse_id llega con db:types
   ...({ payment_method_id: value.payment_method_id || null, warehouse_id: value.warehouse_id || null } as Record<string, unknown>)
 } as TablesUpdate<'order'>)
+
+const isAdmin = computed(() => {
+  const role = authStore.companies.find(c => c.company.id === selectedCompanyId.value)?.role
+  return role === 'owner' || role === 'admin'
+})
+
+const loadSalespeople = async () => {
+  const companyId = selectedCompanyId.value
+  salespersonOptions.value = companyId && isAdmin.value
+    ? toSalespersonOptions(await getCompanyMembers(companyId, 'team'))
+    : []
+  formData.value.salesperson_partner_id = authStore.partner?.id ?? null
+  formData.value.salesperson_name = authStore.partnerDisplayName ?? ''
+}
 
 const loadPartners = async () => {
   const companyId = selectedCompanyId.value
@@ -286,6 +303,7 @@ watch([selectedCompanyId, duplicateFromId], async () => {
   await loadPartners()
   await loadDuplicateSource()
   await loadDefaultTerms()
+  await loadSalespeople()
 }, { immediate: true })
 
 const handleBack = () => {
@@ -330,7 +348,13 @@ const handleSave = async () => {
       return
     }
 
-    const updated = await updateOrder(orderId, companyId, mapFormToOrderUpdate(formData.value))
+    // Sin cambio no se envía: al crear, la base ya pone a quien la crea.
+    const salespersonId = formData.value.salesperson_partner_id
+    const salesperson = isAdmin.value && formData.value.order_type === 'sale'
+      && salespersonId && salespersonId !== authStore.partner?.id
+      ? salespersonUpdate(salespersonId)
+      : {}
+    const updated = await updateOrder(orderId, companyId, { ...mapFormToOrderUpdate(formData.value), ...salesperson })
     if (!updated) {
       errorMessage.value = 'La orden se creó pero no se pudieron guardar los datos adicionales.'
       return
@@ -453,6 +477,7 @@ const handleCancel = () => {
       :project-options="projectOptions"
       :payment-method-options="paymentMethodOptions"
       :warehouse-options="warehouseOptions"
+      :salesperson-options="salespersonOptions"
       :company-id="selectedCompanyId"
     />
   </CardSheet>

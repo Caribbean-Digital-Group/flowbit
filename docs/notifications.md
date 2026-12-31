@@ -150,8 +150,8 @@ Al invitar desde **Equipo**, la persona recibe un correo con la empresa, quién 
   destino. La invitación solo la ve quien confirma ese correo (`docs/security-definer.md`).
 - **Topes:** 3 por hora por invitación, 20 por hora por empresa, 40 por día por persona que invita y 5 por día por destinatario
   entre todas las empresas. El texto es fijo. Así el servidor compartido no sirve para enviar spam.
-- Si la persona se registra y su proveedor de correo abre la confirmación en otra pestaña, puede perder el destino: verá la
-  invitación en el ícono de invitaciones del encabezado.
+- Quien se registra desde el enlace llega a su invitación al confirmar el correo, aunque lo abra en otro dispositivo
+  (`docs/signup-redirect.md`).
 - Pruebas: `scripts/ci/check-team-invitation-email.sql` (en `npm run db:check`), `tests/utils/teamInvitationEmail.test.ts`
   y `e2e/team-invitation.spec.ts`.
 

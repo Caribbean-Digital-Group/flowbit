@@ -13,6 +13,7 @@
  */
 
 import type { Json, Tables } from '../../types/database.types'
+import type { TableRow } from '../../types/rows.types'
 import type {
   ApprovalCategoryRow,
   ApprovalCondition,
@@ -169,7 +170,7 @@ export const toApprovalFlowStepApproverRow = (row: Tables<'approval_flow_step_ap
   kind: pickKey(APPROVAL_APPROVER_KIND_LABELS, row.kind, 'owners')
 })
 
-export const toApprovalRequestRow = (row: Tables<'approval_request'>): ApprovalRequestRow => ({
+export const toApprovalRequestRow = (row: TableRow<'approval_request'>): ApprovalRequestRow => ({
   ...row,
   priority: pickKey(APPROVAL_PRIORITY_LABELS, row.priority, 'normal'),
   field_values: parseApprovalFieldValues(row.field_values)
