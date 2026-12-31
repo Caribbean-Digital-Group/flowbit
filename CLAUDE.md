@@ -684,6 +684,7 @@ migraciones pasadas o agregan una con timestamp anterior a la última de la base
 - Membresías de equipo: tabla `partner_company_relationship` (roles: `owner`, `admin`, `member`)
 - Invitaciones: flujo asincrónico via `useMembership`; el correo sale aparte (`sendInvitationEmail`) y nunca impide invitar
 
+- Registro: el correo de confirmación vuelve a `/confirm?redirect=`, que abre el destino saneado con `sanitizeRedirect`. Ver `docs/signup-redirect.md`
 - Verificación en dos pasos (TOTP), opcional por persona: la exige la base en los helpers de pertenencia (sin código, una sesión de quien la activó no pertenece a nada). `authStore.mfaPending` indica que falta el código y `FormMfaChallenge` lo pide; toda pantalla nueva de inicio de sesión debe contemplarlo. Ver `docs/security-mfa.md`
 
 ### Computed del auth store

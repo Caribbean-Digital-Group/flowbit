@@ -1,5 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
+import { emailConfirmUrl } from '~/utils/authRedirect'
 import { passwordErrorMessage } from '~/utils/password'
 
 let supabaseClient: SupabaseClient<Database> | null = null
@@ -115,10 +116,12 @@ export const useSupabaseAuth = () => {
     return { success: true, error: null }
   }
 
-  const signUp = async (credentials: LoginCredentials): Promise<AuthResult> => {
+  /** `redirect`: ruta interna que se abre después de confirmar el correo. */
+  const signUp = async (credentials: LoginCredentials, redirect?: unknown): Promise<AuthResult> => {
     const { data, error } = await supabase.auth.signUp({
       email: credentials.email,
       password: credentials.password,
+      options: { emailRedirectTo: emailConfirmUrl(window.location.origin, redirect) },
     })
 
     if (error) {
