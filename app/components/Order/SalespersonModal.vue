@@ -45,7 +45,7 @@ const save = async () => {
   if (!canSave.value) return
   isSaving.value = true
   errorMessage.value = null
-  const updated = await updateOrder(props.orderId, props.companyId, salespersonUpdate(selectedId.value))
+  const updated = await updateOrder(props.orderId, props.companyId, { salesperson_partner_id: selectedId.value })
   isSaving.value = false
   if (!updated) {
     errorMessage.value = 'No se pudo cambiar el vendedor. Revisa que siga en el equipo e intenta de nuevo.'

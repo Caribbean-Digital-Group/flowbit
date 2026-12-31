@@ -3976,6 +3976,7 @@ export type Database = {
           quote_valid_until: string | null
           quote_viewed_at: string | null
           reference: string | null
+          salesperson_partner_id: string | null
           shipping_city: string | null
           shipping_cost: number | null
           shipping_country_code: string | null
@@ -4049,6 +4050,7 @@ export type Database = {
           quote_valid_until?: string | null
           quote_viewed_at?: string | null
           reference?: string | null
+          salesperson_partner_id?: string | null
           shipping_city?: string | null
           shipping_cost?: number | null
           shipping_country_code?: string | null
@@ -4120,6 +4122,7 @@ export type Database = {
           quote_valid_until?: string | null
           quote_viewed_at?: string | null
           reference?: string | null
+          salesperson_partner_id?: string | null
           shipping_city?: string | null
           shipping_cost?: number | null
           shipping_country_code?: string | null
@@ -4192,6 +4195,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "v_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_salesperson_partner_id_fkey"
+            columns: ["salesperson_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
             referencedColumns: ["id"]
           },
           {
@@ -11616,6 +11626,8 @@ export type Database = {
           quote_valid_until: string | null
           quote_viewed_at: string | null
           reference: string | null
+          salesperson_name: string | null
+          salesperson_partner_id: string | null
           shipping_city: string | null
           shipping_cost: number | null
           shipping_country_code: string | null
@@ -11690,6 +11702,13 @@ export type Database = {
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "v_projects"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_salesperson_partner_id_fkey"
+            columns: ["salesperson_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
             referencedColumns: ["id"]
           },
           {
