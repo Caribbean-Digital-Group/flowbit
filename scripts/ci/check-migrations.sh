@@ -73,3 +73,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-team
 
 # Cada quien ve las metas de venta que le tocan y «vendido» coincide con el reporte de ventas (TRY-126).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-sales-targets.sql"
+
+# El vendedor de una orden solo lo reasignan owner/admin y las metas lo siguen (TRY-158).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-order-salesperson.sql"

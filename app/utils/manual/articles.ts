@@ -595,6 +595,7 @@ export const ARTICLES: DocArticle[] = [
       { label: 'Fecha de Orden', required: true, type: 'date', description: 'Fecha en que se emite la orden.', tip: 'Por defecto es la fecha actual; cámbiala solo para registros históricos con justificación.' },
       { label: 'Fecha de Entrega', required: false, type: 'date', description: 'Fecha comprometida de entrega al cliente.', tip: 'Usa esta fecha para programar el picking y coordinar con el almacén.' },
       { label: 'Método de Pago', required: false, type: 'select', description: 'Forma de pago acordada con el socio.', tip: 'Si no existe el método, créalo primero en el módulo de Métodos de Pago.' },
+      { label: 'Vendedor', required: false, type: 'select', description: 'Quién hizo la venta; a esa persona le suma en sus metas. Solo en órdenes de venta.', tip: 'Por defecto eres tú. Solo el owner y los administradores pueden elegir a alguien más del equipo.' },
       { label: 'Moneda', required: false, type: 'select', description: 'Divisa en que se expresa la orden.', tip: 'Por defecto es MXN; cámbiala para clientes internacionales.' },
       { label: 'Notas', required: false, type: 'textarea', description: 'Instrucciones especiales, referencias o condiciones particulares de esta orden.', tip: 'Documenta todo lo que el almacén y el socio necesitan saber para procesar correctamente.' },
       { label: 'Términos y condiciones', required: false, type: 'textarea', description: 'Condiciones que ve el cliente o proveedor en la orden impresa y en la cotización en línea: vigencia, anticipo, garantía, devoluciones o reglas de entrega.', tip: 'Llega precargado con el texto predeterminado de tu empresa. Edítalo solo si esta orden tiene condiciones especiales.' }
@@ -626,6 +627,7 @@ export const ARTICLES: DocArticle[] = [
       'Una devolución acredita al cliente y, si eliges cuántas unidades regresan, las reingresa al almacén al mismo costo con que salieron.',
       'Solo puedes cancelar una orden si nada salió del almacén ni se cobró; si no, registra una devolución.',
       'Elige el almacén de salida en la orden si no es el predeterminado.',
+      '«Cambiar vendedor» (menú de opciones, solo owner y administradores) pasa la venta a otra persona del equipo, aunque ya esté confirmada o cobrada. El cambio queda en el historial de la orden.',
       '«Duplicar» (menú de opciones) abre una orden nueva en borrador con el mismo contacto, almacén, condiciones y líneas. Eliges si usar los precios de la orden original o los actuales del catálogo; las líneas de productos archivados se omiten con un aviso.'
     ],
     process: [
@@ -977,7 +979,7 @@ export const ARTICLES: DocArticle[] = [
     importance: 'El reporte de ventas te dice cuánto llevas; la meta te dice si es suficiente. Ver el ritmo necesario por día permite corregir a mitad de mes, no cuando ya cerró.',
     tips: [
       'Lo vendido es lo cobrado menos reembolsos, con IVA: la misma cifra «Cobrado neto» del reporte de ventas. Captura la meta también con IVA.',
-      'Una venta cuenta para quien creó la orden. Si alguien captura las órdenes de otra persona, la venta queda a nombre de quien capturó.',
+      'Una venta cuenta para el «Vendedor» de la orden, que al crearla es quien la captura. Si capturaste la venta de otra persona, un owner o administrador la reasigna con «Cambiar vendedor» en la orden.',
       'Los pedidos de la tienda en línea suman a la empresa, pero a ningún vendedor.',
       'Usa «Copiar del mes anterior» y ajusta solo lo que cambia, por ejemplo en temporada alta.',
       'La meta de la empresa no se calcula sumando las del equipo: puedes pedir un poco más en las individuales para tener margen.'
@@ -992,6 +994,7 @@ export const ARTICLES: DocArticle[] = [
       { question: '¿Quién ve las metas?', answer: 'El owner y los administradores ven y editan todas. Cada miembro ve la de la empresa y la suya, no las de sus compañeros.' },
       { question: '¿Por qué una venta confirmada no suma?', answer: 'Porque todavía no se cobra. Suma en el mes en que registras el cobro, igual que en el reporte de ventas.' },
       { question: '¿Cuentan los sábados?', answer: 'Las ventas del fin de semana sí suman. El ritmo por día se calcula de lunes a viernes, sin descontar días festivos.' },
+      { question: 'Cambié el vendedor de una orden ya cobrada, ¿qué pasa con las metas?', answer: 'Todo lo cobrado de esa orden pasa al vendedor nuevo, también el de meses anteriores. La meta de la empresa no cambia.' },
       { question: '¿Calcula comisiones?', answer: 'No. Solo compara lo vendido contra la meta.' }
     ],
     relatedModules: [

@@ -182,6 +182,11 @@ const archiveBlocker = computed(() => orderArchiveBlocker({
 const canArchive = computed(() => isAdmin.value && !isArchived.value && archiveBlocker.value === null)
 const canRestore = computed(() => isAdmin.value && isArchived.value)
 
+const showSalespersonModal = ref(false)
+const canChangeSalesperson = computed(
+  () => isAdmin.value && !isArchived.value && !isEditing.value && formData.value.order_type === 'sale'
+)
+
 const { resendOption, resendResult, dismissResendResult } = useNotificationResend('order', () => orderId.value)
 
 const menuOptions = computed<MenuOption[]>(() => {
@@ -247,6 +252,15 @@ const menuOptions = computed<MenuOption[]>(() => {
       label: 'Registrar devolución',
       icon: 'M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6',
       action: () => fulfillmentPanel.value?.openRefund(),
+      variant: 'default'
+    })
+  }
+  if (canChangeSalesperson.value) {
+    opts.push({
+      id: 'change-salesperson',
+      label: 'Cambiar vendedor',
+      icon: 'M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z',
+      action: () => { showSalespersonModal.value = true },
       variant: 'default'
     })
   }
@@ -320,6 +334,9 @@ const mapViewToForm = (v: OrderViewRow): OrderFormData => {
     partner_name: v.partner_name ?? '',
     created_by_partner_id: v.created_by_partner_id ?? null,
     created_by_partner_name: v.created_by_partner_name ?? '',
+    // Llegan al tipo con `npm run db:types` (TRY-158)
+    salesperson_partner_id: (row['salesperson_partner_id'] as string | null) ?? null,
+    salesperson_name: (row['salesperson_name'] as string | null) ?? '',
     order_date: v.order_date ?? '',
     confirmation_date: v.confirmation_date ?? null,
     delivery_date: v.delivery_date ?? '',
@@ -1516,5 +1533,13 @@ const formatDate = (dateString: string | null): string => {
       <AuditLogRecordHistory v-if="!isEditing && orderId" table-name="order" :record-id="orderId" />
     </CardSheet>
 
+    <OrderSalespersonModal
+      v-if="orderId && selectedCompanyId"
+      v-model="showSalespersonModal"
+      :order-id="orderId"
+      :company-id="selectedCompanyId"
+      :current-id="formData.salesperson_partner_id"
+      @changed="loadOrder"
+    />
   </div>
 </template>
