@@ -17,6 +17,7 @@ const { getLeadsByCompany, getLeadViewById, createLead, moveLead, archiveLead, u
 const { getStagesByCompany, seedDefaultStages } = useCrmStage()
 const { getLostReasonsByCompany } = useCrmLostReason()
 const { getCompanyMembers } = useMembership()
+const { offeredLead, offerService, closeOffer } = useServiceOffer(selectedCompanyId)
 
 // ── Estado ──────────────────────────────────────────────────────────────────
 const isLoading = ref(false)
@@ -435,7 +436,12 @@ const performMove = async (
         showToast(`«${lead.name}» volvió a ${previous.stage_name ?? 'su etapa'}.`, 'info')
       }
 
-      if (target.is_won) showToast(`¡Oportunidad ganada! «${lead.name}» se movió a ${target.name}.`, 'won', undo)
+      if (target.is_won) {
+        const notifyWon = () => showToast(`¡Oportunidad ganada! «${lead.name}» se movió a ${target.name}.`, 'won', undo)
+        // Con el ofrecimiento abierto, el aviso con «Deshacer» espera: si no, se vencería detrás del diálogo.
+        if (!previous.is_won && offerService({ id: lead.id, name: lead.name ?? '' })) wonToastAfterOffer = notifyWon
+        else notifyWon()
+      }
       else if (target.is_lost) showToast(`«${lead.name}» se marcó como perdido.`, 'info', undo)
       else showToast(`«${lead.name}» se movió a ${target.name}.`, 'success', undo)
     }
@@ -443,6 +449,14 @@ const performMove = async (
   } finally {
     markSaving(lead.id, false)
   }
+}
+
+let wonToastAfterOffer: (() => void) | null = null
+
+const handleOfferClose = (options: { mute: boolean }) => {
+  closeOffer(options)
+  wonToastAfterOffer?.()
+  wonToastAfterOffer = null
 }
 
 // Arrastrar y soltar
@@ -915,6 +929,8 @@ const toastStyles: Record<Toast['tone'], string> = {
       @confirm="confirmLost"
       @cancel="pendingLost = null"
     />
+
+    <CrmLeadServiceOfferDialog :lead="offeredLead" @close="handleOfferClose" />
 
     <!-- Región viva para lectores de pantalla -->
     <p class="sr-only" aria-live="polite">{{ liveMessage }}</p>

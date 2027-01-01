@@ -1861,12 +1861,14 @@ export const ARTICLES: DocArticle[] = [
       'Registra cada interacción con el prospecto como una actividad (llamada, email, reunión, demo).',
       'Avanza la etapa del pipeline cuando el prospecto muestre señales claras de avance.',
       'Al ganar el lead, vincúlalo a la orden generada para mantener trazabilidad completa.',
+      'Si al cliente se le cobra cada semana, mes o año, elige «Crear servicio» al ganar el lead: el contrato se abre con el cliente, el vendedor y la descripción ya puestos. Si lo omites, el botón queda en la pestaña «Servicios».',
       'El historial de actividades es tu evidencia de seguimiento si alguien pregunta qué pasó.',
       'Las notas de cada actividad documentan acuerdos, compromisos y próximos pasos.'
     ],
     relatedModules: [
       { label: 'Lista de Leads', route: '/admin/crm/leads' },
-      { label: 'Órdenes', route: '/admin/orders' }
+      { label: 'Órdenes', route: '/admin/orders' },
+      { label: 'Servicios', route: '/admin/services' }
     ],
     tags: ['CRM', 'lead', 'detalle', 'historial', 'pipeline', 'actividades', 'seguimiento']
   },
