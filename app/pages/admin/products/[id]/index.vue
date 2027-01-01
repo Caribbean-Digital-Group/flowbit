@@ -136,6 +136,7 @@ const mapProductToForm = (value: Product): ProductFormData => ({
   tax_rate: value.tax_rate ?? 0,
   tax_included: value.tax_included ?? false,
   is_stockable: value.is_stockable ?? true,
+  is_rate: value.is_rate ?? false,
   stock_quantity: value.stock_quantity ?? 0,
   stock_min: value.stock_min ?? 0,
   stock_max: value.stock_max ?? 0,
@@ -181,7 +182,9 @@ const mapFormToProductUpdate = (value: ProductFormData): TablesUpdate<'product'>
   currency: value.currency.trim() || 'MXN',
   tax_rate: value.tax_rate,
   tax_included: value.tax_included,
-  is_stockable: value.is_stockable,
+  // Una tarifa de servicio no lleva inventario (lo exige la base).
+  is_stockable: value.is_stockable && !value.is_rate,
+  is_rate: value.is_rate,
   stock_min: value.stock_min,
   stock_max: value.stock_max,
   tracking: value.tracking,

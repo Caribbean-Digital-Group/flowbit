@@ -3977,6 +3977,7 @@ export type Database = {
           quote_viewed_at: string | null
           reference: string | null
           salesperson_partner_id: string | null
+          service_contract_id: string | null
           shipping_city: string | null
           shipping_cost: number | null
           shipping_country_code: string | null
@@ -4051,6 +4052,7 @@ export type Database = {
           quote_viewed_at?: string | null
           reference?: string | null
           salesperson_partner_id?: string | null
+          service_contract_id?: string | null
           shipping_city?: string | null
           shipping_cost?: number | null
           shipping_country_code?: string | null
@@ -4123,6 +4125,7 @@ export type Database = {
           quote_viewed_at?: string | null
           reference?: string | null
           salesperson_partner_id?: string | null
+          service_contract_id?: string | null
           shipping_city?: string | null
           shipping_cost?: number | null
           shipping_country_code?: string | null
@@ -4202,6 +4205,13 @@ export type Database = {
             columns: ["salesperson_partner_id"]
             isOneToOne: false
             referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_service_contract_id_fkey"
+            columns: ["service_contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract"
             referencedColumns: ["id"]
           },
           {
@@ -6353,6 +6363,7 @@ export type Database = {
           images: Json | null
           internal_ref: string | null
           is_published: boolean | null
+          is_rate: boolean
           is_stockable: boolean | null
           lead_time: number | null
           length: number | null
@@ -6408,6 +6419,7 @@ export type Database = {
           images?: Json | null
           internal_ref?: string | null
           is_published?: boolean | null
+          is_rate?: boolean
           is_stockable?: boolean | null
           lead_time?: number | null
           length?: number | null
@@ -6462,6 +6474,7 @@ export type Database = {
           images?: Json | null
           internal_ref?: string | null
           is_published?: boolean | null
+          is_rate?: boolean
           is_stockable?: boolean | null
           lead_time?: number | null
           length?: number | null
@@ -7430,6 +7443,476 @@ export type Database = {
             columns: ["partner_id"]
             isOneToOne: false
             referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contract: {
+        Row: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          billing_interval?: number
+          billing_period?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          company_id: string
+          contract_number?: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          end_date: string
+          expiry_notice_days?: number
+          id?: string
+          internal_notes?: string | null
+          lead_id?: string | null
+          name: string
+          next_charge_date?: string | null
+          partner_id: string
+          paused_at?: string | null
+          payment_term_days?: number
+          salesperson_partner_id?: string | null
+          service_type_id?: string | null
+          start_date: string
+          status?: string
+          terms?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          billing_interval?: number
+          billing_period?: string
+          cancel_reason?: string | null
+          cancelled_at?: string | null
+          company_id?: string
+          contract_number?: string
+          created_at?: string | null
+          created_by?: string | null
+          currency?: string
+          description?: string | null
+          end_date?: string
+          expiry_notice_days?: number
+          id?: string
+          internal_notes?: string | null
+          lead_id?: string | null
+          name?: string
+          next_charge_date?: string | null
+          partner_id?: string
+          paused_at?: string | null
+          payment_term_days?: number
+          salesperson_partner_id?: string | null
+          service_type_id?: string | null
+          start_date?: string
+          status?: string
+          terms?: string | null
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "crm_lead"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "v_crm_leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_partner_id_fkey"
+            columns: ["partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_salesperson_partner_id_fkey"
+            columns: ["salesperson_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_service_type_id_fkey"
+            columns: ["service_type_id"]
+            isOneToOne: false
+            referencedRelation: "service_type"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contract_charge: {
+        Row: {
+          active: boolean
+          amount_untaxed: number
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          id: string
+          order_id: string | null
+          period_end: string
+          period_start: string
+          service_contract_id: string
+          status: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          amount_untaxed?: number
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          order_id?: string | null
+          period_end: string
+          period_start: string
+          service_contract_id: string
+          status?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          amount_untaxed?: number
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          order_id?: string | null
+          period_end?: string
+          period_start?: string
+          service_contract_id?: string
+          status?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_charge_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_charge_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_charge_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_order_attribution"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "service_contract_charge_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_charge_service_contract_id_fkey"
+            columns: ["service_contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contract_event: {
+        Row: {
+          actor_partner_id: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          details: NonNullable<Json>
+          event_type: string
+          id: string
+          note: string | null
+          service_contract_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_partner_id?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          details?: NonNullable<Json>
+          event_type: string
+          id?: string
+          note?: string | null
+          service_contract_id: string
+        }
+        Update: {
+          actor_partner_id?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          details?: NonNullable<Json>
+          event_type?: string
+          id?: string
+          note?: string | null
+          service_contract_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_event_actor_partner_id_fkey"
+            columns: ["actor_partner_id"]
+            isOneToOne: false
+            referencedRelation: "partner"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_event_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_event_service_contract_id_fkey"
+            columns: ["service_contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_contract_line: {
+        Row: {
+          active: boolean
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          description: string
+          id: string
+          is_base_rate: boolean
+          product_id: string
+          quantity: number
+          sequence: number
+          service_contract_id: string
+          tax_rate: number
+          unit_price: number
+          updated_at: string | null
+          updated_by: string | null
+          valid_from: string | null
+          valid_to: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          description: string
+          id?: string
+          is_base_rate?: boolean
+          product_id: string
+          quantity?: number
+          sequence?: number
+          service_contract_id: string
+          tax_rate?: number
+          unit_price: number
+          updated_at?: string | null
+          updated_by?: string | null
+          valid_from?: string | null
+          valid_to?: string | null
+        }
+        Update: {
+          active?: boolean
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          description?: string
+          id?: string
+          is_base_rate?: boolean
+          product_id?: string
+          quantity?: number
+          sequence?: number
+          service_contract_id?: string
+          tax_rate?: number
+          unit_price?: number
+          updated_at?: string | null
+          updated_by?: string | null
+          valid_from?: string | null
+          valid_to?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_contract_line_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_line_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "product"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_line_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_low_stock_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_line_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stock"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_line_product_id_fkey"
+            columns: ["product_id"]
+            isOneToOne: false
+            referencedRelation: "v_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_contract_line_service_contract_id_fkey"
+            columns: ["service_contract_id"]
+            isOneToOne: false
+            referencedRelation: "service_contract"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      service_type: {
+        Row: {
+          active: boolean
+          color: string | null
+          company_id: string
+          created_at: string | null
+          created_by: string | null
+          default_billing_interval: number
+          default_billing_period: string
+          default_rate_product_id: string | null
+          description: string | null
+          id: string
+          name: string
+          updated_at: string | null
+          updated_by: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          color?: string | null
+          company_id: string
+          created_at?: string | null
+          created_by?: string | null
+          default_billing_interval?: number
+          default_billing_period?: string
+          default_rate_product_id?: string | null
+          description?: string | null
+          id?: string
+          name: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Update: {
+          active?: boolean
+          color?: string | null
+          company_id?: string
+          created_at?: string | null
+          created_by?: string | null
+          default_billing_interval?: number
+          default_billing_period?: string
+          default_rate_product_id?: string | null
+          description?: string | null
+          id?: string
+          name?: string
+          updated_at?: string | null
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "service_type_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_type_default_rate_product_id_fkey"
+            columns: ["default_rate_product_id"]
+            isOneToOne: false
+            referencedRelation: "product"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_type_default_rate_product_id_fkey"
+            columns: ["default_rate_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_low_stock_products"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_type_default_rate_product_id_fkey"
+            columns: ["default_rate_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_product_stock"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_type_default_rate_product_id_fkey"
+            columns: ["default_rate_product_id"]
+            isOneToOne: false
+            referencedRelation: "v_products"
             referencedColumns: ["id"]
           },
         ]
@@ -12777,6 +13260,93 @@ export type Database = {
         }
         Returns: string
       }
+      _service_contract_for_admin: {
+        Args: { p_id: string }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      _service_contract_log: {
+        Args: {
+          p_contract_id: string
+          p_details?: Json
+          p_event: string
+          p_note?: string
+        }
+        Returns: undefined
+      }
+      activate_service_contract: {
+        Args: { p_id: string }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       add_order_line: {
         Args: {
           p_description?: string
@@ -13972,7 +14542,91 @@ export type Database = {
         Returns: number
       }
       cancel_order: { Args: { p_order_id: string }; Returns: boolean }
+      cancel_service_contract: {
+        Args: { p_id: string; p_reason: string }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       cancel_stock_count: { Args: { p_count_id: string }; Returns: undefined }
+      change_service_contract_rate: {
+        Args: {
+          p_effective_date: string
+          p_id: string
+          p_note?: string
+          p_product_id?: string
+          p_unit_price: number
+        }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       claim_notification_batch: {
         Args: { p_limit?: number; p_only_id?: string }
         Returns: Json
@@ -14625,6 +15279,45 @@ export type Database = {
         Args: { p_partner_id: string }
         Returns: boolean
       }
+      pause_service_contract: {
+        Args: { p_id: string; p_note?: string }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       payroll_period_header: {
         Args: { p_period_id: string }
         Returns: {
@@ -14907,6 +15600,45 @@ export type Database = {
         Returns: Json
       }
       remove_company_member: { Args: { p_rel_id: string }; Returns: boolean }
+      renew_service_contract: {
+        Args: { p_id: string; p_new_end_date: string; p_note?: string }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       resend_record_notification: {
         Args: { p_entity_id: string; p_entity_type: string }
         Returns: string
@@ -14935,6 +15667,45 @@ export type Database = {
         Returns: boolean
       }
       restore_company: { Args: { p_company_id: string }; Returns: boolean }
+      resume_service_contract: {
+        Args: { p_id: string; p_note?: string }
+        Returns: {
+          active: boolean
+          billing_interval: number
+          billing_period: string
+          cancel_reason: string | null
+          cancelled_at: string | null
+          company_id: string
+          contract_number: string
+          created_at: string | null
+          created_by: string | null
+          currency: string
+          description: string | null
+          end_date: string
+          expiry_notice_days: number
+          id: string
+          internal_notes: string | null
+          lead_id: string | null
+          name: string
+          next_charge_date: string | null
+          partner_id: string
+          paused_at: string | null
+          payment_term_days: number
+          salesperson_partner_id: string | null
+          service_type_id: string | null
+          start_date: string
+          status: string
+          terms: string | null
+          updated_at: string | null
+          updated_by: string | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "service_contract"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
       retry_notification: { Args: { p_id: string }; Returns: boolean }
       run_storefront_analytics_jobs: {
         Args: Record<PropertyKey, never>
@@ -14954,6 +15725,28 @@ export type Database = {
       }
       seed_crm_stages: { Args: { p_company_id: string }; Returns: undefined }
       seed_product_uoms: { Args: { p_company_id: string }; Returns: undefined }
+      service_contract_period_index_from: {
+        Args: {
+          p_date: string
+          p_interval: number
+          p_period: string
+          p_start: string
+        }
+        Returns: number
+      }
+      service_contract_period_start: {
+        Args: {
+          p_index: number
+          p_interval: number
+          p_period: string
+          p_start: string
+        }
+        Returns: string
+      }
+      service_contract_today: {
+        Args: { p_company_id: string }
+        Returns: string
+      }
       session_mfa_satisfied: {
         Args: Record<PropertyKey, never>
         Returns: boolean

@@ -1,0 +1,108 @@
+import type { Page } from '@playwright/test'
+import { test, expect } from './fixtures'
+
+/** Servicios (TRY-169) contra un Supabase simulado. Permisos y ciclo de vida reales: check-service-contracts.sql. */
+const USER_ID = '00000000-0000-4000-8000-0000000000a1'
+const OTHER_USER_ID = '00000000-0000-4000-8000-0000000000a2'
+const COMPANY_ID = '00000000-0000-4000-8000-0000000000c1'
+const CONTRACT_ID = '00000000-0000-4000-8000-0000000000d1'
+const ANA = '00000000-0000-4000-8000-0000000000e1'
+const CUSTOMER = '00000000-0000-4000-8000-0000000000e9'
+const RATE = '00000000-0000-4000-8000-0000000000f1'
+const encode = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')
+
+const open = async (page: Page, role: 'owner' | 'member', path: string) => {
+  const calls: { name: string; body: unknown }[] = []
+  let status = 'draft'
+  const user = { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 'ana@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
+  const exp = Math.floor(Date.now() / 1000) + 3600
+  const token = [encode({ alg: 'HS256', typ: 'JWT' }), encode({ sub: USER_ID, role: 'authenticated', exp }), 'c2ln'].join('.')
+  await page.addInitScript(value => localStorage.setItem('sb-example-auth-token', value),
+    JSON.stringify({ access_token: token, refresh_token: 'refresh', token_type: 'bearer', expires_in: 3600, expires_at: exp, user }))
+
+  await page.route('https://example.supabase.co/**', async (route) => {
+    const request = route.request()
+    const { pathname } = new URL(request.url())
+    const headers = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' }
+    const reply = (body: unknown, code = 200) => route.fulfill({ status: code, headers, json: body })
+    if (request.method() === 'OPTIONS') return route.fulfill({ status: 204, headers })
+    if (pathname === '/auth/v1/user') return reply(user)
+    const contract = () => ({
+      id: CONTRACT_ID, company_id: COMPANY_ID, contract_number: 'CT-000001', name: 'Internet oficina', partner_id: CUSTOMER,
+      salesperson_partner_id: ANA, service_type_id: null, lead_id: null, start_date: '2027-01-15', end_date: '2028-01-14',
+      billing_period: 'monthly', billing_interval: 1, next_charge_date: status === 'active' ? '2027-01-15' : null,
+      payment_term_days: 15, expiry_notice_days: 30, currency: 'MXN', description: 'Fibra 200 Mb', terms: null, internal_notes: null,
+      status, paused_at: null, cancelled_at: null, cancel_reason: null, active: true,
+      created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
+      // El borrador lo creó otra persona: un miembro no lo edita.
+      created_by: role === 'owner' ? USER_ID : OTHER_USER_ID, updated_by: null,
+      partner: { id: CUSTOMER, name: 'Comercial del Sureste', display_name: null },
+      salesperson: { id: ANA, name: 'Ana', display_name: null },
+      service_type: null
+    })
+    if (pathname === '/rest/v1/rpc/activate_service_contract') {
+      calls.push({ name: 'activate_service_contract', body: request.postDataJSON() })
+      status = 'active'
+      return reply(contract())
+    }
+    const rows: Record<string, unknown[]> = {
+      '/rest/v1/partner': [{ id: ANA, user_id: USER_ID, name: 'Ana', email: 'ana@example.test', active: true }],
+      '/rest/v1/rpc/get_partner_companies': [{ company_id: COMPANY_ID, company_name: 'Demo', role, is_default: true }],
+      '/rest/v1/company': [{ id: COMPANY_ID, name: 'Demo', display_name: 'Demo', currency: 'MXN', is_active: true }],
+      '/rest/v1/service_contract': [contract()],
+      '/rest/v1/service_contract_line': [{
+        id: '00000000-0000-4000-8000-0000000000b1', company_id: COMPANY_ID, service_contract_id: CONTRACT_ID, product_id: RATE,
+        description: 'Tarifa mensual', quantity: 1, unit_price: 1000, tax_rate: 16, is_base_rate: true, sequence: 0,
+        valid_from: null, valid_to: null, active: true, product: { id: RATE, name: 'Tarifa mensual', display_name: null, is_rate: true }
+      }],
+      '/rest/v1/service_contract_event': [{
+        id: '00000000-0000-4000-8000-0000000000b2', company_id: COMPANY_ID, service_contract_id: CONTRACT_ID, event_type: 'created',
+        note: null, details: { contract_number: 'CT-000001' }, actor_partner_id: ANA, created_at: '2026-12-01T00:00:00Z', created_by: USER_ID,
+        actor: { id: ANA, name: 'Ana', display_name: null }
+      }],
+      '/rest/v1/product': [{ id: RATE, name: 'Tarifa mensual', display_name: null, is_rate: true, sale_price: 1000, tax_rate: 16 }],
+    }
+    const found = rows[pathname] ?? []
+    if (!request.headers().accept?.includes('vnd.pgrst.object')) return reply(found)
+    return found.length ? reply(found[0]) : reply({ code: 'PGRST116', message: 'no rows' }, 406)
+  })
+  await page.goto(path, { waitUntil: 'networkidle' })
+  return calls
+}
+
+test('el listado muestra el contrato con su tarifa y periodicidad', async ({ page, pageErrors }) => {
+  await open(page, 'owner', '/admin/services')
+  const row = page.getByRole('row', { name: /CT-000001/ })
+  await expect(row).toContainText('Internet oficina')
+  await expect(row).toContainText('Comercial del Sureste')
+  await expect(row).toContainText('$1,000.00')
+  await expect(row).toContainText('Mensual')
+  await expect(row).toContainText('Borrador')
+  expect(pageErrors).toEqual([])
+})
+
+test('el owner activa un servicio en borrador', async ({ page, pageErrors }) => {
+  const calls = await open(page, 'owner', `/admin/services/${CONTRACT_ID}`)
+  await expect(page.getByRole('heading', { name: 'Internet oficina' })).toBeVisible()
+  await expect(page.getByText('Tarifa base', { exact: true })).toBeVisible()
+  await expect(page.getByText('$1,160.00').first()).toBeVisible()
+  await page.getByRole('button', { name: 'Activar servicio' }).first().click()
+  const dialog = page.getByRole('dialog', { name: 'Activar servicio' })
+  await expect(dialog).toContainText('15 ene 2027')
+  await dialog.getByRole('button', { name: 'Activar', exact: true }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect(page.getByText('Activo', { exact: true })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Cambiar tarifa' })).toBeVisible()
+  expect(calls).toEqual([{ name: 'activate_service_contract', body: { p_id: CONTRACT_ID } }])
+  expect(pageErrors).toEqual([])
+})
+
+test('un miembro ve el servicio de otra persona, pero no lo activa ni lo edita', async ({ page, pageErrors }) => {
+  await open(page, 'member', `/admin/services/${CONTRACT_ID}`)
+  await expect(page.getByRole('heading', { name: 'Internet oficina' })).toBeVisible()
+  await expect(page.getByText('Un owner o administrador lo activa')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Activar servicio' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Agregar cargo extra' })).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0)
+  expect(pageErrors).toEqual([])
+})
