@@ -110,7 +110,8 @@ describe('formulario ↔ columnas', () => {
     expect(NOTIFICATION_EVENT_KEYS).toEqual([
       'payment_received', 'payment_sent', 'approval_submitted', 'approval_decided', 'expense_created', 'expense_paid',
       'quote_accepted', 'quote_rejected', 'quote_expiring',
-      'storefront_order_created'
+      'storefront_order_created',
+      'service_charge_generated', 'service_contract_expiring'
     ])
   })
 })
@@ -302,5 +303,36 @@ describe('pedido de la tienda en línea (TRY-167)', () => {
     expect(email.html).toContain('tienda en línea de Acme')
     expect(email.html).toContain('Transferencia (por cobrar)')
     expect(email.html).toContain('https://flowbit.test/admin/orders/abc?company=c1')
+  })
+})
+
+describe('avisos de servicios (TRY-172)', () => {
+  it('tienen su propio grupo y están activos por defecto (igual que el DEFAULT de la tabla)', () => {
+    const services = NOTIFICATION_EVENTS.filter(e => e.group === 'services').map(e => e.key)
+    expect(services).toEqual(['service_charge_generated', 'service_contract_expiring'])
+    expect(NOTIFICATION_EVENT_GROUP_LABELS.services).toBe('Servicios')
+    expect(DEFAULT_ENABLED_EVENTS).toEqual(expect.arrayContaining(services))
+  })
+
+  it('Bit firma los dos avisos y el del cargo abre la orden', () => {
+    for (const key of ['service_charge_generated', 'service_contract_expiring'] as const) {
+      expect(BIT_EMAIL_INTROS[key]('Acme')).toContain('Acme')
+    }
+    const email = buildNotificationEmail({
+      eventType: 'service_charge_generated',
+      payload: {
+        headline: 'Cargo por revisar del servicio CT-000001 · Cliente Uno',
+        amount: 1624,
+        currency: 'MXN',
+        details: [{ label: 'Periodo', value: 'Del 1 ene 2027 al 7 ene 2027' }],
+        path: '/admin/orders/o1'
+      },
+      companyId: 'c1',
+      companyName: 'Acme',
+      baseUrl: 'https://flowbit.test'
+    })
+    expect(email.subject).toBe('[Acme] Cargo por revisar del servicio CT-000001 · Cliente Uno')
+    expect(email.html).toContain('/admin/orders/o1?company=c1')
+    expect(email.html).toContain('$1,624.00')
   })
 })

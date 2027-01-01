@@ -229,6 +229,22 @@ Sidebar: grupo **Ventas/Compras** → «Servicios» y «Tipos de servicio» (la 
 - Canal «Servicios» en el reporte de ventas por canal (`order.origin`).
 - Reporte de ingresos recurrentes, bajas (churn) y proyección en el flujo de efectivo.
 
+### Decisiones de la fase 5 (TRY-172)
+
+- **Ingreso recurrente mensual:** suma de los conceptos vigentes hoy de los servicios **activos**, sin impuestos,
+  llevada a un mes: semanal × 52 ÷ 12, anual ÷ 12, y todo entre `billing_interval`. Los pausados no cuentan. Si hay
+  servicios en varias monedas se muestra una cifra por moneda, sin convertir.
+- **Cargo por revisar:** un cargo cuya orden sigue en borrador. Sale de la lista al confirmar o cancelar la orden.
+- **Una sola fuente:** el RPC `service_contract_summary` da las tres cifras al listado, al dashboard y a la campana. Se
+  ejecuta con los permisos de quien consulta (RLS), sin `SECURITY DEFINER`.
+- **Campana:** owner/admin ven los cargos y vencimientos de toda la empresa; un miembro, solo los de los servicios que
+  vende. El dashboard y el listado muestran siempre los de la empresa.
+- **Dashboard:** la tarjeta «Servicios» solo aparece si la empresa tiene servicios activos o algo pendiente.
+- **Correos:** `service_charge_generated` (uno por cargo, abre la orden) y `service_contract_expiring` (uno por
+  servicio y fecha de fin, con los días de aviso del propio servicio). Detalle en `docs/notifications.md`.
+- **El aviso de vencimiento corre en la base** (`pg_cron`, cada hora), no en el despacho de correos: así usa el día
+  de cada empresa y no depende de que el sitio esté desplegado.
+
 ## 10. Integración con lo que ya existe
 
 Obligaciones del repositorio que este módulo debe cumplir:

@@ -34,6 +34,8 @@ const statusFilter = ref('')
 const typeFilter = ref('')
 const salespersonFilter = ref('')
 const onlyExpiring = ref(false)
+// Vuelve a pedir el resumen cada vez que se recarga el listado.
+const summaryRefresh = ref(0)
 
 const today = localDateKey()
 
@@ -127,6 +129,7 @@ const load = async () => {
     ])
     contracts.value = rows
     baseRates.value = rates
+    summaryRefresh.value++
   } finally {
     isLoading.value = false
   }
@@ -141,6 +144,8 @@ const handleView = (row: Record<string, unknown>) => router.push(`/admin/service
 
 <template>
   <div class="space-y-4">
+    <ServiceContractOverview v-if="selectedCompanyId" :company-id="selectedCompanyId" :refresh-key="summaryRefresh" />
+
     <div class="flex flex-wrap items-end gap-4">
       <FormSelect
         id="services-filter-status"

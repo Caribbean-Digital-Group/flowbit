@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
 /**
- * Servicios (TRY-169, TRY-170) contra un Supabase simulado. Permisos, ciclo de vida y generación de
+ * Servicios (TRY-169, TRY-170, TRY-172) contra un Supabase simulado. Permisos, ciclo de vida y generación de
  * cargos reales: check-service-contracts.sql y check-service-charges.sql.
  */
 const USER_ID = '00000000-0000-4000-8000-0000000000a1'
@@ -16,8 +16,18 @@ const encode = (value: object): string => Buffer.from(JSON.stringify(value)).toS
 
 const ORDER_ID = '00000000-0000-4000-8000-0000000000f9'
 
+// Lo que cada pantalla le pide al resumen de servicios (TRY-172).
+let summaryRequests: Record<string, unknown>[] = []
+// Vence en 12 días: el texto del aviso no depende del día en que corre la prueba.
+const inDays = (days: number): string => {
+  const date = new Date()
+  date.setDate(date.getDate() + days)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`
+}
+
 const open = async (page: Page, role: 'owner' | 'member', path: string, initialStatus: 'draft' | 'active' = 'draft') => {
   const calls: { name: string; body: unknown }[] = []
+  summaryRequests = []
   let status: string = initialStatus
   // Un servicio que ya estaba activo tiene su corte vencido; el que se activa en la prueba cobra en su inicio.
   let nextCharge: string | null = initialStatus === 'active' ? '2026-12-15' : null
@@ -59,6 +69,23 @@ const open = async (page: Page, role: 'owner' | 'member', path: string, initialS
       charged = true
       nextCharge = '2027-01-15'
       return reply({ generated: 1, order_ids: [ORDER_ID], next_charge_date: nextCharge })
+    }
+    // El dashboard funciona sin KPI ni foto: aquí solo importa la tarjeta de servicios.
+    if (/get_(sales_kpis|dashboard_snapshot)$/.test(pathname)) return reply(null)
+    if (pathname === '/rest/v1/rpc/service_contract_summary') {
+      summaryRequests.push(request.postDataJSON())
+      return reply({
+        active_count: 3,
+        recurring: [{ currency: 'MXN', amount: 7066.67, contracts: 3 }],
+        expiring_count: 1,
+        expiring: [{ id: CONTRACT_ID, contract_number: 'CT-000001', name: 'Internet oficina', end_date: inDays(12), status: 'active', partner_name: 'Comercial del Sureste' }],
+        pending_count: 6,
+        pending: [{
+          id: '00000000-0000-4000-8000-0000000000b3', order_id: ORDER_ID, order_name: 'SO-000051', amount_total: 1160, currency: 'MXN',
+          contract_id: CONTRACT_ID, contract_number: 'CT-000001', contract_name: 'Internet oficina',
+          partner_name: 'Comercial del Sureste', period_start: '2026-12-15', period_end: '2027-01-14'
+        }]
+      })
     }
     const order = {
       id: ORDER_ID, name: 'SO-000051', order_state: 'draft', order_date: '2026-12-15', payment_status: 'unpaid',
@@ -155,5 +182,49 @@ test('un miembro ve que hay un cargo pendiente, pero no lo genera', async ({ pag
   await open(page, 'member', `/admin/services/${CONTRACT_ID}`, 'active')
   await expect(page.getByText('Hay un cargo pendiente desde el 15 dic 2026')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Generar ahora' })).toHaveCount(0)
+  expect(pageErrors).toEqual([])
+})
+
+test('el listado resume el ingreso recurrente, los cargos por revisar y lo que está por vencer', async ({ page, pageErrors }) => {
+  await open(page, 'owner', '/admin/services')
+  const overview = page.getByTestId('services-overview')
+  await expect(overview.getByTestId('services-mrr')).toHaveText('$7,067')
+  await expect(overview).toContainText('3 servicios activos')
+  await expect(overview.getByTestId('services-pending-count')).toHaveText('6')
+  await expect(overview.getByTestId('services-expiring-count')).toHaveText('1')
+  await expect(overview.getByRole('link', { name: /SO-000051 · Comercial del Sureste/ })).toHaveAttribute('href', `/admin/orders/${ORDER_ID}`)
+  await expect(overview).toContainText('y 5 más')
+  await expect(overview.getByRole('link', { name: /CT-000001 · Comercial del Sureste/ })).toContainText('Vence en 12 días')
+  expect(pageErrors).toEqual([])
+})
+
+test('el dashboard muestra el resumen de servicios con enlace al listado', async ({ page, pageErrors }) => {
+  await open(page, 'owner', '/admin')
+  const overview = page.getByTestId('services-overview')
+  await expect(overview.getByRole('heading', { name: 'Servicios', exact: true })).toBeVisible()
+  await expect(overview.getByTestId('services-mrr')).toHaveText('$7,067')
+  await expect(overview.getByRole('link', { name: 'Ver servicios →' })).toHaveAttribute('href', '/admin/services')
+  expect(pageErrors).toEqual([])
+})
+
+test('la campana avisa de los cargos por revisar y de los servicios por vencer', async ({ page, pageErrors }) => {
+  await open(page, 'owner', `/admin/services/${CONTRACT_ID}`)
+  await page.getByRole('button', { name: /Tareas asignadas/ }).click()
+  await expect(page.getByText('Cargos de servicios por revisar')).toBeVisible()
+  await expect(page.getByRole('button', { name: /En borrador: confirma para cobrar/ })).toContainText('SO-000051')
+  await expect(page.getByRole('button', { name: /Vence en 12 días/ })).toContainText('CT-000001')
+  // Owner/admin ven los de toda la empresa.
+  expect(summaryRequests.every(body => !('p_salesperson_partner_id' in body))).toBe(true)
+  await page.getByRole('button', { name: /En borrador: confirma para cobrar/ }).click()
+  await expect(page).toHaveURL(new RegExp(`/admin/orders/${ORDER_ID}`))
+  expect(pageErrors).toEqual([])
+})
+
+test('a un miembro la campana solo le avisa de los servicios que vende', async ({ page, pageErrors }) => {
+  await open(page, 'member', `/admin/services/${CONTRACT_ID}`)
+  await page.getByRole('button', { name: /Tareas asignadas/ }).click()
+  await expect(page.getByText('Cargos de servicios por revisar')).toBeVisible()
+  expect(summaryRequests.length).toBeGreaterThan(0)
+  expect(summaryRequests.every(body => body.p_company_id === COMPANY_ID && body.p_salesperson_partner_id === ANA)).toBe(true)
   expect(pageErrors).toEqual([])
 })

@@ -85,3 +85,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-serv
 
 # Servicios: una orden en borrador por periodo, sin duplicar; generar y regenerar solo owner/admin (TRY-170).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-service-charges.sql"
+
+# Servicios: un aviso por cargo generado, el de vencimiento no se repite, y el resumen normaliza a un mes (TRY-172).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-service-notifications.sql"

@@ -16,6 +16,10 @@ import {
   serviceContractTotals,
   serviceDaysToExpiry,
   serviceEndsOnPeriodBoundary,
+  serviceExpiryLabel,
+  serviceSummaryHasContent,
+  toServiceContractSummary,
+  emptyServiceContractSummary,
   servicePeriodEnd,
   servicePeriodIndexFrom,
   servicePeriodStart,
@@ -283,5 +287,61 @@ describe('del lead al servicio', () => {
       { name: null, partner_id: null, responsible_partner_id: null, description: null },
       { canAssignSalesperson: true, teamPartnerIds: [] }
     )).toEqual({ name: '', partner_id: '', salesperson_partner_id: '', description: '' })
+  })
+})
+
+describe('resumen de servicios', () => {
+  const raw = {
+    active_count: 2,
+    recurring: [{ currency: 'MXN', amount: '7066.67', contracts: 2 }, { currency: '', amount: 5 }],
+    expiring_count: 7,
+    expiring: [
+      { id: 'c1', contract_number: 'CT-000001', name: 'Soporte', end_date: '2027-01-20', status: 'active', partner_name: 'Cliente Uno' },
+      { contract_number: 'sin id' }
+    ],
+    pending_count: 1,
+    pending: [
+      { id: 'ch1', order_id: 'o1', order_name: 'SO-0009', amount_total: 1624, currency: 'MXN', contract_id: 'c1',
+        contract_number: 'CT-000001', contract_name: 'Soporte', partner_name: null, period_start: '2027-01-01', period_end: '2027-01-07' },
+      { id: 'ch2', order_id: null, contract_id: 'c1' },
+      'basura'
+    ]
+  }
+
+  it('normaliza la respuesta del RPC y descarta elementos incompletos', () => {
+    const summary = toServiceContractSummary(raw)
+    expect(summary.activeCount).toBe(2)
+    expect(summary.recurring).toEqual([{ currency: 'MXN', amount: 7066.67, contracts: 2 }])
+    expect(summary.expiringCount).toBe(7)
+    expect(summary.expiring).toHaveLength(1)
+    expect(summary.expiring[0]).toMatchObject({ id: 'c1', partner_name: 'Cliente Uno', end_date: '2027-01-20' })
+    expect(summary.pendingCount).toBe(1)
+    expect(summary.pending).toHaveLength(1)
+    expect(summary.pending[0]).toMatchObject({ order_id: 'o1', amount_total: 1624, partner_name: null })
+  })
+
+  it('el contador nunca es menor que la lista', () => {
+    const summary = toServiceContractSummary({ pending_count: 0, pending: raw.pending })
+    expect(summary.pendingCount).toBe(1)
+  })
+
+  it('una respuesta inesperada da un resumen vacío', () => {
+    for (const value of [null, undefined, [], 'x', 3, { active_count: 'abc', recurring: 'no' }]) {
+      expect(toServiceContractSummary(value)).toEqual(emptyServiceContractSummary())
+    }
+  })
+
+  it('hay contenido con servicios activos o con algo pendiente', () => {
+    expect(serviceSummaryHasContent(emptyServiceContractSummary())).toBe(false)
+    expect(serviceSummaryHasContent({ ...emptyServiceContractSummary(), activeCount: 1 })).toBe(true)
+    expect(serviceSummaryHasContent({ ...emptyServiceContractSummary(), pendingCount: 2 })).toBe(true)
+    expect(serviceSummaryHasContent({ ...emptyServiceContractSummary(), expiringCount: 1 })).toBe(true)
+  })
+
+  it('dice cuándo vence en palabras', () => {
+    expect(serviceExpiryLabel('2027-01-10', '2027-01-10')).toBe('Vence hoy')
+    expect(serviceExpiryLabel('2027-01-11', '2027-01-10')).toBe('Vence mañana')
+    expect(serviceExpiryLabel('2027-02-09', '2027-01-10')).toBe('Vence en 30 días')
+    expect(serviceExpiryLabel('2027-01-09', '2027-01-10')).toBe('Ya venció')
   })
 })

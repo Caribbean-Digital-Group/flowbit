@@ -19,6 +19,8 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `quote_rejected` | El cliente rechaza una cotización, con su motivo | trigger en `order_quote_event` (TRY-124) |
 | `quote_expiring` | A una cotización compartida, en borrador y sin respuesta le quedan 3 días o menos | `enqueue_expiring_quote_notifications`, desde el despacho programado (TRY-124) |
 | `storefront_order_created` | Un cliente hace un pedido en la tienda en línea (la orden `origin = 'storefront'` pasa a `posted`) | trigger en `order` (TRY-167) |
+| `service_charge_generated` | Un servicio genera la orden (en borrador) de un periodo | trigger en `service_contract_event` (TRY-172) |
+| `service_contract_expiring` | A un servicio activo o pausado le quedan sus días de aviso (`expiry_notice_days`, 30 por defecto) | `enqueue_expiring_service_contract_notifications`, cada hora con `pg_cron` (TRY-172) |
 | `quote_sent_to_customer` | Alguien del equipo envía una cotización **al cliente** desde la orden. No es un aviso que se active: ver «Cotización por correo al cliente» | RPC `order_quote_send_email` (TRY-127) |
 | `team_invitation` | Un owner o admin invita a alguien al equipo o reenvía la invitación. No es un aviso que se active: ver «Invitación al equipo» | RPC `queue_team_invitation_email` (TRY-141) |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
@@ -60,6 +62,26 @@ Cualquier aviso de una orden, solicitud o gasto puede **reenviarse** a mano (ver
 - La orden admite «Reenviar notificación» con este aviso (`entity_type = 'order'`).
 - No avisa por ventas del panel ni del POS. Prueba: `scripts/ci/check-storefront-order-notification.sql` (en `npm run db:check`).
 
+### Servicios (grupo «Servicios», TRY-172)
+
+- **Cargo por revisar:** el trigger `notify_service_charge_generated_email` lee el historial de solo inserción
+  `service_contract_event` (`event_type = 'charge_generated'`). El correo abre la **orden** en borrador, con su total con
+  impuestos, el periodo y el vencimiento del pago. `dedupe_key = service_charge:<evento>`: una vez por cargo; regenerar
+  un cargo cancelado es otro evento y avisa de nuevo. Un servicio con periodos atrasados envía un correo por periodo.
+  La orden admite «Reenviar notificación» (`entity_type = 'order'`).
+- **Servicio por vencer:** no hay un evento en la base que lo dispare. `pg_cron` llama cada hora a
+  `enqueue_expiring_service_contract_notifications()` (trabajo `service-expiry-notices`), que usa los días de aviso de
+  cada servicio y el día de la empresa (`service_contract_today`), no UTC. Solo revisa empresas con el evento activo,
+  hasta 200 servicios por corrida. `dedupe_key = service_expiring:<servicio>:<fecha de fin>`: se avisa **una vez**; si el
+  servicio se renueva y vuelve a acercarse a su fin, avisa otra vez. El correo abre la ficha del servicio y el importe
+  es el del periodo, sin impuestos.
+- **Campana:** «Cargos de servicios por revisar» y «Servicios por vencer» se calculan al vuelo con el RPC
+  `service_contract_summary`, no con la cola: desaparecen al confirmar o cancelar la orden, y al renovar, cancelar o
+  terminar el servicio. Owner/admin ven los de la empresa; un miembro, los de los servicios que vende.
+- **Por defecto:** los dos entran en los eventos de las empresas que configuren sus avisos desde ahora. Las que ya tenían
+  configuración los activan en `/admin/notifications`.
+- Un fallo al encolar nunca rompe la generación del cargo. Prueba: `scripts/ci/check-service-notifications.sql`.
+
 Fuera, a propósito:
 
 - **Tickets del POS** (`source = 'pos'`): uno por venta inundaría el buzón.
@@ -73,7 +95,7 @@ Privacidad: las solicitudes de **categorías confidenciales** y los permisos de 
 ## Arquitectura
 
 ```
-order_payment / approval_request / expense / order_quote_event / order (tienda)
+order_payment / approval_request / expense / order_quote_event / order (tienda) / service_contract_event
         │ trigger AFTER (traga sus errores: nunca rompe la operación)
         ▼
 _enqueue_notification ──► notification_outbox (pending)
