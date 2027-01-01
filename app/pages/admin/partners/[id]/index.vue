@@ -306,6 +306,12 @@ watch([partnerId, selectedCompanyId], () => {
       :can-edit="isSelectedCompanyAdmin"
     />
 
+    <PartnerServicesCard
+      v-if="partner"
+      :company-id="selectedCompanyId"
+      :partner-id="partner.id"
+    />
+
     <PartnerEmployeeCard
       v-if="partner && partner.company_type !== 'company'"
       :partner-id="partner.id"

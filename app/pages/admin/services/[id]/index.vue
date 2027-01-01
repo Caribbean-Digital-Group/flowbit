@@ -150,6 +150,14 @@ const loadEvents = async () => {
   events.value = contractId.value ? await getEvents(contractId.value) : []
 }
 
+/** El alta pidió activar el servicio y no se pudo: ya está guardado en borrador y aquí se explica por qué. */
+const showCreationNotice = () => {
+  const pending = useState<ServiceCreationNotice | null>('service-creation-notice', () => null)
+  if (!pending.value) return
+  if (pending.value.contractId === contractId.value) errorMessage.value = pending.value.message
+  pending.value = null
+}
+
 const load = async () => {
   const id = contractId.value
   const cid = selectedCompanyId.value
@@ -161,6 +169,7 @@ const load = async () => {
     if (!found) { errorMessage.value = 'Servicio no encontrado.'; row.value = null; return }
     applyRow(found)
     await loadEvents()
+    showCreationNotice()
   } finally {
     isLoading.value = false
   }
@@ -339,6 +348,13 @@ const handleActionDone = async (_contract: ServiceContractRow) => {
           <dd class="text-xs text-slate-500">{{ row.service_type?.name ?? 'Sin tipo de servicio' }}</dd>
         </div>
       </dl>
+
+      <p v-if="row.lead" class="-mt-4 mb-8 text-sm text-slate-500">
+        Nació del lead
+        <NuxtLink :to="`/admin/crm/leads/${row.lead.id}`" class="font-medium text-indigo-600 hover:underline">
+          #{{ row.lead.lead_number }} · {{ row.lead.name }}
+        </NuxtLink>
+      </p>
 
       <ServiceContractForm
         v-model="formData"

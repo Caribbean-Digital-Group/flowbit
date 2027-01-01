@@ -75,3 +75,15 @@ Migración `20261103150000_sales_reports_crm_attribution`:
 - `crm_lead.won_amount` (vendido neto de devoluciones) y `collected_amount` (cobrado) se mantienen por trigger y se exponen en `v_crm_leads`.
 - Las órdenes de tienda y POS se vinculan solas al **único** lead abierto del cliente (por partner o email del checkout); con cero o varios candidatos no se adivina.
 - `crm_lead.utm_source/utm_medium/utm_campaign` alimentan el reporte de campañas.
+
+## Del lead ganado al servicio
+
+Un lead ganado puede dar origen a uno o varios contratos con cobro recurrente (`docs/specs/services.md`, §6; TRY-171). Sin tablas nuevas: el contrato guarda el lead en `service_contract.lead_id`.
+
+- Al pasar un lead a una etapa ganada, desde la ficha o el tablero, `CrmLeadServiceOfferDialog` pregunta «¿Crear el servicio de este cliente?». Se puede omitir y cada navegador puede dejar de preguntar por empresa (`useServiceOffer`). En el tablero, el aviso con «Deshacer» aparece al cerrar la pregunta.
+- «Crear servicio» abre `/admin/services/create?lead=<id>` con nombre, descripción, cliente, moneda y vendedor del lead (`servicePrefillFromLead`, `app/utils/serviceLead.ts`). El número de contrato lo asigna la base al guardar, para que dos altas simultáneas no propongan el mismo.
+- Si el lead no tiene contacto, el alta pide elegirlo o crearlo con los datos del lead, con el aviso de contactos parecidos. El cliente elegido queda también ligado al lead.
+- El vendedor propuesto es el responsable del lead solo si quien crea es owner/admin; un miembro crea el servicio a su nombre, como exige la base.
+- Owner/admin puede «Activar el servicio al guardar». Si la activación falla, el servicio queda en borrador y su ficha explica el motivo.
+- La pestaña «Servicios» de la ficha del lead y la tarjeta «Servicios» del contacto listan sus contratos.
+- Ganar un lead al confirmar su cotización ocurre en la base y no abre la pregunta: el botón queda en la ficha.

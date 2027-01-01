@@ -13,6 +13,7 @@ import {
 } from '~/components/CrmActivity/Form.vue'
 import type { CrmLostDialogResult } from '~/components/CrmKanban/LostDialog.vue'
 import type { Database } from '~/types/database.types'
+import type { ServiceContractView } from '~/composables/useServiceContract'
 import type { CrmLeadStageRow, CrmLeadUpdate, CrmLeadView, CrmLostReasonRow } from '~/types/crm.types'
 
 definePageMeta({ layout: 'admin' })
@@ -66,6 +67,8 @@ const { getActivitiesByLead, createActivity, updateActivity, markAsDone, archive
 const { getPartnersByCompany } = usePartner()
 const { getCompanyMembers } = useMembership()
 const { getOrdersByCompany } = useOrder()
+const { getRelated } = useServiceContract()
+const { offeredLead, offerService, closeOffer } = useServiceOffer(selectedCompanyId)
 
 const leadId = computed(() => {
   const raw = route.params.id
@@ -99,7 +102,7 @@ const isSavingLost = ref(false)
 const sortedStages = computed(() => [...stages.value].sort((a, b) => a.sequence - b.sequence))
 
 // Tabs
-const activeTab = ref<'activities' | 'orders' | 'history'>('activities')
+const activeTab = ref<'activities' | 'orders' | 'services' | 'history'>('activities')
 
 // Activities
 const activities = ref<CrmActivityView[]>([])
@@ -112,6 +115,10 @@ const isSavingActivity = ref(false)
 // History
 const historyItems = ref<CrmHistoryView[]>([])
 const isLoadingHistory = ref(false)
+
+// Servicios que nacieron del lead (TRY-171)
+const services = shallowRef<ServiceContractView[]>([])
+const isLoadingServices = ref(false)
 
 // Linked orders
 const linkedOrderIds = ref<string[]>([])
@@ -301,8 +308,28 @@ const loadOrdersData = async () => {
   }
 }
 
+const loadServices = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId || !leadId.value) return
+  isLoadingServices.value = true
+  try {
+    services.value = await getRelated(companyId, { leadId: leadId.value })
+  } finally {
+    isLoadingServices.value = false
+  }
+}
+
+const createServiceLink = computed(() => ({ path: '/admin/services/create', query: { lead: leadId.value } }))
+
+/** Al ganarse el lead se ofrece crear su servicio; el botón de la ficha queda para después. */
+const offerServiceIfJustWon = (wasWon: boolean) => {
+  const view = leadView.value
+  if (!wasWon && view?.is_won && view.id) offerService({ id: view.id, name: view.name ?? '' })
+}
+
 watch([selectedCompanyId, leadId], () => {
   void loadLead()
+  void loadServices()
   void loadActivities()
   void loadHistory()
   void loadOrdersData()
@@ -337,6 +364,7 @@ const handleSave = async () => {
     return
   }
 
+  const wasWon = leadView.value?.is_won === true
   isLoading.value = true
   try {
     const updated = await updateLead(leadId.value, companyId, mapFormToUpdate(formData.value))
@@ -345,6 +373,7 @@ const handleSave = async () => {
     if (view) { leadView.value = view; formData.value = mapViewToForm(view); initialForm.value = mapViewToForm(view) }
     isEditing.value = false
     void loadHistory()
+    offerServiceIfJustWon(wasWon)
   } finally {
     isLoading.value = false
   }
@@ -360,6 +389,7 @@ const moveToStage = async (stageId: string, lost?: CrmLostDialogResult) => {
     return
   }
 
+  const wasWon = leadView.value?.is_won === true
   isLoading.value = true
   try {
     const updates: CrmLeadUpdate = { stage_id: stageId }
@@ -372,6 +402,7 @@ const moveToStage = async (stageId: string, lost?: CrmLostDialogResult) => {
     const view = await getLeadViewById(leadId.value, companyId)
     if (view) { leadView.value = view; formData.value = mapViewToForm(view); initialForm.value = mapViewToForm(view) }
     void loadHistory()
+    offerServiceIfJustWon(wasWon)
   } finally {
     isLoading.value = false
   }
@@ -445,6 +476,16 @@ const menuOptions = computed<MenuOption[]>(() => {
       variant: 'danger',
       icon: 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z',
       action: () => moveToStage(lostStage.id)
+    })
+  }
+
+  if (leadView.value?.is_won) {
+    opts.push({
+      id: 'create-service',
+      label: 'Crear servicio',
+      variant: 'success',
+      icon: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
+      action: () => { void router.push(createServiceLink.value) }
     })
   }
 
@@ -720,6 +761,7 @@ const handleUnlinkOrder = async (orderId: string) => {
           v-for="tab in [
             { key: 'activities', label: 'Actividades', count: activities.filter(a => a.status !== 'done').length },
             { key: 'orders', label: 'Órdenes vinculadas', count: linkedOrders.length },
+            { key: 'services', label: 'Servicios', count: services.length },
             { key: 'history', label: 'Historial', count: historyItems.length }
           ]"
           :key="tab.key"
@@ -1007,6 +1049,25 @@ const handleUnlinkOrder = async (orderId: string) => {
         </ul>
       </div>
 
+      <!-- SERVICES TAB -->
+      <div v-if="activeTab === 'services'" class="p-5 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <h3 class="text-sm font-semibold text-slate-700">Servicios que nacieron de este lead</h3>
+          <BtnApp v-if="leadView?.is_won" variant="primary" size="sm" @click="router.push(createServiceLink)">
+            Crear servicio
+          </BtnApp>
+        </div>
+        <p v-if="isLoadingServices && services.length === 0" class="py-8 text-center text-sm text-slate-500">
+          Cargando servicios…
+        </p>
+        <p v-else-if="services.length === 0" class="py-8 text-center text-sm text-slate-500">
+          {{ leadView?.is_won
+            ? 'Todavía no hay servicios. Crea uno si a este cliente se le cobra cada semana, mes o año.'
+            : 'Cuando ganes este lead podrás crear aquí su servicio con cobro recurrente.' }}
+        </p>
+        <ServiceContractRelatedList v-else :contracts="services" />
+      </div>
+
       <!-- HISTORY TAB -->
       <div v-if="activeTab === 'history'" class="p-5 space-y-3">
         <h3 class="text-sm font-semibold text-slate-700">Historial de cambios</h3>
@@ -1139,5 +1200,7 @@ const handleUnlinkOrder = async (orderId: string) => {
         </div>
       </Transition>
     </Teleport>
+
+    <CrmLeadServiceOfferDialog :lead="offeredLead" @close="closeOffer" />
   </div>
 </template>

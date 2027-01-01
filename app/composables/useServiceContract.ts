@@ -17,6 +17,8 @@ export type ServiceContractView = ServiceContractRow & {
   partner: PartnerName | null
   salesperson: PartnerName | null
   service_type: Pick<Tables<'service_type'>, 'id' | 'name' | 'color'> | null
+  /** Lead del que nació el servicio. */
+  lead: Pick<Tables<'crm_lead'>, 'id' | 'name' | 'lead_number'> | null
 }
 
 export type ServiceContractLineView = ServiceContractLineRow & {
@@ -49,7 +51,7 @@ export interface ServiceContractActionResult {
 
 const ORDER_SUMMARY_SELECT = 'id, name, order_state, order_date, payment_status, is_paid, amount_total, amount_paid, payment_due_date'
 
-const CONTRACT_SELECT = '*, partner:partner_id(id, name, display_name), salesperson:salesperson_partner_id(id, name, display_name), service_type:service_type_id(id, name, color)'
+const CONTRACT_SELECT = '*, partner:partner_id(id, name, display_name), salesperson:salesperson_partner_id(id, name, display_name), service_type:service_type_id(id, name, color), lead:lead_id(id, name, lead_number)'
 
 const ACTION_FALLBACK_ERROR = 'No se pudo completar la acción. Intenta de nuevo.'
 
@@ -82,6 +84,28 @@ export const useServiceContract = () => {
       return query.order('created_at', { ascending: false }).order('id', { ascending: true }).range(from, to)
     })
     if (error) { console.error('Error fetching service contracts:', error); return [] }
+    return data.map(toServiceContractRow)
+  }
+
+  /** Servicios que nacieron de un lead o que tiene un contacto, para mostrarlos en su ficha. */
+  const getRelated = async (
+    companyId: string,
+    owner: { leadId: string } | { partnerId: string }
+  ): Promise<ServiceContractView[]> => {
+    const [column, id] = 'leadId' in owner ? ['lead_id', owner.leadId] as const : ['partner_id', owner.partnerId] as const
+    if (!companyId || !id) return []
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase
+        .from('service_contract')
+        .select(CONTRACT_SELECT)
+        .eq('company_id', companyId)
+        .eq(column, id)
+        .eq('active', true)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    )
+    if (error) { console.error('Error fetching related service contracts:', error); return [] }
     return data.map(toServiceContractRow)
   }
 
@@ -412,6 +436,7 @@ export const useServiceContract = () => {
 
   return {
     getByCompany,
+    getRelated,
     getById,
     create,
     update,
