@@ -52,6 +52,7 @@ let snapshot: ServiceContractFormData = createEmptyServiceContractForm()
 const dialogOpen = ref(false)
 const dialogAction = ref<ServiceContractAction | null>(null)
 const linesRefreshKey = ref(0)
+const chargesRefreshKey = ref(0)
 
 const today = localDateKey()
 
@@ -81,6 +82,9 @@ const expiryLabel = computed((): string => {
   if (daysToExpiry.value === 0) return 'Vence hoy'
   return `Faltan ${daysToExpiry.value} ${daysToExpiry.value === 1 ? 'día' : 'días'}`
 })
+
+/** El último intento de cobrar falló: se avisa arriba, además de quedar en el historial. */
+const chargeFailure = computed(() => (status.value === 'active' ? latestServiceChargeFailure(events.value) : null))
 
 const eventDateFormat = new Intl.DateTimeFormat('es-MX', { dateStyle: 'medium', timeStyle: 'short' })
 
@@ -236,6 +240,7 @@ const handleToggleArchive = async () => {
 // La acción devuelve el servicio ya actualizado; se vuelve a leer para traer nombres, conceptos e historial.
 const handleActionDone = async (_contract: ServiceContractRow) => {
   linesRefreshKey.value += 1
+  chargesRefreshKey.value += 1
   await load()
 }
 </script>
@@ -290,6 +295,14 @@ const handleActionDone = async (_contract: ServiceContractRow) => {
         role="status"
       >
         Cancelado el {{ formatCalendarDate(row.cancelled_at?.slice(0, 10)) }}. Motivo: {{ row.cancel_reason }}
+      </div>
+      <div
+        v-if="chargeFailure"
+        class="mb-6 rounded-2xl border border-red-100 bg-red-50 px-6 py-4 text-sm text-red-700"
+        role="alert"
+      >
+        No se pudo generar el último cargo: {{ chargeFailure }}
+        Flowbit lo vuelve a intentar cada hora<template v-if="isSelectedCompanyAdmin">; corrige el servicio y usa «Generar ahora»</template>.
       </div>
       <div
         v-if="isExpiring"
@@ -351,6 +364,19 @@ const handleActionDone = async (_contract: ServiceContractRow) => {
         @loaded="lines = $event"
         @changed="loadEvents"
         @change-rate="openDialog('rate')"
+      />
+
+      <ServiceContractChargesPanel
+        v-if="selectedCompanyId"
+        :contract-id="row.id"
+        :company-id="selectedCompanyId"
+        :currency="row.currency"
+        :status="status"
+        :next-charge-date="row.next_charge_date"
+        :end-date="row.end_date"
+        :is-admin="isSelectedCompanyAdmin && !isArchived"
+        :refresh-key="chargesRefreshKey"
+        @changed="load"
       />
 
       <section class="mt-8" aria-labelledby="service-history-title">

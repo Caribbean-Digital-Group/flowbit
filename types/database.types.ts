@@ -14745,6 +14745,7 @@ export type Database = {
       }
       ensure_restock_task: { Args: { p_product_id: string }; Returns: string }
       generate_restock_tasks: { Args: { p_company_id: string }; Returns: Json }
+      generate_service_contract_charge: { Args: { p_id: string }; Returns: Json }
       get_active_websites: { Args: Record<PropertyKey, never>; Returns: Json }
       get_aging_report: {
         Args: {
@@ -15583,6 +15584,10 @@ export type Database = {
           p_reason: string
           p_session_id: string
         }
+        Returns: Json
+      }
+      regenerate_service_contract_charge: {
+        Args: { p_charge_id: string }
         Returns: Json
       }
       register_pos_sale: {

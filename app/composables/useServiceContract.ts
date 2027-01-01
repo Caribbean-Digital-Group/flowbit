@@ -1,5 +1,6 @@
 import type { Tables } from '~/types/database.types'
 import type {
+  ServiceContractChargeRow,
   ServiceContractEventRow,
   ServiceContractInsert,
   ServiceContractLineInsert,
@@ -26,11 +27,27 @@ export type ServiceContractEventView = ServiceContractEventRow & {
   actor: PartnerName | null
 }
 
+/** Lo que la ficha muestra de la orden de un cargo o de una orden ligada a mano. */
+export type ServiceOrderSummary = Pick<
+  Tables<'order'>,
+  'id' | 'name' | 'order_state' | 'order_date' | 'payment_status' | 'is_paid' | 'amount_total' | 'amount_paid' | 'payment_due_date'
+>
+
+/** Cargo de un periodo con su orden (`null` si la orden se borró). */
+export type ServiceContractChargeView = ServiceContractChargeRow & {
+  order: ServiceOrderSummary | null
+}
+
+/** Servicio al que se puede ligar una orden. */
+export type ServiceContractOption = Pick<ServiceContractRow, 'id' | 'name' | 'contract_number' | 'status' | 'partner_id'>
+
 /** Resultado de una acción del ciclo de vida. `error` trae el mensaje de la base, ya en español. */
 export interface ServiceContractActionResult {
   contract: ServiceContractRow | null
   error: string | null
 }
+
+const ORDER_SUMMARY_SELECT = 'id, name, order_state, order_date, payment_status, is_paid, amount_total, amount_paid, payment_due_date'
 
 const CONTRACT_SELECT = '*, partner:partner_id(id, name, display_name), salesperson:salesperson_partner_id(id, name, display_name), service_type:service_type_id(id, name, color)'
 
@@ -43,6 +60,8 @@ const ACTION_FALLBACK_ERROR = 'No se pudo completar la acción. Intenta de nuevo
  * - `status` y `next_charge_date` no se escriben aquí: cambian con las acciones
  *   (`activate`, `pause`, `resume`, `renew`, `cancel`), que son RPC solo para owner/admin.
  * - La tarifa base de un servicio activo se cambia con `changeRate`.
+ * - Los cargos (`service_contract_charge`) solo se leen: los genera la base cada periodo (TRY-170).
+ *   Owner/admin adelantan el pendiente con `generateCharges` y rehacen uno cancelado con `regenerateCharge`.
  * Cálculo puro (periodos, importes) en `app/utils/serviceContract.ts`.
  */
 export const useServiceContract = () => {
@@ -213,6 +232,125 @@ export const useServiceContract = () => {
   }
 
   // ---------------------------------------------------------------------------
+  // Cargos por periodo y órdenes del servicio
+  // ---------------------------------------------------------------------------
+
+  const getCharges = async (contractId: string): Promise<ServiceContractChargeView[]> => {
+    if (!contractId) return []
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase
+        .from('service_contract_charge')
+        .select(`*, order:order_id(${ORDER_SUMMARY_SELECT})`)
+        .eq('service_contract_id', contractId)
+        .eq('active', true)
+        .order('period_start', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    )
+    if (error) { console.error('Error fetching service contract charges:', error); return [] }
+    return data.map(toServiceContractChargeRow)
+  }
+
+  /** Órdenes ligadas al servicio: las de sus cargos y las que alguien ligó a mano. */
+  const getOrders = async (contractId: string, companyId: string): Promise<ServiceOrderSummary[]> => {
+    if (!contractId || !companyId) return []
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase
+        .from('order')
+        .select(ORDER_SUMMARY_SELECT)
+        .eq('company_id', companyId)
+        .eq('service_contract_id', contractId)
+        .eq('active', true)
+        .order('order_date', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    )
+    if (error) { console.error('Error fetching service contract orders:', error); return [] }
+    return data
+  }
+
+  /** «Generar ahora»: crea las órdenes de los periodos que ya iniciaron. Solo owner/admin. */
+  const generateCharges = async (id: string): Promise<{ result: ServiceChargeRunResult | null; error: string | null }> => {
+    const { data, error } = await supabase.rpc('generate_service_contract_charge', { p_id: id })
+    if (error) {
+      console.error('Error generating service contract charges:', error)
+      return { result: null, error: error.message || ACTION_FALLBACK_ERROR }
+    }
+    return { result: toServiceChargeRunResult(data), error: null }
+  }
+
+  /** Vuelve a crear la orden de un cargo cancelado, con la tarifa vigente en su periodo. Solo owner/admin. */
+  const regenerateCharge = async (chargeId: string): Promise<string | null> => {
+    const { error } = await supabase.rpc('regenerate_service_contract_charge', { p_charge_id: chargeId })
+    if (error) {
+      console.error('Error regenerating service contract charge:', error)
+      return error.message || ACTION_FALLBACK_ERROR
+    }
+    return null
+  }
+
+  /** Servicio de una orden y si la orden es un cargo recurrente (entonces no se desliga). */
+  const getOrderLink = async (
+    orderId: string,
+    companyId: string
+  ): Promise<{ contract: ServiceContractOption | null; isCharge: boolean } | null> => {
+    if (!orderId || !companyId) return null
+    const { data, error } = await supabase
+      .from('order')
+      .select('service_contract_id, service_contract:service_contract_id(id, name, contract_number, status, partner_id)')
+      .eq('id', orderId)
+      .eq('company_id', companyId)
+      .maybeSingle()
+    if (error) { console.error('Error fetching order service link:', error); return null }
+    if (!data?.service_contract) return { contract: null, isCharge: false }
+    const { count, error: chargeError } = await supabase
+      .from('service_contract_charge')
+      .select('id', { count: 'exact', head: true })
+      .eq('order_id', orderId)
+    if (chargeError) console.error('Error fetching order service charge:', chargeError)
+    const contract = data.service_contract
+    return {
+      contract: { ...contract, status: isServiceContractStatus(contract.status) ? contract.status : SERVICE_CONTRACT_STATUS_FALLBACK },
+      // Si no se pudo saber, se trata como cargo: la base tampoco dejaría desligarla.
+      isCharge: chargeError ? true : (count ?? 0) > 0
+    }
+  }
+
+  /** Servicios vigentes de un cliente, para ligar una orden a mano. */
+  const getLinkableByPartner = async (companyId: string, partnerId: string): Promise<ServiceContractOption[]> => {
+    if (!companyId || !partnerId) return []
+    const { data, error } = await supabase
+      .from('service_contract')
+      .select('id, name, contract_number, status, partner_id')
+      .eq('company_id', companyId)
+      .eq('partner_id', partnerId)
+      .eq('active', true)
+      .in('status', ['draft', 'active', 'paused'])
+      .order('contract_number', { ascending: true })
+      .order('id', { ascending: true })
+      .limit(200)
+    if (error) { console.error('Error fetching linkable service contracts:', error); return [] }
+    return (data ?? []).map(row => ({
+      ...row,
+      status: isServiceContractStatus(row.status) ? row.status : SERVICE_CONTRACT_STATUS_FALLBACK
+    }))
+  }
+
+  /** Liga una orden de venta a un servicio, o la desliga con `null`. */
+  const setOrderLink = async (orderId: string, companyId: string, contractId: string | null): Promise<string | null> => {
+    const user = await useSupabaseUser()
+    const { data, error } = await supabase
+      .from('order')
+      .update({ service_contract_id: contractId, updated_by: user?.id ?? null })
+      .eq('id', orderId)
+      .eq('company_id', companyId)
+      .select('id')
+      .maybeSingle()
+    if (error) { console.error('Error linking order to service contract:', error); return error.message }
+    return data ? null : 'No tienes permiso para modificar esta orden.'
+  }
+
+  // ---------------------------------------------------------------------------
   // Ciclo de vida (RPC, solo owner/admin)
   // ---------------------------------------------------------------------------
 
@@ -284,6 +422,13 @@ export const useServiceContract = () => {
     updateLine,
     removeLine,
     getEvents,
+    getCharges,
+    getOrders,
+    generateCharges,
+    regenerateCharge,
+    getOrderLink,
+    getLinkableByPartner,
+    setOrderLink,
     activate,
     changeRate,
     pause,
