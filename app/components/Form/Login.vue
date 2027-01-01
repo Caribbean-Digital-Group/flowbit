@@ -111,6 +111,14 @@
         Cuenta creada. Revisa tu correo para confirmar tu cuenta.
       </div>
 
+      <div v-if="registerSuccess" class="space-y-4">
+        <p class="text-sm text-slate-500">
+          Enviamos el enlace a <span class="font-medium text-slate-700 break-all">{{ registeredEmail }}</span>.
+          ¿No llegó? Revisa la carpeta de correo no deseado o pide otro.
+        </p>
+        <FormResendConfirmation :email="registeredEmail" :redirect="route.query.redirect" just-sent />
+      </div>
+
       <form v-if="!registerSuccess" @submit.prevent="handleRegister" class="space-y-6">
         <FormInput
           id="register-email"
@@ -189,6 +197,14 @@
         </svg>
         {{ errorMessage }}
       </div>
+
+      <FormResendConfirmation
+        v-if="unconfirmedEmail"
+        :key="unconfirmedEmail"
+        class="mb-6"
+        :email="unconfirmedEmail"
+        :redirect="route.query.redirect"
+      />
 
       <form @submit.prevent="handleLogin" class="space-y-6">
         <FormInput
@@ -274,6 +290,8 @@ const loginForm = reactive({
 
 const isLoading = ref(false)
 const errorMessage = ref<string | null>(null)
+/** Cuenta con la contraseña correcta que aún no confirma su correo. */
+const unconfirmedEmail = ref('')
 
 const resetEmail = ref('')
 const isResetLoading = ref(false)
@@ -288,6 +306,7 @@ const registerForm = reactive({
 const isRegisterLoading = ref(false)
 const registerError = ref<string | null>(null)
 const registerSuccess = ref(false)
+const registeredEmail = ref('')
 
 const goTo = (target: View) => {
   view.value = target
@@ -300,6 +319,7 @@ const goTo = (target: View) => {
   registerError.value = null
   registerSuccess.value = false
   errorMessage.value = null
+  unconfirmedEmail.value = ''
 }
 
 // Canal compartido con el asistente de landing para abrir vistas desde fuera
@@ -316,15 +336,17 @@ const handleLogin = async () => {
 
   isLoading.value = true
   errorMessage.value = null
+  unconfirmedEmail.value = ''
 
   try {
-    const { success, error } = await signInOrSignUp({
+    const { success, error, emailNotConfirmed } = await signInOrSignUp({
       email: loginForm.email,
       password: loginForm.password,
     })
 
     if (!success) {
       errorMessage.value = error
+      if (emailNotConfirmed) unconfirmedEmail.value = loginForm.email.trim()
       return
     }
     // Falta el código: la vista cambia sola con authStore.mfaPending
@@ -364,6 +386,7 @@ const handleRegister = async () => {
     }
 
     if (requiresConfirmation) {
+      registeredEmail.value = registerForm.email.trim()
       registerSuccess.value = true
       return
     }

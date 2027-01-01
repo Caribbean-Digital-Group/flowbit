@@ -570,7 +570,7 @@ El composable `useSupabase.ts` también exporta:
 ```ts
 useSupabaseUser()      // Retorna el usuario autenticado actual
 useSupabaseSession()   // Retorna la sesión actual
-useSupabaseAuth()      // Retorna { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
+useSupabaseAuth()      // Retorna { signIn, signUp, resendConfirmation, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
 ```
 
 ---

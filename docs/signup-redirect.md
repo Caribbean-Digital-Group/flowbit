@@ -12,6 +12,20 @@ Tarea: TRY-155.
 - `sanitizeRedirect` lo revisa al enviarlo y al abrirlo. Solo admite rutas de `/admin` y `/valle-bit`.
 - El correo no apunta directo a `/admin/...`: así el token se consume en `/confirm` y no queda en la dirección del panel.
 
+## Reenviar el correo
+
+Quien no recibió el correo, o lo abrió cuando ya había vencido, pide otro con «Reenviar correo» (`FormResendConfirmation`, TRY-163):
+
+| Dónde | Cuándo |
+|---|---|
+| Registro | Después de crear la cuenta. La espera empieza desde ese primer correo |
+| Inicio de sesión | La contraseña es correcta, pero la cuenta no está confirmada |
+| `/confirm` | El enlace venció o ya se usó. Pide el correo, porque el enlace no lo trae |
+
+- Usa `supabase.auth.resend` y conserva el destino, igual que el registro.
+- Hay 60 segundos de espera entre envíos (`RESEND_COOLDOWN_SECONDS`), lo que Supabase aplica por correo de forma predeterminada.
+- El aviso es el mismo exista o no la cuenta. El límite de envíos por correo tampoco se muestra, porque solo ocurre con cuentas registradas; los demás errores sí (`resendErrorMessage`).
+
 ## Configuración en Supabase
 
 En **Authentication → URL Configuration**:
@@ -26,4 +40,4 @@ la cuenta se confirma igual, pero se pierde el destino.
 
 ## Pruebas
 
-`tests/utils/authRedirect.test.ts` y `e2e/signup-redirect.spec.ts`, con un Supabase simulado.
+`tests/utils/authRedirect.test.ts`, `tests/utils/confirmationResend.test.ts` y `e2e/signup-redirect.spec.ts`, con un Supabase simulado.
