@@ -40,6 +40,16 @@ quién hizo la venta va aparte.
 - Las ventas anteriores a este campo quedaron a nombre de quien las creó.
 - Duplicar una orden no copia el vendedor: es quien crea la copia.
 
+## Ventas por vendedor en el reporte
+
+`/admin/reports/sales` desglosa lo cobrado por persona en cualquier periodo (TRY-162, migración `20270101100000_sales_by_seller.sql`):
+
+- `get_sales_by_seller(company, from, to)`: cobrado neto, sin IVA y órdenes con cobro. `SECURITY INVOKER`. El renglón con `partner_id` nulo son las ventas sin vendedor (tienda en línea).
+- La suma es «Cobrado neto» del mismo reporte y, en un mes completo, lo vendido de las metas. Lo comprueba `scripts/ci/check-sales-by-seller.sql`.
+- Owner/admin ve a todos. Un miembro recibe solo su renglón, y en el CSV las ventas ajenas dicen «Otra persona».
+- `v_revenue_ledger.salesperson_partner_id` lleva al vendedor al CSV y a las órdenes que forman el total de cada persona.
+- El CSV y ese detalle cortan el periodo igual que `get_sales_kpis` (`sameCutoffAsKpis`).
+
 ## Modelo
 
 `20261230130000_create_sales_target.sql`:
