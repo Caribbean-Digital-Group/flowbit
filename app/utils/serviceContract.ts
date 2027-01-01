@@ -429,3 +429,41 @@ export const latestServiceChargeFailure = (
     : null
   return typeof message === 'string' && message.trim() ? message : 'No se pudo generar el cargo.'
 }
+
+// ---------------------------------------------------------------------------
+// Del lead ganado al servicio (TRY-171)
+// ---------------------------------------------------------------------------
+
+/** Lo que el alta de un servicio toma de su lead de origen. */
+export interface ServiceLeadSource {
+  name: string | null
+  partner_id: string | null
+  responsible_partner_id: string | null
+  description: string | null
+}
+
+export interface ServiceLeadPrefill {
+  name: string
+  partner_id: string
+  /** Vacío = queda a nombre de quien crea el servicio. */
+  salesperson_partner_id: string
+  description: string
+}
+
+/**
+ * Datos que el lead le hereda al servicio. El responsable del lead solo pasa como vendedor si quien
+ * crea puede asignarlo (owner/admin) y sigue en el equipo; si no, la base rechazaría el alta.
+ */
+export const serviceContractPrefillFromLead = (
+  lead: ServiceLeadSource,
+  options: { canAssignSalesperson: boolean; teamPartnerIds: readonly string[] }
+): ServiceLeadPrefill => {
+  const responsible = lead.responsible_partner_id ?? ''
+  const keepsResponsible = options.canAssignSalesperson && responsible !== '' && options.teamPartnerIds.includes(responsible)
+  return {
+    name: lead.name?.trim() ?? '',
+    partner_id: lead.partner_id ?? '',
+    salesperson_partner_id: keepsResponsible ? responsible : '',
+    description: lead.description?.trim() ?? ''
+  }
+}

@@ -97,6 +97,55 @@ export const useServiceContract = () => {
     return data ? toServiceContractRow(data) : null
   }
 
+  /** Servicios que nacieron de un lead (TRY-171). */
+  const getByLead = async (companyId: string, leadId: string): Promise<ServiceContractView[]> => {
+    if (!companyId || !leadId) return []
+    const { data, error } = await supabase
+      .from('service_contract')
+      .select(CONTRACT_SELECT)
+      .eq('company_id', companyId)
+      .eq('lead_id', leadId)
+      .eq('active', true)
+      .order('created_at', { ascending: false })
+    if (error) { console.error('Error fetching service contracts by lead:', error); return [] }
+    return (data ?? []).map(toServiceContractRow)
+  }
+
+  /** Servicios de un cliente, para la tarjeta de su ficha. */
+  const getByPartner = async (companyId: string, partnerId: string): Promise<ServiceContractView[]> => {
+    if (!companyId || !partnerId) return []
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase
+        .from('service_contract')
+        .select(CONTRACT_SELECT)
+        .eq('company_id', companyId)
+        .eq('partner_id', partnerId)
+        .eq('active', true)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    )
+    if (error) { console.error('Error fetching service contracts by partner:', error); return [] }
+    return data.map(toServiceContractRow)
+  }
+
+  /**
+   * ¿La empresa usa Servicios? Con un tipo de servicio o un contrato basta. Decide si al ganar un
+   * lead se ofrece crear el servicio: a quien no usa el módulo no se le interrumpe.
+   */
+  const isInUse = async (companyId: string): Promise<boolean> => {
+    if (!companyId) return false
+    const [types, contracts] = await Promise.all([
+      supabase.from('service_type').select('id', { count: 'exact', head: true }).eq('company_id', companyId).eq('active', true),
+      supabase.from('service_contract').select('id', { count: 'exact', head: true }).eq('company_id', companyId)
+    ])
+    if (types.error || contracts.error) {
+      console.error('Error checking services usage:', types.error ?? contracts.error)
+      return false
+    }
+    return (types.count ?? 0) + (contracts.count ?? 0) > 0
+  }
+
   /** El servicio nace en borrador y, si no se indica vendedor, a nombre de quien lo crea (lo fija la base). */
   const create = async (
     companyId: string,
@@ -413,6 +462,9 @@ export const useServiceContract = () => {
   return {
     getByCompany,
     getById,
+    getByLead,
+    getByPartner,
+    isInUse,
     create,
     update,
     setActive,

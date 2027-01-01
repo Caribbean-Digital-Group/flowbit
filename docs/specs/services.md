@@ -165,6 +165,21 @@ Las órdenes generadas llevan al vendedor del servicio, por la misma ruta de con
   «Servicios» con los que nacieron de él.
 - El servicio creado así queda en **borrador** si lo crea un miembro; owner/admin pueden activarlo ahí mismo.
 
+Decisiones de la fase 4 (TRY-171):
+
+- **La pregunta solo aparece en empresas que usan Servicios** (tienen al menos un tipo de servicio o un
+  contrato). A quien no usa el módulo no se le interrumpe al ganar un lead; el botón «Crear servicio»
+  de la ficha del lead ganado está siempre.
+- El alta es la misma pantalla `/admin/services/create`, con `?lead=<id>`; no hay un formulario aparte.
+  También acepta `?partner=<id>`, que usa la tarjeta «Servicios» del contacto.
+- El responsable del lead pasa como vendedor solo si quien crea es owner/admin; el servicio de un
+  miembro queda a su nombre (la base no le deja asignarlo a otra persona).
+- Si el lead no tiene contacto, el alta ofrece elegirlo o crearlo con los datos del lead (con el aviso
+  de contactos parecidos) y, al guardar, el lead se queda con ese contacto.
+- Owner/admin tienen «Activar al guardar» en el alta cuando ya eligieron la tarifa.
+- Un lead que pasa a ganado porque se confirmó su cotización no abre la pregunta: ese cambio lo hace
+  la base, no la pantalla.
+
 ## 7. Pantallas
 
 | Ruta | Contenido |

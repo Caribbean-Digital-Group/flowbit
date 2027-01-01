@@ -13260,6 +13260,19 @@ export type Database = {
         }
         Returns: string
       }
+      _service_contract_create_order: {
+        Args: {
+          p_contract_id: string
+          p_period_end: string
+          p_period_start: string
+        }
+        Returns: string
+      }
+      _service_contract_date_label: {
+        Args: { p_date: string }
+        Returns: string
+      }
+      _service_contract_end_due: { Args: { p_id: string }; Returns: boolean }
       _service_contract_for_admin: {
         Args: { p_id: string }
         Returns: {
@@ -13298,6 +13311,10 @@ export type Database = {
           isOneToOne: true
           isSetofReturn: false
         }
+      }
+      _service_contract_generate_due: {
+        Args: { p_id: string; p_max?: number }
+        Returns: string[]
       }
       _service_contract_log: {
         Args: {
@@ -14745,7 +14762,11 @@ export type Database = {
       }
       ensure_restock_task: { Args: { p_product_id: string }; Returns: string }
       generate_restock_tasks: { Args: { p_company_id: string }; Returns: Json }
-      generate_service_contract_charge: { Args: { p_id: string }; Returns: Json }
+      generate_service_charges: { Args: { p_limit?: number }; Returns: Json }
+      generate_service_contract_charge: {
+        Args: { p_id: string }
+        Returns: Json
+      }
       get_active_websites: { Args: Record<PropertyKey, never>; Returns: Json }
       get_aging_report: {
         Args: {
@@ -15518,6 +15539,10 @@ export type Database = {
         Args: { p_company_id: string; p_order_id: string; p_session_id: string }
         Returns: Json
       }
+      regenerate_service_contract_charge: {
+        Args: { p_charge_id: string }
+        Returns: Json
+      }
       register_employee: {
         Args: {
           p_company_id: string
@@ -15584,10 +15609,6 @@ export type Database = {
           p_reason: string
           p_session_id: string
         }
-        Returns: Json
-      }
-      regenerate_service_contract_charge: {
-        Args: { p_charge_id: string }
         Returns: Json
       }
       register_pos_sale: {

@@ -12,6 +12,7 @@ import {
   crmActivityTypeOptions
 } from '~/components/CrmActivity/Form.vue'
 import type { CrmLostDialogResult } from '~/components/CrmKanban/LostDialog.vue'
+import type { ServiceContractView } from '~/composables/useServiceContract'
 import type { Database } from '~/types/database.types'
 import type { CrmLeadStageRow, CrmLeadUpdate, CrmLeadView, CrmLostReasonRow } from '~/types/crm.types'
 
@@ -66,6 +67,7 @@ const { getActivitiesByLead, createActivity, updateActivity, markAsDone, archive
 const { getPartnersByCompany } = usePartner()
 const { getCompanyMembers } = useMembership()
 const { getOrdersByCompany } = useOrder()
+const { getByLead: getServicesByLead, isInUse: isServicesInUse } = useServiceContract()
 
 const leadId = computed(() => {
   const raw = route.params.id
@@ -99,7 +101,12 @@ const isSavingLost = ref(false)
 const sortedStages = computed(() => [...stages.value].sort((a, b) => a.sequence - b.sequence))
 
 // Tabs
-const activeTab = ref<'activities' | 'orders' | 'history'>('activities')
+const activeTab = ref<'activities' | 'orders' | 'services' | 'history'>('activities')
+
+// Servicios que nacieron de este lead (TRY-171)
+const leadServices = shallowRef<ServiceContractView[]>([])
+const servicesInUse = ref(false)
+const showServiceOffer = ref(false)
 
 // Activities
 const activities = ref<CrmActivityView[]>([])
@@ -301,11 +308,33 @@ const loadOrdersData = async () => {
   }
 }
 
+const loadServices = async () => {
+  const companyId = selectedCompanyId.value
+  if (!companyId || !leadId.value) return
+  const [list, inUse] = await Promise.all([
+    getServicesByLead(companyId, leadId.value),
+    isServicesInUse(companyId)
+  ])
+  leadServices.value = list
+  servicesInUse.value = inUse
+}
+
+const goToCreateService = () => {
+  showServiceOffer.value = false
+  if (leadId.value) void router.push({ path: '/admin/services/create', query: { lead: leadId.value } })
+}
+
+/** Al ganar el lead se ofrece crear su servicio; solo a las empresas que usan el módulo. */
+const offerServiceIfWon = (wasWon: boolean) => {
+  if (!wasWon && leadView.value?.is_won && servicesInUse.value) showServiceOffer.value = true
+}
+
 watch([selectedCompanyId, leadId], () => {
   void loadLead()
   void loadActivities()
   void loadHistory()
   void loadOrdersData()
+  void loadServices()
 }, { immediate: true })
 
 // Acceso directo desde el tablero: ?activity=new abre el formulario de actividad
@@ -338,6 +367,7 @@ const handleSave = async () => {
   }
 
   isLoading.value = true
+  const wasWon = Boolean(leadView.value?.is_won)
   try {
     const updated = await updateLead(leadId.value, companyId, mapFormToUpdate(formData.value))
     if (!updated) { errorMessage.value = 'No se pudo guardar el lead.'; return }
@@ -345,6 +375,7 @@ const handleSave = async () => {
     if (view) { leadView.value = view; formData.value = mapViewToForm(view); initialForm.value = mapViewToForm(view) }
     isEditing.value = false
     void loadHistory()
+    offerServiceIfWon(wasWon)
   } finally {
     isLoading.value = false
   }
@@ -361,6 +392,7 @@ const moveToStage = async (stageId: string, lost?: CrmLostDialogResult) => {
   }
 
   isLoading.value = true
+  const wasWon = Boolean(leadView.value?.is_won)
   try {
     const updates: CrmLeadUpdate = { stage_id: stageId }
     if (lost) {
@@ -372,6 +404,7 @@ const moveToStage = async (stageId: string, lost?: CrmLostDialogResult) => {
     const view = await getLeadViewById(leadId.value, companyId)
     if (view) { leadView.value = view; formData.value = mapViewToForm(view); initialForm.value = mapViewToForm(view) }
     void loadHistory()
+    offerServiceIfWon(wasWon)
   } finally {
     isLoading.value = false
   }
@@ -445,6 +478,16 @@ const menuOptions = computed<MenuOption[]>(() => {
       variant: 'danger',
       icon: 'M10 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2m7-2a9 9 0 11-18 0 9 9 0 0118 0z',
       action: () => moveToStage(lostStage.id)
+    })
+  }
+
+  if (leadView.value?.is_won) {
+    opts.push({
+      id: 'create-service',
+      label: 'Crear servicio',
+      variant: 'success',
+      icon: 'M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
+      action: goToCreateService
     })
   }
 
@@ -720,6 +763,7 @@ const handleUnlinkOrder = async (orderId: string) => {
           v-for="tab in [
             { key: 'activities', label: 'Actividades', count: activities.filter(a => a.status !== 'done').length },
             { key: 'orders', label: 'Órdenes vinculadas', count: linkedOrders.length },
+            { key: 'services', label: 'Servicios', count: leadServices.length },
             { key: 'history', label: 'Historial', count: historyItems.length }
           ]"
           :key="tab.key"
@@ -1007,6 +1051,29 @@ const handleUnlinkOrder = async (orderId: string) => {
         </ul>
       </div>
 
+      <!-- SERVICES TAB -->
+      <div v-if="activeTab === 'services'" class="p-5 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-semibold text-slate-700">Servicios de este lead</h3>
+            <p class="mt-0.5 text-xs text-slate-500">Contratos con cobro recurrente que nacieron de esta oportunidad.</p>
+          </div>
+          <BtnApp v-if="leadView?.is_won" variant="primary" size="sm" @click="goToCreateService">
+            <template #iconLeft>
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+              </svg>
+            </template>
+            Crear servicio
+          </BtnApp>
+        </div>
+        <ServiceContractRelatedList v-if="leadServices.length" :contracts="leadServices" />
+        <p v-else class="py-8 text-center text-sm text-slate-500">
+          <template v-if="leadView?.is_won">Este lead aún no tiene servicios. Crea el primero con los datos del lead ya puestos.</template>
+          <template v-else>Cuando ganes este lead podrás crear aquí su servicio.</template>
+        </p>
+      </div>
+
       <!-- HISTORY TAB -->
       <div v-if="activeTab === 'history'" class="p-5 space-y-3">
         <h3 class="text-sm font-semibold text-slate-700">Historial de cambios</h3>
@@ -1077,6 +1144,14 @@ const handleUnlinkOrder = async (orderId: string) => {
       :is-saving="isSavingLost"
       @confirm="confirmLost"
       @cancel="pendingLostStageId = null"
+    />
+
+    <!-- SERVICIO AL GANAR -->
+    <ServiceContractLeadWonDialog
+      :open="showServiceOffer"
+      :lead-name="leadView?.name ?? ''"
+      @confirm="goToCreateService"
+      @cancel="showServiceOffer = false"
     />
 
     <!-- ACTIVITY FORM SLIDE-OVER -->

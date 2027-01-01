@@ -283,6 +283,19 @@ const handleActionDone = async (_contract: ServiceContractRow) => {
 
     <template v-if="row">
       <div
+        v-if="status === 'draft' && route.query.activar === 'pendiente'"
+        class="mb-6 rounded-2xl border border-amber-200 bg-amber-50 px-6 py-4 text-sm text-amber-800"
+        role="status"
+      >
+        El servicio se guardó, pero no se pudo activar. Revisa su tarifa y su vigencia y actívalo desde aquí.
+      </div>
+      <p v-if="row.lead_id" class="mb-6 text-sm text-slate-500">
+        Nació de un lead del CRM.
+        <NuxtLink :to="`/admin/crm/leads/${row.lead_id}`" class="font-medium text-indigo-700 hover:underline">
+          Ver lead de origen
+        </NuxtLink>
+      </p>
+      <div
         v-if="status === 'draft' && !isSelectedCompanyAdmin && !isArchived"
         class="mb-6 rounded-2xl border border-indigo-100 bg-indigo-50 px-6 py-4 text-sm text-indigo-800"
         role="status"
