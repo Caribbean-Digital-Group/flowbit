@@ -26,6 +26,8 @@ export type NotificationEventType =
   | 'quote_rejected'
   | 'quote_expiring'
   | 'storefront_order_created'
+  | 'service_charge_generated'
+  | 'service_contract_expiring'
 
 /** Todo lo que pasa por la cola: los avisos, la prueba y los correos hacia otra persona: cotización (`quoteEmail.ts`) e invitación (`teamInvitationEmail.ts`). */
 export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer' | 'team_invitation'
@@ -33,7 +35,7 @@ export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_se
 /** Correos que firma Bit: los que recibe el equipo. */
 export type BitEmailEvent = Exclude<NotificationOutboxEvent, 'quote_sent_to_customer' | 'team_invitation'>
 
-export type NotificationEventGroup = 'sales' | 'payments' | 'approvals' | 'expenses'
+export type NotificationEventGroup = 'sales' | 'services' | 'payments' | 'approvals' | 'expenses'
 
 export interface NotificationEventDefinition {
   key: NotificationEventType
@@ -44,6 +46,7 @@ export interface NotificationEventDefinition {
 
 export const NOTIFICATION_EVENT_GROUP_LABELS: Record<NotificationEventGroup, string> = {
   sales: 'Ventas',
+  services: 'Servicios',
   payments: 'Pagos',
   approvals: 'Aprobaciones',
   expenses: 'Gastos'
@@ -109,6 +112,18 @@ export const NOTIFICATION_EVENTS: NotificationEventDefinition[] = [
     group: 'sales',
     label: 'Pedido de la tienda en línea',
     description: 'Cuando un cliente hace un pedido en tu tienda en línea, con cualquier forma de pago. El cobro se avisa aparte, en «Cobro recibido».'
+  },
+  {
+    key: 'service_charge_generated',
+    group: 'services',
+    label: 'Cargo de un servicio por revisar',
+    description: 'Cada vez que un servicio genera la orden de un periodo. La orden nace en borrador: hay que revisarla y confirmarla para cobrar.'
+  },
+  {
+    key: 'service_contract_expiring',
+    group: 'services',
+    label: 'Servicio por vencer',
+    description: 'Una sola vez, cuando a un servicio activo o pausado le quedan los días de aviso que tiene configurados (30 si no se cambian). Si se renueva y vuelve a acercarse a su fin, avisa de nuevo.'
   }
 ]
 
@@ -121,7 +136,9 @@ export const DEFAULT_ENABLED_EVENTS: NotificationEventType[] = [
   'approval_decided',
   'expense_created',
   'quote_accepted',
-  'storefront_order_created'
+  'storefront_order_created',
+  'service_charge_generated',
+  'service_contract_expiring'
 ]
 
 export const isNotificationEventType = (value: string): value is NotificationEventType =>
@@ -355,6 +372,8 @@ export const BIT_EMAIL_INTROS: Record<BitEmailEvent, (company: string) => string
   quote_rejected: company => `Un cliente respondió que no a una cotización de ${company}. Te dejo su motivo para dar seguimiento:`,
   quote_expiring: company => `Una cotización de ${company} está por vencer y el cliente aún no responde. Buen momento para escribirle:`,
   storefront_order_created: company => `¡Entró un pedido en la tienda en línea de ${company}! Esto es lo que pidió el cliente:`,
+  service_charge_generated: company => `Un servicio de ${company} generó el cargo de su periodo. La orden te espera en borrador para revisarla y confirmarla:`,
+  service_contract_expiring: company => `Un servicio de ${company} está por terminar. Buen momento para hablar con el cliente y renovarlo:`,
   test: company => `¡Hola! Soy Bit, tu asistente en Flowbit. A partir de ahora te aviso por aquí lo importante de ${company}.`
 }
 

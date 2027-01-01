@@ -75,6 +75,8 @@ const { getUnseenQuoteResponses, getExpiringQuotes } = useOrderQuote()
 const { getAssignedOpen: getAssignedMissions } = useValleMission()
 // Presupuestos de gasto del mes que llegaron al 80 % o al 100 % (TRY-92)
 const { getMonthStatus: getBudgetMonthStatus } = useExpenseBudget()
+// Servicios: cargos en borrador por revisar y contratos por vencer (TRY-172)
+const { getSummary: getServiceSummary } = useServiceContract()
 
 const assignedTasksPreview = ref<TaskViewRow[]>([])
 const pendingApprovalsPreview = ref<ApprovalActivityRow[]>([])
@@ -84,6 +86,8 @@ const quoteResponsesPreview = ref<QuoteResponseNotice[]>([])
 const expiringQuotesPreview = ref<QuoteExpiringNotice[]>([])
 const missionsPreview = ref<ValleMissionRow[]>([])
 const budgetAlertsPreview = ref<ExpenseBudgetAlert[]>([])
+const serviceSummary = ref<ServiceContractSummary>(emptyServiceContractSummary())
+const serviceNoticeToday = localDateKey()
 const isTaskNotifOpen = ref(false)
 const isLoadingAssignedTasks = ref(false)
 const taskNotifRef = ref<HTMLElement | null>(null)
@@ -135,6 +139,8 @@ const taskNotifBadgeTotal = computed(
     + expiringQuotesPreview.value.length
     + missionsPreview.value.length
     + budgetAlertsPreview.value.length
+    + serviceSummary.value.pendingCount
+    + serviceSummary.value.expiringCount
 )
 
 const notificationBadgeLabel = computed(() => {
@@ -154,12 +160,13 @@ async function refreshTaskNotifPanel() {
     expiringQuotesPreview.value = []
     missionsPreview.value = []
     budgetAlertsPreview.value = []
+    serviceSummary.value = emptyServiceContractSummary()
     return
   }
   isLoadingAssignedTasks.value = true
   try {
     const now = new Date()
-    const [tasks, approvals, activities, quoteResponses, expiringQuotes, missions, budgetStatus] = await Promise.all([
+    const [tasks, approvals, activities, quoteResponses, expiringQuotes, missions, budgetStatus, services] = await Promise.all([
       getAssignedTasksForPartner(partnerId, companyId),
       getOpenApprovalActivities(companyId, partnerId, 30),
       getActivitiesByCompany(companyId),
@@ -169,8 +176,13 @@ async function refreshTaskNotifPanel() {
       // Solo owner/admin administra el presupuesto: a ellos va el aviso.
       authStore.isSelectedCompanyAdmin
         ? getBudgetMonthStatus(companyId, now.getFullYear(), now.getMonth() + 1)
-        : Promise.resolve([])
+        : Promise.resolve([]),
+      // Owner/admin ven los de toda la empresa; un miembro, los de los servicios que vende.
+      getServiceSummary(companyId, {
+        salespersonPartnerId: authStore.isSelectedCompanyAdmin ? null : partnerId
+      })
     ])
+    serviceSummary.value = services
     missionsPreview.value = missions
     budgetAlertsPreview.value = buildBudgetAlerts(budgetStatus.map(row => ({
       categoryId: row.category_id,
@@ -264,6 +276,11 @@ function openQuoteResponseFromNotif(notice: QuoteResponseNotice) {
 function openExpiringQuoteFromNotif(notice: QuoteExpiringNotice) {
   closeTaskNotif()
   navigateTo(`/admin/orders/${notice.id}`)
+}
+
+function openServiceNoticeFromNotif(path: string) {
+  closeTaskNotif()
+  navigateTo(path)
 }
 
 function openBudgetAlertFromNotif() {
@@ -1602,6 +1619,70 @@ const handleLogout = async () => {
                             </button>
                           </li>
                         </ul>
+                      </div>
+
+                      <div v-if="serviceSummary.pending.length > 0" class="border-t border-slate-100 pt-3">
+                        <p class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          Cargos de servicios por revisar
+                        </p>
+                        <ul class="space-y-1">
+                          <li v-for="charge in serviceSummary.pending" :key="charge.id">
+                            <button
+                              type="button"
+                              class="w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition hover:border-indigo-100 hover:bg-indigo-50/60"
+                              @click="openServiceNoticeFromNotif(`/admin/orders/${charge.order_id}`)"
+                            >
+                              <p class="text-sm font-medium text-slate-900">
+                                {{ charge.order_name ?? 'Orden' }} · {{ charge.partner_name ?? 'Cliente' }}
+                              </p>
+                              <p class="mt-0.5 text-xs text-slate-500 truncate">
+                                {{ charge.contract_number }} · {{ charge.contract_name }}
+                              </p>
+                              <span class="mt-1.5 inline-block rounded-md bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800">
+                                En borrador: confirma para cobrar
+                              </span>
+                            </button>
+                          </li>
+                        </ul>
+                        <button
+                          v-if="serviceSummary.pendingCount > serviceSummary.pending.length"
+                          type="button"
+                          class="mt-1 px-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                          @click="openServiceNoticeFromNotif('/admin/services')"
+                        >
+                          y {{ serviceSummary.pendingCount - serviceSummary.pending.length }} más →
+                        </button>
+                      </div>
+
+                      <div v-if="serviceSummary.expiring.length > 0" class="border-t border-slate-100 pt-3">
+                        <p class="px-2 pb-1.5 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          Servicios por vencer
+                        </p>
+                        <ul class="space-y-1">
+                          <li v-for="notice in serviceSummary.expiring" :key="notice.id">
+                            <button
+                              type="button"
+                              class="w-full rounded-lg border border-transparent px-3 py-2.5 text-left transition hover:border-amber-100 hover:bg-amber-50/60"
+                              @click="openServiceNoticeFromNotif(`/admin/services/${notice.id}`)"
+                            >
+                              <p class="text-sm font-medium text-slate-900">
+                                {{ notice.contract_number }} · {{ notice.partner_name ?? 'Cliente' }}
+                              </p>
+                              <p class="mt-0.5 text-xs text-slate-500 truncate">{{ notice.name }}</p>
+                              <span class="mt-1.5 inline-block rounded-md bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
+                                {{ serviceExpiryLabel(notice.end_date, serviceNoticeToday) }}
+                              </span>
+                            </button>
+                          </li>
+                        </ul>
+                        <button
+                          v-if="serviceSummary.expiringCount > serviceSummary.expiring.length"
+                          type="button"
+                          class="mt-1 px-3 text-xs font-semibold text-indigo-600 hover:text-indigo-800"
+                          @click="openServiceNoticeFromNotif('/admin/services')"
+                        >
+                          y {{ serviceSummary.expiringCount - serviceSummary.expiring.length }} más →
+                        </button>
                       </div>
 
                       <div class="border-t border-slate-100 pt-3">

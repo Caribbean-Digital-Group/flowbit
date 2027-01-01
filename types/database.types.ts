@@ -15751,6 +15751,10 @@ export type Database = {
       }
       seed_crm_stages: { Args: { p_company_id: string }; Returns: undefined }
       seed_product_uoms: { Args: { p_company_id: string }; Returns: undefined }
+      service_contract_monthly_amount: {
+        Args: { p_amount: number; p_interval: number; p_period: string }
+        Returns: number
+      }
       service_contract_period_index_from: {
         Args: {
           p_date: string
@@ -15768,6 +15772,14 @@ export type Database = {
           p_start: string
         }
         Returns: string
+      }
+      service_contract_summary: {
+        Args: {
+          p_company_id: string
+          p_salesperson_partner_id?: string
+          p_today?: string
+        }
+        Returns: Json
       }
       service_contract_today: {
         Args: { p_company_id: string }

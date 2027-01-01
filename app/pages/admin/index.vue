@@ -920,6 +920,9 @@ const recentActivity = computed<ActivityItem[]>(() => {
 
       <DashboardSalesTargetCard :company-id="selectedCompanyId" :currency="selectedCompany?.currency" />
 
+      <!-- Servicios: ingreso recurrente, cargos por revisar y contratos por vencer. Solo si la empresa los usa. -->
+      <ServiceContractOverview :company-id="selectedCompanyId" standalone />
+
       <NuxtLink
         v-if="restockCount > 0"
         to="/admin/inventory/restock"

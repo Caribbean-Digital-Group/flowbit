@@ -338,6 +338,24 @@ export const useServiceContract = () => {
     return null
   }
 
+  /**
+   * Ingreso recurrente mensual, servicios por vencer y cargos por revisar (TRY-172).
+   * Con `salespersonPartnerId`, «por vencer» y «por revisar» se limitan a los servicios de esa persona.
+   */
+  const getSummary = async (
+    companyId: string,
+    options: { salespersonPartnerId?: string | null } = {}
+  ): Promise<ServiceContractSummary> => {
+    if (!companyId) return emptyServiceContractSummary()
+    const { data, error } = await supabase.rpc('service_contract_summary', {
+      p_company_id: companyId,
+      p_today: localDateKey(),
+      ...(options.salespersonPartnerId ? { p_salesperson_partner_id: options.salespersonPartnerId } : {})
+    })
+    if (error) { console.error('Error fetching service contract summary:', error); return emptyServiceContractSummary() }
+    return toServiceContractSummary(data)
+  }
+
   /** Servicio de una orden y si la orden es un cargo recurrente (entonces no se desliga). */
   const getOrderLink = async (
     orderId: string,
@@ -478,6 +496,7 @@ export const useServiceContract = () => {
     getOrders,
     generateCharges,
     regenerateCharge,
+    getSummary,
     getOrderLink,
     getLinkableByPartner,
     setOrderLink,
