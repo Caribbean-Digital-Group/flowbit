@@ -12,6 +12,7 @@ import {
   parseServiceBillingKey,
   serviceBillingLabel,
   serviceContractEventLabel,
+  serviceContractPrefillFromLead,
   serviceContractTotals,
   serviceDaysToExpiry,
   serviceEndsOnPeriodBoundary,
@@ -254,5 +255,33 @@ describe('cargos por periodo', () => {
     expect(describeServiceContractEvent('charge_cancelled', { order_name: 'SO-000051', order_deleted: true })).toBe('La orden SO-000051 se borró')
     expect(describeServiceContractEvent('charge_failed', { error: 'Sin conceptos vigentes' })).toBe('Sin conceptos vigentes')
     expect(describeServiceContractEvent('ended', { end_date: '2027-12-14' })).toBe('La vigencia terminó el 14 dic 2027')
+  })
+})
+
+describe('del lead al servicio', () => {
+  const lead = { name: '  Internet para la oficina ', partner_id: 'cliente', responsible_partner_id: 'ana', description: ' Fibra 200 Mb ' }
+
+  it('hereda nombre, cliente y descripción', () => {
+    expect(serviceContractPrefillFromLead(lead, { canAssignSalesperson: true, teamPartnerIds: ['ana', 'luis'] })).toEqual({
+      name: 'Internet para la oficina',
+      partner_id: 'cliente',
+      salesperson_partner_id: 'ana',
+      description: 'Fibra 200 Mb'
+    })
+  })
+
+  it('un miembro no hereda al responsable: el servicio queda a su nombre', () => {
+    expect(serviceContractPrefillFromLead(lead, { canAssignSalesperson: false, teamPartnerIds: ['ana'] }).salesperson_partner_id).toBe('')
+  })
+
+  it('no propone a un responsable que ya no está en el equipo', () => {
+    expect(serviceContractPrefillFromLead(lead, { canAssignSalesperson: true, teamPartnerIds: ['luis'] }).salesperson_partner_id).toBe('')
+  })
+
+  it('un lead sin contacto ni responsable deja los campos vacíos', () => {
+    expect(serviceContractPrefillFromLead(
+      { name: null, partner_id: null, responsible_partner_id: null, description: null },
+      { canAssignSalesperson: true, teamPartnerIds: [] }
+    )).toEqual({ name: '', partner_id: '', salesperson_partner_id: '', description: '' })
   })
 })
