@@ -100,8 +100,11 @@ reanudación, renovación (vigencia anterior → nueva), cancelación con motivo
 
 ### `order.service_contract_id` (columna nueva)
 
-FK opcional al servicio. Una orden puede ligarse de dos formas: la genera el cargo recurrente
-(`origin = 'service'`), o alguien liga a mano una orden normal al servicio (instalación, un extra).
+FK opcional al servicio. Una orden puede ligarse de dos formas: la genera el cargo recurrente, o
+alguien liga a mano una orden normal al servicio (instalación, un extra). La orden de un cargo se
+reconoce por su renglón en `service_contract_charge` y no se desliga. No hay un canal
+`origin = 'service'`: `order.origin` alimenta el reporte de ventas por canal y el libro de ingresos,
+y un canal nuevo se decide aparte (ver §9, propuestas).
 
 ## 5. Reglas de negocio
 
@@ -124,8 +127,9 @@ borrador ──activar──▶ activo ──pausar──▶ pausado
 
 ### Generación de cargos
 
-- Un proceso diario (`pg_cron`, mismo patrón que el motor de aprobaciones) llama a
-  `generate_service_charges()`.
+- Un proceso programado (`pg_cron`, mismo patrón que el motor de aprobaciones) llama cada hora a
+  `generate_service_charges()`. Cada hora y no cada día, para que el cargo salga en las primeras
+  horas del día de cada empresa sin importar su zona horaria; repetirlo no duplica nada.
 - Para cada servicio activo con `next_charge_date <= hoy` y dentro de vigencia:
   1. crea el renglón de `service_contract_charge` del periodo;
   2. crea la orden de venta en **borrador**: cliente y vendedor del servicio, una línea por
@@ -133,12 +137,15 @@ borrador ──activar──▶ activo ──pausar──▶ pausado
      referencia = número de contrato, nota «Servicio CT-000012 · periodo del 15 ene al 14 feb 2027»;
   3. avanza `next_charge_date` al siguiente corte.
 - **Fechas de fin de mes:** un contrato que inicia el 31 corta el último día de los meses más cortos.
-- **Recuperación:** si el proceso no corrió unos días, genera los periodos atrasados (con tope
-  por corrida), nunca los pierde.
+- **Recuperación:** si el proceso no corrió unos días, genera los periodos atrasados (hasta 12
+  por servicio en cada corrida), nunca los pierde.
 - **Aislamiento de fallos:** un servicio que falla no detiene a los demás; el error queda
   registrado y visible en la ficha.
 - **Generar ahora:** owner/admin pueden disparar el cargo pendiente desde la ficha, sin esperar al proceso.
-- **Orden cancelada:** su cargo pasa a `cancelled` y la ficha ofrece regenerarlo.
+- **Orden cancelada o borrada:** su cargo pasa a `cancelled` y la ficha ofrece regenerarlo
+  (`regenerate_service_contract_charge`), con la tarifa vigente en ese periodo.
+- **Fin del contrato:** cobrado el último periodo ya no hay próximo corte; al pasar `end_date` el
+  mismo proceso deja el servicio en `ended`.
 - **Cambio de tarifa:** con fecha de vigencia; aplica a los cargos cuyo periodo inicia en esa
   fecha o después. Las órdenes ya generadas no cambian.
 
@@ -204,6 +211,7 @@ Sidebar: grupo **Ventas/Compras** → «Servicios» y «Tipos de servicio» (la 
 - Contrato firmado adjunto (PDF) y envío del contrato al cliente.
 - Confirmación automática de la orden y envío de la cotización al cliente en el mismo paso.
 - Prorrateo y día de cobro fijo.
+- Canal «Servicios» en el reporte de ventas por canal (`order.origin`).
 - Reporte de ingresos recurrentes, bajas (churn) y proyección en el flujo de efectivo.
 
 ## 10. Integración con lo que ya existe

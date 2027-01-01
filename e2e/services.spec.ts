@@ -1,7 +1,10 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 
-/** Servicios (TRY-169) contra un Supabase simulado. Permisos y ciclo de vida reales: check-service-contracts.sql. */
+/**
+ * Servicios (TRY-169, TRY-170) contra un Supabase simulado. Permisos, ciclo de vida y generación de
+ * cargos reales: check-service-contracts.sql y check-service-charges.sql.
+ */
 const USER_ID = '00000000-0000-4000-8000-0000000000a1'
 const OTHER_USER_ID = '00000000-0000-4000-8000-0000000000a2'
 const COMPANY_ID = '00000000-0000-4000-8000-0000000000c1'
@@ -11,9 +14,14 @@ const CUSTOMER = '00000000-0000-4000-8000-0000000000e9'
 const RATE = '00000000-0000-4000-8000-0000000000f1'
 const encode = (value: object): string => Buffer.from(JSON.stringify(value)).toString('base64url')
 
-const open = async (page: Page, role: 'owner' | 'member', path: string) => {
+const ORDER_ID = '00000000-0000-4000-8000-0000000000f9'
+
+const open = async (page: Page, role: 'owner' | 'member', path: string, initialStatus: 'draft' | 'active' = 'draft') => {
   const calls: { name: string; body: unknown }[] = []
-  let status = 'draft'
+  let status: string = initialStatus
+  // Un servicio que ya estaba activo tiene su corte vencido; el que se activa en la prueba cobra en su inicio.
+  let nextCharge: string | null = initialStatus === 'active' ? '2026-12-15' : null
+  let charged = false
   const user = { id: USER_ID, aud: 'authenticated', role: 'authenticated', email: 'ana@example.test', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' }
   const exp = Math.floor(Date.now() / 1000) + 3600
   const token = [encode({ alg: 'HS256', typ: 'JWT' }), encode({ sub: USER_ID, role: 'authenticated', exp }), 'c2ln'].join('.')
@@ -30,7 +38,7 @@ const open = async (page: Page, role: 'owner' | 'member', path: string) => {
     const contract = () => ({
       id: CONTRACT_ID, company_id: COMPANY_ID, contract_number: 'CT-000001', name: 'Internet oficina', partner_id: CUSTOMER,
       salesperson_partner_id: ANA, service_type_id: null, lead_id: null, start_date: '2027-01-15', end_date: '2028-01-14',
-      billing_period: 'monthly', billing_interval: 1, next_charge_date: status === 'active' ? '2027-01-15' : null,
+      billing_period: 'monthly', billing_interval: 1, next_charge_date: nextCharge,
       payment_term_days: 15, expiry_notice_days: 30, currency: 'MXN', description: 'Fibra 200 Mb', terms: null, internal_notes: null,
       status, paused_at: null, cancelled_at: null, cancel_reason: null, active: true,
       created_at: '2026-12-01T00:00:00Z', updated_at: '2026-12-01T00:00:00Z',
@@ -43,7 +51,18 @@ const open = async (page: Page, role: 'owner' | 'member', path: string) => {
     if (pathname === '/rest/v1/rpc/activate_service_contract') {
       calls.push({ name: 'activate_service_contract', body: request.postDataJSON() })
       status = 'active'
+      nextCharge = '2027-01-15'
       return reply(contract())
+    }
+    if (pathname === '/rest/v1/rpc/generate_service_contract_charge') {
+      calls.push({ name: 'generate_service_contract_charge', body: request.postDataJSON() })
+      charged = true
+      nextCharge = '2027-01-15'
+      return reply({ generated: 1, order_ids: [ORDER_ID], next_charge_date: nextCharge })
+    }
+    const order = {
+      id: ORDER_ID, name: 'SO-000051', order_state: 'draft', order_date: '2026-12-15', payment_status: 'unpaid',
+      is_paid: false, amount_total: 1160, amount_paid: 0, payment_due_date: '2026-12-30'
     }
     const rows: Record<string, unknown[]> = {
       '/rest/v1/partner': [{ id: ANA, user_id: USER_ID, name: 'Ana', email: 'ana@example.test', active: true }],
@@ -60,6 +79,14 @@ const open = async (page: Page, role: 'owner' | 'member', path: string) => {
         note: null, details: { contract_number: 'CT-000001' }, actor_partner_id: ANA, created_at: '2026-12-01T00:00:00Z', created_by: USER_ID,
         actor: { id: ANA, name: 'Ana', display_name: null }
       }],
+      '/rest/v1/service_contract_charge': charged
+        ? [{
+            id: '00000000-0000-4000-8000-0000000000b3', company_id: COMPANY_ID, service_contract_id: CONTRACT_ID,
+            period_start: '2026-12-15', period_end: '2027-01-14', order_id: ORDER_ID, amount_untaxed: 1000,
+            status: 'generated', active: true, order
+          }]
+        : [],
+      '/rest/v1/order': charged ? [order] : [],
       '/rest/v1/product': [{ id: RATE, name: 'Tarifa mensual', display_name: null, is_rate: true, sale_price: 1000, tax_rate: 16 }],
     }
     const found = rows[pathname] ?? []
@@ -104,5 +131,29 @@ test('un miembro ve el servicio de otra persona, pero no lo activa ni lo edita',
   await expect(page.getByRole('button', { name: 'Activar servicio' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Agregar cargo extra' })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Editar', exact: true })).toHaveCount(0)
+  expect(pageErrors).toEqual([])
+})
+
+test('el owner genera el cargo pendiente y lo ve con su orden en borrador', async ({ page, pageErrors }) => {
+  const calls = await open(page, 'owner', `/admin/services/${CONTRACT_ID}`, 'active')
+  await expect(page.getByText('Hay un cargo pendiente desde el 15 dic 2026')).toBeVisible()
+  await expect(page.getByText('Todavía no se ha generado ningún cargo.')).toBeVisible()
+  await page.getByRole('button', { name: 'Generar ahora' }).click()
+  await expect(page.getByText('Se generó 1 orden en borrador')).toBeVisible()
+  const row = page.getByRole('row', { name: /SO-000051/ })
+  await expect(row).toContainText('15 dic 2026 – 14 ene 2027')
+  await expect(row).toContainText('$1,000.00')
+  await expect(row).toContainText('$1,160.00')
+  await expect(row).toContainText('Por revisar')
+  await expect(row.getByRole('link', { name: 'SO-000051' })).toHaveAttribute('href', `/admin/orders/${ORDER_ID}`)
+  await expect(page.getByRole('button', { name: 'Generar ahora' })).toHaveCount(0)
+  expect(calls).toEqual([{ name: 'generate_service_contract_charge', body: { p_id: CONTRACT_ID } }])
+  expect(pageErrors).toEqual([])
+})
+
+test('un miembro ve que hay un cargo pendiente, pero no lo genera', async ({ page, pageErrors }) => {
+  await open(page, 'member', `/admin/services/${CONTRACT_ID}`, 'active')
+  await expect(page.getByText('Hay un cargo pendiente desde el 15 dic 2026')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Generar ahora' })).toHaveCount(0)
   expect(pageErrors).toEqual([])
 })

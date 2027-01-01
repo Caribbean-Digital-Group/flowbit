@@ -5,7 +5,7 @@ import type { Tables, TablesInsert, TablesUpdate } from './database.types'
  * los tipos generados (`types/database.types.ts`).
  *
  * Las columnas salen siempre de los tipos generados: aquí no se copian. Solo se
- * estrechan el estado y la periodicidad, que la base guarda como `text` con un
+ * estrechan el estado (del servicio y de sus cargos) y la periodicidad, que la base guarda como `text` con un
  * CHECK. Las filas se normalizan al leerlas con `toServiceContractRow()` y
  * `toServiceTypeRow()` (`app/utils/serviceContract.ts`).
  *
@@ -36,3 +36,10 @@ export type ServiceContractLineInsert = TablesInsert<'service_contract_line'>
 export type ServiceContractLineUpdate = TablesUpdate<'service_contract_line'>
 
 export type ServiceContractEventRow = Tables<'service_contract_event'>
+
+/** Estado del cargo de un periodo: `cancelled` cuando su orden se canceló o se borró. */
+export type ServiceChargeStatus = 'generated' | 'cancelled'
+
+export type ServiceContractChargeRow = Omit<Tables<'service_contract_charge'>, 'status'> & {
+  status: ServiceChargeStatus
+}

@@ -82,3 +82,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-stor
 
 # Servicios: el equipo crea borradores, solo owner/admin controla el ciclo de vida, y nada cruza de empresa (TRY-168).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-service-contracts.sql"
+
+# Servicios: una orden en borrador por periodo, sin duplicar; generar y regenerar solo owner/admin (TRY-170).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-service-charges.sql"

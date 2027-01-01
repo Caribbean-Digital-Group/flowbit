@@ -1,14 +1,16 @@
 /**
- * Servicios: contratos de un cliente que se cobran de forma recurrente (TRY-169).
+ * Servicios: contratos de un cliente que se cobran de forma recurrente (TRY-169, TRY-170).
  *
- * Lógica pura del módulo: estados, periodicidad, periodos de cobro, importes y
- * normalización de filas. Los periodos son el espejo de las funciones SQL
+ * Lógica pura del módulo: estados, periodicidad, periodos de cobro, importes, cargos por
+ * periodo y normalización de filas. Los periodos son el espejo de las funciones SQL
  * `service_contract_period_start` y `service_contract_period_index_from`.
  * Documentación: docs/specs/services.md
  */
 import type { Tables } from '../../types/database.types'
 import type {
   ServiceBillingPeriod,
+  ServiceChargeStatus,
+  ServiceContractChargeRow,
   ServiceContractRow,
   ServiceContractStatus,
   ServiceTypeRow
@@ -300,6 +302,21 @@ export const describeServiceContractEvent = (eventType: string, details: unknown
         : ''
     case 'cancelled':
       return text('reason') ? `Motivo: ${text('reason')}` : ''
+    case 'ended':
+      return date('end_date') ? `La vigencia terminó el ${date('end_date')}` : ''
+    case 'charge_generated':
+      return [
+        text('order_name') ? `${data.regenerated === true ? 'Orden nueva' : 'Orden'} ${text('order_name')}` : '',
+        date('period_start') && date('period_end') ? `periodo del ${date('period_start')} al ${date('period_end')}` : '',
+        money('amount_untaxed') ? `${money('amount_untaxed')} sin impuestos` : ''
+      ].filter(Boolean).join(' · ')
+    case 'charge_cancelled':
+      return [
+        text('order_name') ? `La orden ${text('order_name')} se ${data.order_deleted === true ? 'borró' : 'canceló'}` : '',
+        date('period_start') ? `periodo que inicia el ${date('period_start')}` : ''
+      ].filter(Boolean).join(' · ')
+    case 'charge_failed':
+      return text('error')
     default:
       return ''
   }
@@ -324,3 +341,91 @@ export const toServiceTypeRow = (row: Tables<'service_type'>): ServiceTypeRow =>
   ...row,
   default_billing_period: isServiceBillingPeriod(row.default_billing_period) ? row.default_billing_period : 'monthly'
 })
+
+// ─── Cargos por periodo ─────────────────────────────────────────────────────
+
+export const SERVICE_CHARGE_STATUSES: readonly ServiceChargeStatus[] = ['generated', 'cancelled']
+
+export const isServiceChargeStatus = (value: unknown): value is ServiceChargeStatus =>
+  typeof value === 'string' && SERVICE_CHARGE_STATUSES.some(status => status === value)
+
+/** Un estado desconocido se muestra como generado: no se ofrece regenerar algo que no se entiende. */
+export const toServiceContractChargeRow = <T extends Tables<'service_contract_charge'>>(row: T): Omit<T, 'status'> & Pick<ServiceContractChargeRow, 'status'> => ({
+  ...row,
+  status: isServiceChargeStatus(row.status) ? row.status : 'generated'
+})
+
+/**
+ * Hay un periodo por cobrar: el servicio está activo y su próximo corte ya llegó.
+ * Es lo que decide si se ofrece «Generar ahora»; la base vuelve a comprobarlo.
+ */
+export const hasServiceChargeDue = (
+  contract: Pick<ServiceContractRow, 'status' | 'next_charge_date' | 'end_date'>,
+  today: string
+): boolean =>
+  contract.status === 'active'
+  && !!contract.next_charge_date
+  && contract.next_charge_date <= today
+  && contract.next_charge_date <= contract.end_date
+
+/** Datos de la orden que bastan para decir en qué va el cobro de un periodo. */
+export interface ServiceChargeOrderState {
+  order_state: string
+  payment_status: string | null
+  is_paid: boolean | null
+}
+
+export interface ServiceChargeProgress {
+  label: string
+  variant: 'primary' | 'success' | 'warning' | 'danger' | 'secondary'
+}
+
+/**
+ * En qué va el cobro de un periodo, a partir de su cargo y de su orden:
+ * por revisar (borrador) → por cobrar (confirmada) → pago parcial → pagado.
+ */
+export const serviceChargeProgress = (
+  status: ServiceChargeStatus,
+  order: ServiceChargeOrderState | null
+): ServiceChargeProgress => {
+  if (status === 'cancelled' || !order || order.order_state === 'cancel') return { label: 'Cancelado', variant: 'danger' }
+  if (order.order_state === 'draft') return { label: 'Por revisar', variant: 'warning' }
+  if (order.is_paid || order.payment_status === 'paid') return { label: 'Pagado', variant: 'success' }
+  if (order.payment_status === 'condoned') return { label: 'Condonado', variant: 'secondary' }
+  if (order.payment_status === 'partial') return { label: 'Pago parcial', variant: 'primary' }
+  if (order.payment_status === 'overdue') return { label: 'Vencido', variant: 'danger' }
+  return { label: 'Por cobrar', variant: 'primary' }
+}
+
+/** Resultado de «Generar ahora» (`generate_service_contract_charge`). */
+export interface ServiceChargeRunResult {
+  generated: number
+  orderIds: string[]
+}
+
+export const toServiceChargeRunResult = (value: unknown): ServiceChargeRunResult => {
+  const data: Record<string, unknown> = value && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {}
+  const orderIds = Array.isArray(data.order_ids)
+    ? data.order_ids.filter((id): id is string => typeof id === 'string')
+    : []
+  const generated = Number(data.generated)
+  return { generated: Number.isFinite(generated) ? generated : orderIds.length, orderIds }
+}
+
+/**
+ * El intento más reciente de cobrar falló: el último evento de cargos del historial
+ * (que llega del más nuevo al más viejo) es `charge_failed`. Devuelve su mensaje.
+ */
+export const latestServiceChargeFailure = (
+  events: readonly { event_type: string; details: unknown }[]
+): string | null => {
+  const last = events.find(event => event.event_type === 'charge_generated' || event.event_type === 'charge_failed')
+  if (!last || last.event_type !== 'charge_failed') return null
+  const details = last.details
+  const message = details && typeof details === 'object' && !Array.isArray(details)
+    ? (details as Record<string, unknown>).error
+    : null
+  return typeof message === 'string' && message.trim() ? message : 'No se pudo generar el cargo.'
+}

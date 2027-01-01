@@ -3,6 +3,10 @@ import {
   countServicePeriods,
   currentServiceBaseRate,
   describeServiceContractEvent,
+  hasServiceChargeDue,
+  latestServiceChargeFailure,
+  serviceChargeProgress,
+  toServiceChargeRunResult,
   isServiceContractExpiring,
   isServiceLineValidOn,
   parseServiceBillingKey,
@@ -190,5 +194,65 @@ describe('describeServiceContractEvent', () => {
     expect(describeServiceContractEvent('rate_changed', null)).toBe('')
     expect(describeServiceContractEvent('paused', { anything: 1 })).toBe('')
     expect(describeServiceContractEvent('renewed', [])).toBe('')
+  })
+})
+
+describe('cargos por periodo', () => {
+  const contract = { status: 'active' as const, next_charge_date: '2027-02-15', end_date: '2027-12-14' }
+
+  it('ofrece generar cuando el corte ya llegó', () => {
+    expect(hasServiceChargeDue(contract, '2027-02-15')).toBe(true)
+    expect(hasServiceChargeDue(contract, '2027-03-01')).toBe(true)
+    expect(hasServiceChargeDue(contract, '2027-02-14')).toBe(false)
+  })
+
+  it('no ofrece generar si está pausado, sin corte o fuera de vigencia', () => {
+    expect(hasServiceChargeDue({ ...contract, status: 'paused' }, '2027-03-01')).toBe(false)
+    expect(hasServiceChargeDue({ ...contract, next_charge_date: null }, '2027-03-01')).toBe(false)
+    expect(hasServiceChargeDue({ ...contract, next_charge_date: '2027-12-15' }, '2028-01-01')).toBe(false)
+  })
+
+  it('dice en qué va el cobro de un periodo', () => {
+    const order = { order_state: 'draft', payment_status: 'unpaid', is_paid: false }
+    expect(serviceChargeProgress('generated', order).label).toBe('Por revisar')
+    expect(serviceChargeProgress('generated', { ...order, order_state: 'posted' }).label).toBe('Por cobrar')
+    expect(serviceChargeProgress('generated', { ...order, order_state: 'posted', payment_status: 'partial' }).label).toBe('Pago parcial')
+    expect(serviceChargeProgress('generated', { ...order, order_state: 'posted', payment_status: 'overdue' }).label).toBe('Vencido')
+    expect(serviceChargeProgress('generated', { order_state: 'posted', payment_status: 'paid', is_paid: true })).toEqual({ label: 'Pagado', variant: 'success' })
+  })
+
+  it('un cargo cancelado, sin orden o con la orden cancelada se muestra cancelado', () => {
+    expect(serviceChargeProgress('cancelled', null).label).toBe('Cancelado')
+    expect(serviceChargeProgress('generated', null).label).toBe('Cancelado')
+    expect(serviceChargeProgress('generated', { order_state: 'cancel', payment_status: 'unpaid', is_paid: false }).label).toBe('Cancelado')
+  })
+
+  it('lee el resultado de «Generar ahora» sin confiar en su forma', () => {
+    expect(toServiceChargeRunResult({ generated: 2, order_ids: ['a', 'b'], next_charge_date: '2027-03-15' })).toEqual({ generated: 2, orderIds: ['a', 'b'] })
+    expect(toServiceChargeRunResult({ order_ids: ['a', 7] })).toEqual({ generated: 1, orderIds: ['a'] })
+    expect(toServiceChargeRunResult(null)).toEqual({ generated: 0, orderIds: [] })
+  })
+
+  it('avisa del fallo solo si es lo último que pasó con los cargos', () => {
+    const failed = { event_type: 'charge_failed', details: { error: 'El servicio no tiene conceptos vigentes' } }
+    const generated = { event_type: 'charge_generated', details: {} }
+    const paused = { event_type: 'paused', details: {} }
+    expect(latestServiceChargeFailure([paused, failed, generated])).toBe('El servicio no tiene conceptos vigentes')
+    expect(latestServiceChargeFailure([generated, failed])).toBeNull()
+    expect(latestServiceChargeFailure([paused])).toBeNull()
+    expect(latestServiceChargeFailure([{ event_type: 'charge_failed', details: null }])).toBe('No se pudo generar el cargo.')
+  })
+
+  it('describe en el historial los cargos generados, cancelados y fallidos', () => {
+    const generated = describeServiceContractEvent('charge_generated', {
+      order_name: 'SO-000051', period_start: '2027-01-15', period_end: '2027-02-14', amount_untaxed: 1400
+    })
+    expect(generated).toBe('Orden SO-000051 · periodo del 15 ene 2027 al 14 feb 2027 · $1,400.00 sin impuestos')
+    expect(describeServiceContractEvent('charge_generated', { order_name: 'SO-000052', regenerated: true })).toBe('Orden nueva SO-000052')
+    expect(describeServiceContractEvent('charge_cancelled', { order_name: 'SO-000051', period_start: '2027-01-15' }))
+      .toBe('La orden SO-000051 se canceló · periodo que inicia el 15 ene 2027')
+    expect(describeServiceContractEvent('charge_cancelled', { order_name: 'SO-000051', order_deleted: true })).toBe('La orden SO-000051 se borró')
+    expect(describeServiceContractEvent('charge_failed', { error: 'Sin conceptos vigentes' })).toBe('Sin conceptos vigentes')
+    expect(describeServiceContractEvent('ended', { end_date: '2027-12-14' })).toBe('La vigencia terminó el 14 dic 2027')
   })
 })
