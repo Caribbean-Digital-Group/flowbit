@@ -83,6 +83,7 @@ export const DATA_EXPORT_ENTITIES: DataExportEntity[] = [
   { source: 'expense', file: 'ventas/gastos.csv', label: 'Gastos', group: 'sales' },
   { source: 'expense_category', file: 'ventas/categorias_gasto.csv', label: 'Categorías de gasto', group: 'sales' },
   { source: 'order_quote_event', file: 'ventas/bitacora_cotizaciones.csv', label: 'Bitácora de cotizaciones en línea', group: 'sales' },
+  { source: 'order_supplier_email', file: 'ventas/envios_ordenes_compra.csv', label: 'Órdenes de compra enviadas por correo', group: 'sales' },
   { source: 'expense_budget', file: 'ventas/presupuestos_gasto.csv', label: 'Presupuestos de gasto', group: 'sales' },
   { source: 'sales_target', file: 'ventas/metas_venta.csv', label: 'Metas de venta', group: 'sales' },
   { source: 'service_type', file: 'ventas/servicios_tipos.csv', label: 'Tipos de servicio', group: 'sales' },

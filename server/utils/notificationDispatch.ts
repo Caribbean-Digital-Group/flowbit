@@ -9,6 +9,7 @@ import {
 } from '../../app/utils/notifications'
 import { QUOTE_EXPIRY_NOTICE_DAYS } from '../../app/utils/quote'
 import { buildQuoteCustomerEmail, parseQuoteEmailPayload, QUOTE_CUSTOMER_EMAIL_EVENT } from '../../app/utils/quoteEmail'
+import { buildPurchaseOrderEmail, parsePurchaseOrderEmailPayload, PURCHASE_ORDER_EMAIL_EVENT } from '../../app/utils/purchaseOrderEmail'
 import { buildTeamInvitationEmail, parseTeamInvitationPayload, TEAM_INVITATION_EVENT } from '../../app/utils/teamInvitationEmail'
 import { callStorefrontServiceRpc } from './storefrontStripe'
 import { resolvePublicBaseUrl } from './publicBaseUrl'
@@ -32,13 +33,14 @@ import {
  *    marca `sending`, con la configuración de envío de cada empresa.
  * 2. Por aviso: se decide servidor (Flowbit o SMTP propio), se arma el correo
  *    con la plantilla de `app/utils/notifications.ts` (o la de `quoteEmail.ts` si
- *    es una cotización para el cliente, TRY-127, o `teamInvitationEmail.ts` si
+ *    es una cotización para el cliente, TRY-127, `purchaseOrderEmail.ts` si es una
+ *    orden de compra para el proveedor, TRY-145, o `teamInvitationEmail.ts` si
  *    invita a alguien al equipo, TRY-141) y se envía con nodemailer.
  * 3. `complete_notification` lo cierra: `sent`, `skipped` (sin servidor o tope
  *    diario) o `failed` (con reintento exponencial si el error es temporal).
  *
  * Lo invocan la función programada de Netlify y el panel (prueba, reenvío,
- * cotización por correo e invitación al equipo).
+ * cotización u orden de compra por correo e invitación al equipo).
  */
 
 export interface NotificationEnv {
@@ -96,7 +98,7 @@ const complete = (
     p_retry_in_seconds: retryInSeconds
   })
 
-/** Correo de un aviso. `null` si va hacia otra persona y no hay enlace que mandarle. */
+/** Correo de un aviso. `null` si va hacia otra persona y falta lo que hay que mandarle. */
 const buildEmail = (row: ClaimedNotification, baseUrl: string): NotificationEmail | null => {
   if (row.event_type === QUOTE_CUSTOMER_EMAIL_EVENT) {
     const payload = parseQuoteEmailPayload(row.payload)
@@ -107,6 +109,16 @@ const buildEmail = (row: ClaimedNotification, baseUrl: string): NotificationEmai
       logoUrl: row.company.logo_url,
       primaryColor: row.company.primary_color,
       baseUrl
+    })
+  }
+  if (row.event_type === PURCHASE_ORDER_EMAIL_EVENT) {
+    const payload = parsePurchaseOrderEmailPayload(row.payload)
+    if (!payload) return null
+    return buildPurchaseOrderEmail({
+      payload,
+      companyName: row.company.name,
+      logoUrl: row.company.logo_url,
+      primaryColor: row.company.primary_color
     })
   }
   if (row.event_type === TEAM_INVITATION_EVENT) {
@@ -186,7 +198,9 @@ export const dispatchNotifications = async (
       if (!email) {
         const reason = row.event_type === TEAM_INVITATION_EVENT
           ? 'No se pudo armar el enlace de la invitación. Reenvíala desde Equipo.'
-          : 'No se pudo armar el enlace de la cotización. Envíala de nuevo desde la orden.'
+          : row.event_type === PURCHASE_ORDER_EMAIL_EVENT
+            ? 'No se pudo armar la orden de compra. Envíala de nuevo desde la orden.'
+            : 'No se pudo armar el enlace de la cotización. Envíala de nuevo desde la orden.'
         await complete(event, row.id, 'failed', reason, plan.mode, null)
         results.push({ id: row.id, status: 'failed', error: reason })
         continue

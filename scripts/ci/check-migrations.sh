@@ -88,3 +88,6 @@ psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-serv
 
 # Servicios: un aviso por cargo generado, el de vencimiento no se repite, y el resumen normaliza a un mes (TRY-172).
 psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-service-notifications.sql"
+
+# La orden de compra solo sale confirmada, sin notas internas, y se registra cuando el correo sale (TRY-145).
+psql "$DATABASE_URL" --no-psqlrc -q -o /dev/null -f "$ROOT/scripts/ci/check-purchase-order-email.sql"

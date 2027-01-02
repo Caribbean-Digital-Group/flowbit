@@ -628,6 +628,7 @@ export const ARTICLES: DocArticle[] = [
       'Solo puedes cancelar una orden si nada salió del almacén ni se cobró; si no, registra una devolución.',
       'Elige el almacén de salida en la orden si no es el predeterminado.',
       '«Cambiar vendedor» (menú de opciones, solo owner y administradores) pasa la venta a otra persona del equipo, aunque ya esté confirmada o cobrada. El cambio queda en el historial de la orden.',
+      'En una compra confirmada, «Enviar al proveedor» manda la orden por correo con productos, códigos del proveedor, precios y condiciones. La orden muestra a quién se envió y cuándo. Las notas internas no se incluyen.',
       '«Duplicar» (menú de opciones) abre una orden nueva en borrador con el mismo contacto, almacén, condiciones y líneas. Eliges si usar los precios de la orden original o los actuales del catálogo; las líneas de productos archivados se omiten con un aviso.'
     ],
     process: [
@@ -649,6 +650,10 @@ export const ARTICLES: DocArticle[] = [
       {
         question: '¿Cómo repito un pedido o armo una cotización parecida a otra?',
         answer: 'Abre la orden original y elige «Duplicar» en el menú de opciones. Se abre el formulario de nueva orden con todo precargado para que lo revises antes de guardar. La copia nace en borrador, con folio nuevo y fecha de hoy, sin cobros, entregas ni enlace de cotización.'
+      },
+      {
+        question: '¿Por qué no puedo enviar la orden de compra por correo?',
+        answer: 'La orden debe estar confirmada y sin archivar, y un owner o admin debe tener encendidos los «Avisos por correo» en Sistema → Notificaciones. Hay un máximo de tres envíos por hora por orden. Si el correo no salió, el motivo aparece en la orden y en el historial de Notificaciones.'
       },
       {
         question: 'Registré un cobro por error, ¿cómo lo corrijo?',
