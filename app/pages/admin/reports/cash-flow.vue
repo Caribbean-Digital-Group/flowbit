@@ -7,6 +7,7 @@ import {
   DEFAULT_FORECAST_WEEKS,
   buildCashFlowForecast,
   cashFlowDirection,
+  isCashFlowEstimate,
   parseStartingBalance,
   type CashFlowItem
 } from '~/utils/cashFlow'
@@ -25,6 +26,8 @@ const { getSources } = useCashFlow()
 
 const weekOptions = [4, 8, DEFAULT_FORECAST_WEEKS, 26]
 const weeks = ref(DEFAULT_FORECAST_WEEKS)
+/** Los cargos de servicios siempre se ven; esto decide si cuentan en el saldo (TRY-174). */
+const includeEstimates = ref(true)
 const startingBalanceInput = ref<string | number>('')
 const items = ref<CashFlowItem[]>([])
 const warnings = ref<string[]>([])
@@ -90,12 +93,17 @@ watch(isSelectedCompanyAdmin, (isAdmin) => { if (isAdmin && !hasLoaded.value) vo
 
 const startingBalance = computed(() => parseStartingBalance(startingBalanceInput.value))
 
-const forecast = computed(() => buildCashFlowForecast({
+const buildForecast = (withEstimates: boolean) => buildCashFlowForecast({
   today: today.value,
   startingBalance: startingBalance.value,
   items: items.value,
-  weeks: weeks.value
-}))
+  weeks: weeks.value,
+  includeEstimates: withEstimates
+})
+
+const forecast = computed(() => buildForecast(includeEstimates.value))
+
+const hasEstimates = computed(() => items.value.some(item => isCashFlowEstimate(item.kind)))
 
 const money = (value: number | null | undefined): string => {
   try {
@@ -117,17 +125,27 @@ const cards = computed(() => {
   const f = forecast.value
   return [
     { key: 'start', label: 'Saldo inicial', value: money(f.startingBalance), hint: 'Lo que tienes hoy en bancos y caja', tone: 'text-slate-800' },
-    { key: 'in', label: 'Entradas esperadas', value: money(f.totals.inflows), hint: `Cobros de ventas en ${f.weeks.length} semanas`, tone: 'text-emerald-600' },
+    { key: 'in', label: 'Entradas esperadas', value: money(f.totals.inflows), hint: f.totals.estimated
+      ? `Más ${money(f.totals.estimated)} estimados de servicios`
+      : `Cobros de ventas en ${f.weeks.length} semanas`, tone: 'text-emerald-600' },
     { key: 'out', label: 'Salidas esperadas', value: money(f.totals.outflows), hint: 'Proveedores, gastos aprobados y nómina', tone: 'text-rose-600' },
     { key: 'end', label: 'Saldo estimado al final', value: money(f.totals.closing), hint: `Punto más bajo: ${money(f.lowestClosing)}`, tone: f.totals.closing < 0 ? 'text-rose-600' : 'text-emerald-600' }
   ]
 })
 
-const firstNegativeLabel = computed(() => {
-  const start = forecast.value.firstNegativeWeek
+const negativeWeekLabel = (start: string | null): string | null => {
   const week = forecast.value.weeks.find(w => w.start === start)
   return week ? weekLabel(week.start, week.end) : null
-})
+}
+
+const firstNegativeLabel = computed(() => negativeWeekLabel(forecast.value.firstNegativeWeek))
+
+/** El saldo solo se sostiene si se confirman y cobran los servicios estimados. */
+const estimateDependentLabel = computed(() =>
+  includeEstimates.value && hasEstimates.value && !firstNegativeLabel.value
+    ? negativeWeekLabel(buildForecast(false).firstNegativeWeek)
+    : null
+)
 
 const hasAnyItem = computed(() => items.value.length > 0)
 
@@ -139,14 +157,17 @@ const signedAmount = (item: CashFlowItem): string =>
   `${cashFlowDirection(item.kind) === 'in' ? '+' : '−'}${money(item.amount)}`
 
 const amountTone = (item: CashFlowItem): string =>
-  cashFlowDirection(item.kind) === 'in' ? 'text-emerald-700' : 'text-rose-600'
+  isCashFlowEstimate(item.kind) ? 'text-indigo-600' : cashFlowDirection(item.kind) === 'in' ? 'text-emerald-700' : 'text-rose-600'
 
 const exportCsv = () => {
   const f = forecast.value
-  const header = ['Semana (lunes)', 'Semana (domingo)', 'Saldo inicial', 'Entradas', 'Salidas', 'Neto', 'Saldo final']
-  const body: CsvCell[][] = f.weeks.map(w => [w.start, w.end, w.opening, w.inflows, w.outflows, w.net, w.closing])
-  body.push(['Vencido (fuera de las semanas)', '', '', f.overdue.inflows, f.overdue.outflows, '', ''])
-  body.push(['Después del horizonte', '', '', f.later.inflows, f.later.outflows, '', ''])
+  const header = ['Semana (lunes)', 'Semana (domingo)', 'Saldo inicial', 'Entradas', 'Servicios (estimado)', 'Salidas', 'Neto', 'Saldo final']
+  const body: CsvCell[][] = f.weeks.map(w => [w.start, w.end, w.opening, w.inflows, w.estimated, w.outflows, w.net, w.closing])
+  body.push(['Vencido (fuera de las semanas)', '', '', f.overdue.inflows, '', f.overdue.outflows, '', ''])
+  body.push(['Después del horizonte', '', '', f.later.inflows, '', f.later.outflows, '', ''])
+  if (f.unconfirmed.amount) {
+    body.push(['Servicios sin confirmar (fuera de las semanas)', '', '', '', f.unconfirmed.amount, '', '', ''])
+  }
   downloadCsv(`flujo-de-efectivo-${f.today}`, header, body)
 }
 </script>
@@ -204,6 +225,10 @@ const exportCsv = () => {
           </div>
           <BtnApp variant="ghost" size="sm" label="Actualizar" :disabled="isLoading" @click="load" />
         </div>
+        <label v-if="hasEstimates" class="mt-3 flex w-fit cursor-pointer items-center gap-2 text-sm text-slate-700">
+          <input v-model="includeEstimates" type="checkbox" class="h-4 w-4 rounded border-slate-300 accent-indigo-600">
+          Sumar al saldo los cargos estimados de servicios
+        </label>
         <p class="mt-3 text-xs text-slate-400">
           El saldo inicial no se guarda en Flowbit: solo se recuerda en este navegador.
         </p>
@@ -231,6 +256,14 @@ const exportCsv = () => {
           Adelanta cobros, negocia el plazo con algún proveedor o pospone gastos aprobados.
         </div>
 
+        <div
+          v-if="estimateDependentLabel"
+          class="rounded-2xl border border-amber-100 bg-amber-50 px-6 py-4 text-sm text-amber-800"
+        >
+          <span class="font-semibold">El saldo depende de tus servicios.</span>
+          Sin sus cargos estimados, quedaría en rojo la semana del {{ estimateDependentLabel }}. Confirma sus órdenes a tiempo.
+        </div>
+
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" :class="isLoading ? 'opacity-60' : ''">
           <div
             v-for="card in cards"
@@ -254,6 +287,7 @@ const exportCsv = () => {
                   <th class="px-5 py-2 text-left">Semana</th>
                   <th class="px-3 py-2 text-right">Saldo inicial</th>
                   <th class="px-3 py-2 text-right">Entradas</th>
+                  <th v-if="hasEstimates" class="px-3 py-2 text-right">Servicios (estimado)</th>
                   <th class="px-3 py-2 text-right">Salidas</th>
                   <th class="px-5 py-2 text-right">Saldo final</th>
                 </tr>
@@ -273,13 +307,20 @@ const exportCsv = () => {
                     </td>
                     <td class="px-3 py-2 text-right tabular-nums text-slate-500">{{ money(week.opening) }}</td>
                     <td class="px-3 py-2 text-right tabular-nums text-emerald-700">{{ week.inflows ? money(week.inflows) : '—' }}</td>
+                    <td
+                      v-if="hasEstimates"
+                      class="px-3 py-2 text-right tabular-nums"
+                      :class="includeEstimates ? 'text-indigo-600' : 'text-slate-400'"
+                    >
+                      {{ week.estimated ? money(week.estimated) : '—' }}
+                    </td>
                     <td class="px-3 py-2 text-right tabular-nums text-rose-600">{{ week.outflows ? money(week.outflows) : '—' }}</td>
                     <td class="px-5 py-2 text-right font-semibold tabular-nums" :class="week.closing < 0 ? 'text-rose-600' : 'text-slate-800'">
                       {{ money(week.closing) }}
                     </td>
                   </tr>
                   <tr v-if="expandedWeek === week.start" class="border-t border-slate-100 bg-slate-50/60">
-                    <td colspan="5" class="px-5 py-3">
+                    <td :colspan="hasEstimates ? 6 : 5" class="px-5 py-3">
                       <p v-if="week.items.length === 0" class="text-xs text-slate-400">Sin cobros ni pagos esperados esta semana.</p>
                       <ul v-else class="divide-y divide-slate-100">
                         <li v-for="item in week.items" :key="`${item.kind}-${item.id}`" class="flex flex-wrap items-center justify-between gap-2 py-1.5">
@@ -298,6 +339,29 @@ const exportCsv = () => {
               </tbody>
             </table>
           </div>
+        </section>
+
+        <section
+          v-if="forecast.unconfirmed.items.length"
+          class="rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/50"
+        >
+          <h2 class="text-sm font-bold text-slate-800">Cargos de servicios sin confirmar</h2>
+          <p class="mt-1 text-xs text-slate-500">
+            Su fecha ya pasó y la orden no se ha confirmado, así que el cliente aún no la debe. No se suman a las semanas:
+            confírmalas para cobrarlas.
+          </p>
+          <p class="mt-3 font-semibold tabular-nums text-indigo-600">{{ money(forecast.unconfirmed.amount) }}</p>
+          <ul class="mt-3 max-h-64 divide-y divide-slate-100 overflow-y-auto text-sm">
+            <li v-for="item in forecast.unconfirmed.items" :key="item.id" class="flex items-center justify-between gap-2 py-1.5">
+              <div class="min-w-0">
+                <NuxtLink :to="item.href" class="font-medium text-indigo-600 hover:underline">{{ item.label }}</NuxtLink>
+                <span class="ml-2 text-xs text-slate-500">
+                  <template v-if="item.counterparty">{{ item.counterparty }} · </template>{{ shortDate(item.date) }}
+                </span>
+              </div>
+              <span class="font-semibold tabular-nums" :class="amountTone(item)">{{ money(item.amount) }}</span>
+            </li>
+          </ul>
         </section>
 
         <!-- Vencido y después -->
@@ -332,7 +396,7 @@ const exportCsv = () => {
 
           <section class="rounded-2xl border border-slate-100 bg-white p-5 shadow-lg shadow-slate-200/50">
             <h2 class="text-sm font-bold text-slate-800">Después de {{ forecast.weeks.length }} semanas</h2>
-            <p class="mt-1 text-xs text-slate-500">Cobros y pagos con fecha posterior al horizonte elegido.</p>
+            <p class="mt-1 text-xs text-slate-500">Cobros y pagos con fecha posterior al horizonte elegido, sin contar cargos futuros de servicios.</p>
             <dl class="mt-3 grid grid-cols-2 gap-3 text-sm">
               <div>
                 <dt class="text-xs text-slate-500">Entradas</dt>
@@ -353,7 +417,8 @@ const exportCsv = () => {
 
         <p class="text-xs text-slate-400">
           Entradas: saldo por cobrar de ventas confirmadas en su vencimiento. Salidas: saldo por pagar de compras confirmadas,
-          gastos aprobados sin pagar (con IVA) y nóminas calculadas o aprobadas sin pagar (neto). Las cuotas patronales y los
+          gastos aprobados sin pagar (con IVA) y nóminas calculadas o aprobadas sin pagar (neto). Estimado: próximos cargos
+          de servicios activos, con impuestos, en la fecha en que vencería su orden. Las cuotas patronales y los
           gastos aún no capturados no se incluyen. Importes en {{ currency }}.
         </p>
       </template>
