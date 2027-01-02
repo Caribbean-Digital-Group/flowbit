@@ -1169,7 +1169,8 @@ export const ARTICLES: DocArticle[] = [
       'Lo vencido aparece aparte y no se suma a ninguna semana, porque no sabes cuándo lo vas a cobrar. Trabájalo desde Cuentas por cobrar.',
       'Solo cuentan los gastos en estado «Aprobado»: los borradores todavía no son un compromiso y los pagados ya salieron.',
       'La nómina entra por su neto a pagar en la fecha de pago del periodo. Las cuotas del IMSS e INFONAVIT no se incluyen todavía.',
-      'Pulsa una semana para ver cada cobro y pago con enlace a su orden, gasto o nómina.',
+      'Si cobras servicios recurrentes, sus próximos cargos aparecen en la columna «Servicios (estimado)». Quita la casilla «Sumar al saldo» para ver si te alcanza sin contar con ellos.',
+      'Pulsa una semana para ver cada cobro y pago con enlace a su orden, servicio, gasto o nómina.',
       'Exporta el CSV y compártelo con tu contador o tu banco cuando pidas una línea de crédito.'
     ],
     process: [
@@ -1180,6 +1181,7 @@ export const ARTICLES: DocArticle[] = [
     ],
     faqs: [
       { question: '¿Por qué una venta no aparece?', answer: 'Solo cuentan las órdenes confirmadas con saldo pendiente. Los borradores, las canceladas, las archivadas, las pagadas y las condonadas no se proyectan.' },
+      { question: '¿Por qué los servicios salen como estimado?', answer: 'Porque cada cargo nace como una orden en borrador y alguien debe confirmarla. Al confirmarla pasa a «Entradas» como cualquier venta. Si la fecha de un cargo ya pasó y nadie lo confirmó, lo verás en «Cargos de servicios sin confirmar». Solo cuentan los servicios activos, en la moneda de la empresa y dentro de su vigencia.' },
       { question: '¿Usa los presupuestos de gasto?', answer: 'Todavía no. Sumar el presupuesto y además los gastos aprobados contaría dos veces lo mismo. Por ahora el reporte usa solo lo que ya está aprobado.' },
       { question: '¿Quién puede verlo?', answer: 'Solo el owner y los administradores de la empresa.' },
       { question: '¿Qué pasa con las órdenes en otra moneda?', answer: 'Se convierten a la moneda de la empresa con el tipo de cambio de la orden, igual que en Cuentas por cobrar.' }

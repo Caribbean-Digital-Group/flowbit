@@ -108,15 +108,23 @@ Responde «¿me alcanza el dinero las próximas semanas?» sin capturar nada nue
 | Salida | Órdenes de compra con la misma regla | Igual | Igual |
 | Salida | `expense` en estado `approved` | `expense_date` | `amount + tax_amount` |
 | Salida | `payroll_period` en `calculated` o `approved` | `payment_date` → `end_date` | `total_net` |
+| Estimado | Servicios (`service_contract`) activos: periodos por generar | Inicio del periodo + `payment_term_days` | Conceptos vigentes al inicio del periodo, con impuestos |
+| Estimado | Cargos de esos servicios cuya orden sigue en `draft` | Igual que una orden | Igual que una orden |
 
 - Semanas de lunes a domingo; la primera contiene «hoy» (`localDateKey()`). Horizonte de 4, 8, 12 o 26 semanas.
 - El saldo inicial lo escribe el usuario. No se guarda en la base; se recuerda en `localStorage`
   (`flowbit:cash-flow-balance:{companyId}`) solo como comodidad.
 - Lo vencido antes de hoy se muestra aparte («Vencido, sin fecha cierta») y **no** se suma a ninguna semana.
   Lo posterior al horizonte se resume en «Después».
+- **Servicios (TRY-174)**: sus cargos van en una columna propia y no en «Entradas», porque la orden nace en
+  borrador. Suman al saldo salvo que se quite la casilla; si el saldo solo se sostiene con ellos, la vista lo avisa.
+  Un periodo con cargo no se vuelve a estimar: con la orden confirmada ya cuenta como venta, y cancelado no se cobra.
+  Un cargo con fecha pasada y sin confirmar se lista aparte, fuera de la cartera vencida. Los posteriores al
+  horizonte no se resumen en «Después». Los servicios en otra moneda no se estiman (el contrato no guarda tipo de
+  cambio) y la vista dice cuáles son.
 - Se marca la primera semana que cierra en negativo y el saldo más bajo del horizonte.
 - Fuera de la fase 1: presupuestos de gasto (se contarían dos veces con los gastos aprobados), cuotas
-  patronales de nómina, órdenes recurrentes y zona horaria por empresa (TRY-69).
+  patronales de nómina y zona horaria por empresa (TRY-69).
 - Cálculo puro en `app/utils/cashFlow.ts` (`buildCashFlowForecast`, probado en `tests/utils/cashFlow.test.ts`);
   lectura en `app/composables/useCashFlow.ts`; vista en `app/pages/admin/reports/cash-flow.vue`.
   Si una fuente falla (p. ej. RLS de nómina), la vista avisa y proyecta con las demás.

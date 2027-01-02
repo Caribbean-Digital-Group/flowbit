@@ -8,6 +8,8 @@
  *   · Entradas: saldo por cobrar de ventas confirmadas, en su fecha de vencimiento.
  *   · Salidas: saldo por pagar de compras confirmadas, gastos aprobados sin pagar
  *     y nóminas calculadas o aprobadas sin pagar (neto a pagar).
+ *   · Estimado: próximos cargos de los servicios activos (TRY-174). Van aparte de las
+ *     entradas porque nacen como orden en borrador y alguien debe confirmarla.
  *
  * Reglas (ver docs/expenses.md, «Flujo de efectivo proyectado»):
  *   · Saldo de una orden = amount_total − amount_refunded − amount_paid, convertido a
@@ -17,12 +19,22 @@
  *   · Las semanas van de lunes a domingo. La primera es la que contiene «hoy».
  *   · Lo que venció antes de hoy NO se suma a la semana actual: se muestra aparte,
  *     porque no hay fecha cierta de cobro o pago.
- *   · Lo que cae después del horizonte se resume en «Después».
+ *   · Lo que cae después del horizonte se resume en «Después». Los cargos de servicios no:
+ *     un contrato largo sumaría años de cobros que nadie ha confirmado.
+ *   · Un cargo de servicio con fecha pasada no es cartera vencida (el cliente aún no lo
+ *     debe): queda en `unconfirmed`.
  */
 
+import type { ServiceBillingPeriod } from '../../types/service.types'
 import { resolveDueDate, roundCents, toCompanyCurrency } from './receivables'
+import {
+  serviceContractTotals,
+  servicePeriodIndexFrom,
+  servicePeriodStart,
+  type ServiceLineAmounts
+} from './serviceContract'
 
-export type CashFlowKind = 'receivable' | 'payable' | 'expense' | 'payroll'
+export type CashFlowKind = 'receivable' | 'payable' | 'expense' | 'payroll' | 'service'
 
 export type CashFlowDirection = 'in' | 'out'
 
@@ -30,11 +42,15 @@ export const CASH_FLOW_KIND_LABELS: Record<CashFlowKind, string> = {
   receivable: 'Cobro de venta',
   payable: 'Pago a proveedor',
   expense: 'Gasto aprobado',
-  payroll: 'Nómina'
+  payroll: 'Nómina',
+  service: 'Cargo de servicio (estimado)'
 }
 
 export const cashFlowDirection = (kind: CashFlowKind): CashFlowDirection =>
-  kind === 'receivable' ? 'in' : 'out'
+  kind === 'receivable' || kind === 'service' ? 'in' : 'out'
+
+/** Un estimado todavía no es un compromiso: se muestra y se suma aparte. */
+export const isCashFlowEstimate = (kind: CashFlowKind): boolean => kind === 'service'
 
 /** Un cobro o pago esperado. `amount` siempre es positivo, en moneda de la empresa. */
 export interface CashFlowItem {
@@ -59,6 +75,9 @@ export interface CashFlowWeek {
   opening: number
   inflows: number
   outflows: number
+  /** Cargos de servicios por confirmar. No están en `inflows`. */
+  estimated: number
+  /** Incluye `estimated` solo si la proyección los cuenta. */
   net: number
   closing: number
   items: CashFlowItem[]
@@ -78,7 +97,9 @@ export interface CashFlowForecast {
   overdue: CashFlowBucket
   /** Después de la última semana del horizonte. */
   later: CashFlowBucket
-  totals: { inflows: number; outflows: number; net: number; closing: number }
+  /** Cargos de servicios con fecha pasada cuya orden nadie ha confirmado. */
+  unconfirmed: { amount: number; items: CashFlowItem[] }
+  totals: { inflows: number; outflows: number; estimated: number; net: number; closing: number }
   /** Lunes de la primera semana que cierra con saldo negativo, o `null`. */
   firstNegativeWeek: string | null
   /** Saldo de cierre más bajo del horizonte. */
@@ -213,6 +234,73 @@ export const payrollToCashFlowItem = (period: CashFlowPayrollSource): CashFlowIt
   }
 }
 
+/** Servicio activo con lo que se necesita para calcular sus próximos cargos. */
+export interface CashFlowServiceSource {
+  id: string
+  contract_number: string
+  name: string
+  status: string
+  start_date: string
+  end_date: string
+  billing_period: ServiceBillingPeriod
+  billing_interval: number
+  next_charge_date: string | null
+  payment_term_days: number
+  currency: string | null
+  partner_name?: string | null
+  lines: readonly ServiceLineAmounts[]
+  /** Inicio de los periodos que ya tienen cargo, también los cancelados: no se vuelven a generar. */
+  charged_periods: readonly string[]
+}
+
+const isForeignCurrency = (currency: string | null | undefined, companyCurrency: string): boolean => {
+  const from = currency?.trim().toUpperCase() || ''
+  const to = companyCurrency.trim().toUpperCase()
+  return !!from && !!to && from !== to
+}
+
+/** Un contrato en otra moneda no guarda tipo de cambio: no hay forma honesta de sumarlo. */
+export const isServiceForecastable = (service: Pick<CashFlowServiceSource, 'currency'>, companyCurrency: string): boolean =>
+  !isForeignCurrency(service.currency, companyCurrency)
+
+/**
+ * Próximos cargos de un servicio activo, del siguiente corte hasta `until` (fecha de
+ * vencimiento) o el fin de la vigencia. Mismas reglas que `_service_contract_generate_due`:
+ * el periodo se cobra completo si inicia dentro de la vigencia, con los conceptos vigentes
+ * ese día, y vence `payment_term_days` después de iniciar.
+ */
+export const serviceToCashFlowItems = (service: CashFlowServiceSource, until: string): CashFlowItem[] => {
+  if (service.status !== 'active' || !service.next_charge_date) return []
+  const charged = new Set(service.charged_periods)
+  const { start_date: start, billing_period: period, billing_interval: interval } = service
+  const items: CashFlowItem[] = []
+  const first = servicePeriodIndexFrom(start, period, interval, service.next_charge_date)
+  for (let index = first; ; index += 1) {
+    const periodStart = servicePeriodStart(start, period, interval, index)
+    const date = shiftDateKey(periodStart, service.payment_term_days)
+    if (periodStart > service.end_date || date > until || toEpochDay(periodStart) === null) break
+    if (charged.has(periodStart)) continue
+    const amount = serviceContractTotals(service.lines, periodStart).total
+    if (amount <= 0.005) continue
+    items.push({
+      id: `${service.id}:${periodStart}`,
+      kind: 'service',
+      label: `${service.contract_number} · ${service.name}`,
+      counterparty: service.partner_name?.trim() || null,
+      date,
+      amount,
+      href: `/admin/services/${service.id}`
+    })
+  }
+  return items
+}
+
+/** Cargo ya generado cuya orden sigue en borrador → estimado, con el importe y la fecha de la orden. */
+export const serviceDraftToCashFlowItem = (order: CashFlowOrderSource, companyCurrency: string): CashFlowItem | null => {
+  const mapped = orderToCashFlowItem(order, companyCurrency)
+  return mapped && order.order_type === 'sale' ? { ...mapped, kind: 'service' } : null
+}
+
 // ────────────────────────────────────────────────────────────────────────────
 // Proyección
 // ────────────────────────────────────────────────────────────────────────────
@@ -235,13 +323,16 @@ export interface BuildCashFlowInput {
   startingBalance: number
   items: CashFlowItem[]
   weeks?: number
+  /** Suma los cargos de servicios al saldo. Con `false` se muestran, pero no cuentan. */
+  includeEstimates?: boolean
 }
 
 export const buildCashFlowForecast = ({
   today,
   startingBalance,
   items,
-  weeks = DEFAULT_FORECAST_WEEKS
+  weeks = DEFAULT_FORECAST_WEEKS,
+  includeEstimates = true
 }: BuildCashFlowInput): CashFlowForecast => {
   const weekCount = Math.min(Math.max(Math.floor(weeks) || DEFAULT_FORECAST_WEEKS, 1), MAX_FORECAST_WEEKS)
   const firstMonday = weekStart(today)
@@ -249,18 +340,30 @@ export const buildCashFlowForecast = ({
 
   const buckets = Array.from({ length: weekCount }, (_, i) => {
     const start = shiftDateKey(firstMonday, i * 7)
-    return { start, end: shiftDateKey(start, 6), inflows: 0, outflows: 0, items: [] as CashFlowItem[] }
+    return { start, end: shiftDateKey(start, 6), inflows: 0, outflows: 0, estimated: 0, items: [] as CashFlowItem[] }
   })
   const overdue = emptyBucket()
   const later = emptyBucket()
+  const unconfirmed = { amount: 0, items: [] as CashFlowItem[] }
 
   for (const item of [...items].sort(byDateThenAmount)) {
     if (!(item.amount > 0.005)) continue
+    const isEstimate = isCashFlowEstimate(item.kind)
+    if (isEstimate && item.date < today) {
+      unconfirmed.amount = roundCents(unconfirmed.amount + item.amount)
+      unconfirmed.items.push(item)
+      continue
+    }
+    if (isEstimate && item.date > horizonEnd) continue
     if (item.date < today) { addToBucket(overdue, item); continue }
     if (item.date > horizonEnd) { addToBucket(later, item); continue }
     const index = Math.floor(((toEpochDay(item.date) ?? 0) - (toEpochDay(firstMonday) ?? 0)) / 7)
     const bucket = buckets[index]
-    if (bucket) addToBucket(bucket, item)
+    if (!bucket) continue
+    if (isEstimate) {
+      bucket.estimated = roundCents(bucket.estimated + item.amount)
+      bucket.items.push(item)
+    } else addToBucket(bucket, item)
   }
 
   let running = roundCents(Number(startingBalance) || 0)
@@ -268,7 +371,7 @@ export const buildCashFlowForecast = ({
   let lowestClosing = running
   const result: CashFlowWeek[] = buckets.map((b) => {
     const opening = running
-    const net = roundCents(b.inflows - b.outflows)
+    const net = roundCents(b.inflows + (includeEstimates ? b.estimated : 0) - b.outflows)
     running = roundCents(opening + net)
     if (running < -0.005 && firstNegativeWeek === null) firstNegativeWeek = b.start
     lowestClosing = Math.min(lowestClosing, running)
@@ -277,6 +380,7 @@ export const buildCashFlowForecast = ({
 
   const inflows = roundCents(result.reduce((s, w) => s + w.inflows, 0))
   const outflows = roundCents(result.reduce((s, w) => s + w.outflows, 0))
+  const estimated = roundCents(result.reduce((s, w) => s + w.estimated, 0))
 
   return {
     today,
@@ -284,7 +388,8 @@ export const buildCashFlowForecast = ({
     weeks: result,
     overdue,
     later,
-    totals: { inflows, outflows, net: roundCents(inflows - outflows), closing: running },
+    unconfirmed,
+    totals: { inflows, outflows, estimated, net: roundCents(inflows + (includeEstimates ? estimated : 0) - outflows), closing: running },
     firstNegativeWeek,
     lowestClosing: roundCents(lowestClosing)
   }

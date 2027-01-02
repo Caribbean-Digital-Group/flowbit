@@ -6,10 +6,14 @@ import {
   openOrderBalance,
   orderToCashFlowItem,
   parseStartingBalance,
+  isServiceForecastable,
   payrollToCashFlowItem,
+  serviceDraftToCashFlowItem,
+  serviceToCashFlowItems,
   weekStart,
   type CashFlowItem,
-  type CashFlowOrderSource
+  type CashFlowOrderSource,
+  type CashFlowServiceSource
 } from '../../app/utils/cashFlow'
 
 const order = (overrides: Partial<CashFlowOrderSource> = {}): CashFlowOrderSource => ({
@@ -123,7 +127,7 @@ describe('buildCashFlowForecast', () => {
     ])
     expect(f.firstNegativeWeek).toBe('2026-12-21')
     expect(f.lowestClosing).toBe(-500)
-    expect(f.totals).toEqual({ inflows: 1500, outflows: 2100, net: -600, closing: 400 })
+    expect(f.totals).toEqual({ inflows: 1500, outflows: 2100, estimated: 0, net: -600, closing: 400 })
   })
 
   it('keeps overdue items out of the weeks and summarizes items past the horizon', () => {
@@ -161,5 +165,93 @@ describe('parseStartingBalance', () => {
     expect(parseStartingBalance('')).toBe(0)
     expect(parseStartingBalance('abc')).toBe(0)
     expect(parseStartingBalance(42.129)).toBe(42.13)
+  })
+})
+
+describe('service charges (TRY-174)', () => {
+  const line = { quantity: 1, unit_price: 1000, tax_rate: 16, is_base_rate: true, active: true, valid_from: null, valid_to: null }
+  const service = (overrides: Partial<CashFlowServiceSource> = {}): CashFlowServiceSource => ({
+    id: 's1',
+    contract_number: 'CT-000001',
+    name: 'Mantenimiento',
+    status: 'active',
+    start_date: '2026-10-31',
+    end_date: '2027-03-30',
+    billing_period: 'monthly',
+    billing_interval: 1,
+    next_charge_date: '2026-12-31',
+    payment_term_days: 10,
+    currency: 'MXN',
+    partner_name: 'Cliente Uno',
+    lines: [line],
+    charged_periods: ['2026-10-31', '2026-11-30'],
+    ...overrides
+  })
+  const dates = (source: CashFlowServiceSource, until = '2027-12-31') => serviceToCashFlowItems(source, until).map(i => i.date)
+
+  it('projects each period on the date its order would be due, within the contract term', () => {
+    // Cortes: 31 dic, 31 ene y 28 feb. El del 31 mar queda fuera de la vigencia.
+    expect(dates(service())).toEqual(['2027-01-10', '2027-02-10', '2027-03-10'])
+    expect(serviceToCashFlowItems(service(), '2027-12-31')[0]).toMatchObject({
+      kind: 'service', amount: 1160, counterparty: 'Cliente Uno', href: '/admin/services/s1'
+    })
+  })
+
+  it('stops at the requested date', () => {
+    expect(dates(service({ end_date: '2040-01-01' }), '2027-02-10')).toEqual(['2027-01-10', '2027-02-10'])
+  })
+
+  it('skips periods that already have a charge', () => {
+    expect(dates(service({ charged_periods: ['2027-01-31'] }))).toEqual(['2027-01-10', '2027-03-10'])
+  })
+
+  it('ignores services that are not active or have nothing left to charge', () => {
+    for (const status of ['draft', 'paused', 'ended', 'cancelled']) expect(dates(service({ status }))).toEqual([])
+    expect(dates(service({ next_charge_date: null }))).toEqual([])
+    expect(dates(service({ lines: [] }))).toEqual([])
+  })
+
+  it('uses the rate valid at the start of each period', () => {
+    const lines = [{ ...line, valid_to: '2027-01-30' }, { ...line, unit_price: 2000, valid_from: '2027-01-31' }]
+    expect(serviceToCashFlowItems(service({ lines }), '2027-12-31').map(i => i.amount)).toEqual([1160, 2320, 2320])
+  })
+
+  it('cannot forecast a contract in another currency', () => {
+    expect(isServiceForecastable({ currency: 'usd' }, 'MXN')).toBe(false)
+    expect(isServiceForecastable({ currency: 'mxn' }, 'MXN')).toBe(true)
+  })
+
+  it('turns a draft order into an estimate that links to the order', () => {
+    expect(serviceDraftToCashFlowItem(order(), 'MXN')).toMatchObject({ kind: 'service', amount: 1000, href: '/admin/orders/o1' })
+    expect(serviceDraftToCashFlowItem(order({ order_type: 'purchase' }), 'MXN')).toBeNull()
+  })
+
+  const input = {
+    today: '2026-12-18',
+    startingBalance: 0,
+    weeks: 2,
+    items: [
+      item({ id: 'pay', kind: 'payable', amount: 80 }),
+      item({ id: 'late', kind: 'service', date: '2026-12-17', amount: 40 }),
+      item({ id: 'now', kind: 'service', amount: 100 }),
+      item({ id: 'far', kind: 'service', date: '2027-06-01', amount: 999 })
+    ]
+  }
+
+  it('keeps estimates out of inflows, overdue and later', () => {
+    const f = buildCashFlowForecast(input)
+    expect(f.weeks[0]).toMatchObject({ inflows: 0, estimated: 100, outflows: 80, net: 20, closing: 20 })
+    expect(f.unconfirmed).toMatchObject({ amount: 40, items: [{ id: 'late' }] })
+    expect(f.overdue.items).toEqual([])
+    expect(f.later.items).toEqual([])
+    expect(f.totals).toMatchObject({ inflows: 0, estimated: 100, net: 20, closing: 20 })
+    expect(f.firstNegativeWeek).toBeNull()
+  })
+
+  it('shows estimates without adding them to the balance when asked', () => {
+    const f = buildCashFlowForecast({ ...input, includeEstimates: false })
+    expect(f.weeks[0]).toMatchObject({ estimated: 100, net: -80, closing: -80 })
+    expect(f.totals).toMatchObject({ estimated: 100, net: -80, closing: -80 })
+    expect(f.firstNegativeWeek).toBe('2026-12-14')
   })
 })
