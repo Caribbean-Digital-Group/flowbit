@@ -137,7 +137,8 @@ export const toRevenueLedgerView = (row: Tables<'v_revenue_ledger'>): RevenueLed
     amount: num(row.amount),
     amount_net: num(row.amount_net),
     product_id: row.product_id,
-    quantity: row.quantity
+    quantity: row.quantity,
+    salesperson_partner_id: row.salesperson_partner_id ?? null
   }
 }
 

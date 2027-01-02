@@ -122,6 +122,8 @@ export type RevenueLedgerView = {
   amount_net: number
   product_id: string | null
   quantity: number | null
+  /** Vendedor de la orden. Nulo en compras y en la tienda en línea. */
+  salesperson_partner_id: string | null
 }
 
 // ── Respuestas de RPC ──────────────────────────────────────────────────────

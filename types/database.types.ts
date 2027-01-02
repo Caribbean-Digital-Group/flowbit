@@ -12973,6 +12973,7 @@ export type Database = {
           payment_method_id: string | null
           product_id: string | null
           quantity: number | null
+          salesperson_partner_id: string | null
           source: string | null
         }
         ComputedFields: never
@@ -14907,6 +14908,16 @@ export type Database = {
           p_warehouse_id?: string
         }
         Returns: number
+      }
+      get_sales_by_seller: {
+        Args: { p_company_id: string; p_from: string; p_to: string }
+        Returns: {
+          net_collected: number
+          net_revenue: number
+          orders: number
+          partner_id: string
+          partner_name: string
+        }[]
       }
       get_sales_kpis: {
         Args: { p_company_id: string; p_from: string; p_to: string }

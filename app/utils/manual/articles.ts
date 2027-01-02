@@ -793,14 +793,15 @@ export const ARTICLES: DocArticle[] = [
     level: 'intermedio',
     isNew: true,
     summary: 'Cuánto cobraste, cuánto te costó lo que vendiste y cuánto te deben, por canal, producto y campaña.',
-    description: 'Indicadores de ventas en base de caja para el periodo que elijas: cobrado neto, ingreso sin IVA, costo de lo vendido, margen bruto, cuentas por cobrar con antigüedad, entregas pendientes, devoluciones, desglose por canal, método de pago, producto y campaña, y exportación del libro de ingresos.',
+    description: 'Indicadores de ventas en base de caja para el periodo que elijas: cobrado neto, ingreso sin IVA, costo de lo vendido, margen bruto, cuentas por cobrar con antigüedad, entregas pendientes, devoluciones, desglose por canal, vendedor, método de pago, producto y campaña, y exportación del libro de ingresos.',
     importance: 'Es la única fuente de ingresos confiable del sistema: suma cobros reales (no órdenes confirmadas), resta devoluciones y compara contra el costo real con que salió la mercancía del almacén.',
     tips: [
       'El ingreso cuenta en la fecha del cobro. Una venta confirmada pero no cobrada aparece en «Por cobrar», no como ingreso.',
       'El IVA se separa en proporción al de cada orden; «Ingreso sin IVA» es la base para el margen.',
       'El costo de lo vendido se toma del libro de inventario: es el costo promedio real al momento de la salida, y las devoluciones lo revierten.',
       'Las campañas salen de la sesión de la tienda en línea o del lead del CRM (formularios del sitio con utm_source y utm_campaign).',
-      'Exporta el libro en CSV para conciliar con tu contabilidad: cada fila es un cobro, reembolso o costo con su orden.'
+      'Exporta el libro en CSV para conciliar con tu contabilidad: cada fila es un cobro, reembolso o costo con su orden y su vendedor.',
+      '«Por vendedor» suma lo cobrado de las órdenes de cada persona, con IVA y menos reembolsos, igual que las metas. Elige un nombre para ver qué órdenes forman su total.'
     ],
     faqs: [
       {
@@ -810,15 +811,20 @@ export const ARTICLES: DocArticle[] = [
       {
         question: '¿Qué pasa con las ventas en otra moneda?',
         answer: 'Se convierten a la moneda de la empresa con el tipo de cambio capturado en la orden.'
+      },
+      {
+        question: '¿Quién ve las ventas de cada vendedor?',
+        answer: 'El owner y los administradores ven a todo el equipo y el renglón «Sin vendedor», donde cae la tienda en línea. Un miembro solo ve su propio renglón.'
       }
     ],
     relatedModules: [
       { label: 'Órdenes', route: '/admin/orders' },
+      { label: 'Metas de venta', route: '/admin/sales-targets' },
       { label: 'Inventario', route: '/admin/inventory' },
       { label: 'Analítica de la tienda', route: '/admin/storefront/analytics' }
     ],
     relatedArticles: ['orders-detail', 'inventory-report', 'storefront-analytics'],
-    tags: ['reporte', 'ventas', 'ingresos', 'cobranza', 'margen', 'costo', 'cartera', 'campañas', 'kpi']
+    tags: ['reporte', 'ventas', 'vendedor', 'ingresos', 'cobranza', 'margen', 'costo', 'cartera', 'campañas', 'kpi']
   },
 
   // ─── GASTOS Y ESTADO DE RESULTADOS ───────────────────────────────────────────

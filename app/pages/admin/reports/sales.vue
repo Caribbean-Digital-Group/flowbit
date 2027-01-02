@@ -3,6 +3,7 @@ import { downloadCsv } from '~/utils/csv'
 import { storeToRefs } from 'pinia'
 import type { OrderChannel, RevenueLedgerKind, SalesKpis } from '~/types/sales.types'
 import { CHANNEL_LABELS } from '~/utils/sales'
+import { ledgerSellerLabel, type SellerSalesRow } from '~/utils/salesBySeller'
 
 definePageMeta({ layout: 'admin' })
 
@@ -12,8 +13,8 @@ definePageMeta({ layout: 'admin' })
  * Todos los cálculos ocurren en `get_sales_kpis`; esta página solo presenta.
  */
 const authStore = useAuthStore()
-const { selectedCompanyId } = storeToRefs(authStore)
-const { getSalesKpis, getRevenueLedger, lastError } = useSalesReport()
+const { selectedCompanyId, isSelectedCompanyAdmin } = storeToRefs(authStore)
+const { getSalesKpis, getSalesBySeller, getRevenueLedger, lastError } = useSalesReport()
 
 type Preset = 'this_month' | 'last_month' | 'last_90' | 'this_year' | 'custom'
 
@@ -54,6 +55,8 @@ const presetOptions: { value: Preset; label: string }[] = [
 const preset = ref<Preset>('this_month')
 const range = reactive(presetRange('this_month'))
 const kpis = ref<SalesKpis | null>(null)
+/** `null` = no se pudo calcular; el resto del reporte se muestra igual. */
+const sellers = shallowRef<SellerSalesRow[] | null>([])
 const isLoading = ref(false)
 const isExporting = ref(false)
 const errorMessage = ref<string | null>(null)
@@ -73,7 +76,12 @@ const load = async () => {
   isLoading.value = true
   errorMessage.value = null
   try {
-    kpis.value = await getSalesKpis(companyId, range.from, range.to)
+    const [totals, bySeller] = await Promise.all([
+      getSalesKpis(companyId, range.from, range.to),
+      getSalesBySeller(companyId, range.from, range.to)
+    ])
+    kpis.value = totals
+    sellers.value = bySeller
     if (!kpis.value) errorMessage.value = lastError.value
   } finally {
     isLoading.value = false
@@ -168,12 +176,14 @@ const exportLedger = async () => {
   if (!companyId || isExporting.value) return
   isExporting.value = true
   try {
-    const rows = await getRevenueLedger(companyId, range.from, range.to)
-    const header = ['Fecha', 'Concepto', 'Canal', 'Orden', 'Importe', 'Importe sin IVA', 'Cantidad']
+    const rows = await getRevenueLedger(companyId, range.from, range.to, { sameCutoffAsKpis: true })
+    const names = new Map((sellers.value ?? []).flatMap(s => (s.partner_id ? [[s.partner_id, s.partner_name ?? ''] as const] : [])))
+    const header = ['Fecha', 'Concepto', 'Canal', 'Vendedor', 'Orden', 'Importe', 'Importe sin IVA', 'Cantidad']
     const body = rows.map(r => [
       new Date(r.occurred_at).toLocaleString('es-MX'),
       kindLabels[r.kind] ?? r.kind,
       channelLabel(r.channel),
+      ledgerSellerLabel(r, names),
       r.order_name ?? '',
       r.amount,
       r.amount_net,
@@ -289,6 +299,18 @@ const exportLedger = async () => {
             </tbody>
           </table>
         </section>
+
+        <!-- Vendedores -->
+        <SalesReportSellerTable
+          v-if="selectedCompanyId"
+          :company-id="selectedCompanyId"
+          :from="range.from"
+          :to="range.to"
+          :currency="currency"
+          :rows="sellers ?? []"
+          :failed="sellers === null"
+          :can-see-all="isSelectedCompanyAdmin"
+        />
 
         <!-- Cartera -->
         <section class="overflow-hidden rounded-2xl border border-slate-100 bg-white shadow-lg shadow-slate-200/50">
