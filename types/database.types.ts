@@ -13238,6 +13238,10 @@ export type Database = {
         }
         Returns: string
       }
+      _notification_partner_name: {
+        Args: { p_partner_id: string }
+        Returns: string
+      }
       _notification_recipients: {
         Args: { p_company_id: string }
         Returns: string[]
@@ -14758,6 +14762,10 @@ export type Database = {
       }
       enqueue_expiring_quote_notifications: {
         Args: { p_days?: number }
+        Returns: number
+      }
+      enqueue_expiring_service_contract_notifications: {
+        Args: { p_limit?: number }
         Returns: number
       }
       ensure_restock_task: { Args: { p_product_id: string }; Returns: string }

@@ -38,7 +38,7 @@ Lo que no existe no se afirma. Por ejemplo, Flowbit todavía no timbra CFDI, y l
 ### Sección pública `/funcionalidades`
 
 - **Hub** `/funcionalidades`: todos los módulos agrupados por categoría y preguntas frecuentes generales.
-- **Una página por módulo** en `/funcionalidades/{slug}`: `crm`, `ventas`, `punto-de-venta`, `inventario`, `tienda-en-linea`, `sitio-web`, `recursos-humanos`, `nomina`, `proyectos`, `aprobaciones`, `contactos`.
+- **Una página por módulo** en `/funcionalidades/{slug}`: `crm`, `ventas`, `servicios`, `punto-de-venta`, `inventario`, `tienda-en-linea`, `sitio-web`, `recursos-humanos`, `nomina`, `proyectos`, `aprobaciones`, `contactos`.
 - Cada página tiene title y description propios, un H1 con la búsqueda principal, beneficios, funcionalidades, casos de uso, guías del manual, preguntas frecuentes, módulos relacionados y llamada a crear cuenta.
 - Datos estructurados: `SoftwareApplication` (gratis, MIT, `featureList`), `BreadcrumbList` y `FAQPage`.
 

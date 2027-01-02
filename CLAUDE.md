@@ -131,6 +131,7 @@ flowbit/
 | Líneas de orden | `/admin/order-lines` | `useOrderLine` |
 | Métodos de pago | `/admin/payment-methods` | `usePaymentMethod` |
 | Listas de precios por cliente y por volumen (escalones, vigencia, lista predeterminada; se aplican en órdenes de venta) | `/admin/pricelists` + tarjeta en `/admin/partners/[id]` | `usePricelist` |
+| Servicios (contratos con cobro recurrente: tarifa base, cargos por periodo como órdenes de venta, renovación; alta desde un lead ganado; resumen en dashboard y campana) | `/admin/services`, `/admin/service-types` + tarjetas en contacto, lead y orden | `useServiceContract`, `useServiceType`, `useServiceRateOptions` |
 | Reporte de ventas | `/admin/reports/sales` | `useSalesReport` |
 | Metas de venta mensuales (empresa y por vendedor, con avance en el dashboard; solo owner/admin edita) | `/admin/sales-targets` | `useSalesTarget` |
 | Cotizaciones en línea (enlace público, envío por correo al cliente, aceptar/rechazar) | `/q/[token]` (público) + panel en `/admin/orders/[id]` | `useOrderQuote` |
@@ -146,6 +147,11 @@ flowbit/
 > Entrega y pago de una orden **no se escriben a mano**: los deriva la base de datos.
 > Usa los tipos generados sin casts; `types/sales.types.ts` solo estrecha canal, estados y el JSON de los RPC
 > (las vistas se normalizan con los `to…View` de `app/utils/salesRows.ts`).
+>
+> Servicios: cada cargo es una orden de venta en borrador que genera la base (`generate_service_charges`, `pg_cron` cada hora, idempotente por `service_contract_charge`); nunca se crean desde el cliente.
+> `service_contract.status` y `next_charge_date` solo cambian por RPC (owner/admin: activar, cambiar tarifa, pausar, reanudar, renovar, cancelar); un miembro crea y edita sus borradores.
+> La tarifa es un producto con `is_rate` y su precio se copia al contrato. Periodos puros en `app/utils/serviceContract.ts`, con espejo en SQL; resumen único en el RPC `service_contract_summary`.
+> Usa los tipos generados; `types/service.types.ts` solo estrecha estado y periodicidad (`docs/services.md`).
 >
 > Listas de precios: `product_pricelist` + `product_pricelist_item` (escalones) y `partner_pricelist` (lista del contacto por empresa); escritura solo owner/admin.
 > Resolución pura en `app/utils/pricelist.ts`: lista del cliente → predeterminada → precio del producto. POS y tienda aún no la aplican (`docs/pricelists.md`).
@@ -303,11 +309,11 @@ flowbit/
 | Salud de la plataforma | `/health` (público), `/api/health/keepalive` | — (rutas Nitro) |
 | Exportar datos de la empresa (ZIP de CSV, solo owner/admin) | `/admin/data-export` | `useCompanyDataExport` |
 | Bitácora de auditoría (quién cambió qué y cuándo, solo owner/admin; «Historial de cambios» en orden, producto y gasto) | `/admin/audit-log` | `useAuditLog` |
-| Notificaciones por correo (pedidos de la tienda, cotizaciones, pagos, aprobaciones, gastos; servidor de Flowbit o SMTP propio, solo owner/admin) | `/admin/notifications` | `useNotificationSettings` |
+| Notificaciones por correo (pedidos de la tienda, cotizaciones, pagos, aprobaciones, gastos, servicios; servidor de Flowbit o SMTP propio, solo owner/admin) | `/admin/notifications` | `useNotificationSettings` |
 | Encabezados de seguridad HTTP | todas las rutas (`routeRules['/**']` en `nuxt.config.ts`) | — |
 
-> Notificaciones por correo: triggers en `order_payment`, `approval_request`, `expense`, `order_quote_event` y `order` (pedido de la tienda en línea) encolan en `notification_outbox`
-> (nunca rompen la operación); las cotizaciones por vencer las encola el despacho programado (`enqueue_expiring_quote_notifications`); `/api/notifications/dispatch` envía con nodemailer, lo llama la función programada
+> Notificaciones por correo: triggers en `order_payment`, `approval_request`, `expense`, `order_quote_event`, `order` (pedido de la tienda en línea) y `service_contract_event` (cargo de un servicio) encolan en `notification_outbox`
+> (nunca rompen la operación); las cotizaciones por vencer las encola el despacho programado (`enqueue_expiring_quote_notifications`); los servicios por vencer, `pg_cron` (`enqueue_expiring_service_contract_notifications`); `/api/notifications/dispatch` envía con nodemailer, lo llama la función programada
 > `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
 > sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados
 > (`Tables<'notification_settings'>`, `Tables<'notification_outbox'>`). Proveedor recomendado y variables: `docs/notifications.md`.
@@ -706,7 +712,7 @@ El layout incluye:
 - **Grupos de navegación colapsables** organizados por dominio:
   1. General (Dashboard, Agenda, Valle Bit, Contactos)
   2. CRM (Tablero, Leads, Pipeline, Motivos de pérdida)
-  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Flujo de efectivo, Metas de venta, Cuentas por cobrar, Líneas de orden, Listas de precios, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
+  3. Ventas/Compras (Órdenes, Por surtir, Órdenes archivadas, Gastos, Reporte de ventas, Estado de resultados, Flujo de efectivo, Servicios, Tipos de servicio, Metas de venta, Cuentas por cobrar, Líneas de orden, Listas de precios, Métodos de pago, Presupuestos de gasto, Categorías de gasto)
   4. Inventario (Inventario, Por reabastecer, Conteo físico, Productos, Almacenes, Movimientos, Líneas de picking)
   5. Proyectos (Proyectos, Tareas, Mis horas)
   6. Aprobaciones (Solicitudes, Tablero, Flujos, Categorías, Aprobadores, Configuración)
