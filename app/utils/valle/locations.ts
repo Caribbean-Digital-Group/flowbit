@@ -72,6 +72,7 @@ const SEEDS: LocationSeed[] = [
     roofColor: '#dc2626', adminRoute: '/admin/orders',
     links: [
       { label: 'Por surtir', route: '/admin/orders?delivery=pending' },
+      { label: 'Servicios', route: '/admin/services' },
       { label: 'Reporte de ventas', route: '/admin/reports/sales' }
     ],
     welcome: 'Este es el Mercado. Aquí se cotiza, se vende y se da seguimiento a cada orden.'

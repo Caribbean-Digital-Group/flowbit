@@ -1,7 +1,8 @@
 # SPEC — Módulo Servicios (contratos con cobro recurrente)
 
-> Estado: **borrador para aprobación**. Nada de esto está implementado.
-> Fecha: 2026-12-31.
+> Estado: **implementado** (TRY-168 a TRY-173, enero de 2027). Este documento queda como registro del plan y de sus
+> decisiones; la referencia vigente del módulo es `docs/services.md`.
+> Fecha del plan: 2026-12-31.
 
 ## 1. Qué es
 

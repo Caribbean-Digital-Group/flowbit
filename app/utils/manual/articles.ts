@@ -1087,6 +1087,148 @@ export const ARTICLES: DocArticle[] = [
     tags: ['lista de precios', 'mayoreo', 'precio por cliente', 'descuento por volumen', 'escalones', 'tarifa']
   },
   {
+    id: 'services',
+    routePatterns: ['/admin/services', '/admin/services/create', '/admin/services/:id'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Servicios: contratos con cobro recurrente',
+    viewType: 'list',
+    level: 'intermedio',
+    isNew: true,
+    summary: 'Registra el contrato de cada cliente una vez y deja que Flowbit prepare la orden de venta de cada periodo: semanal, mensual, anual o lo que hayan pactado.',
+    description: 'Un servicio es el contrato de un cliente con tu empresa: tiene número de contrato, vigencia, vendedor, tipo de servicio y una tarifa base que se cobra cada periodo. Mientras el servicio está activo, Flowbit genera el primer día de cada periodo una orden de venta en borrador con la tarifa y los cargos extra del contrato. Tú la revisas, la confirmas y la cobras como cualquier otra orden. La ficha del servicio reúne los conceptos, los cargos por periodo con su orden y el historial de activaciones, cambios de tarifa, pausas, renovaciones y cancelaciones.',
+    importance: 'Quien cobra una iguala, una renta, un plan de soporte o una suscripción repite la misma orden cada mes, y basta un olvido para dejar de cobrar un periodo. Con el contrato registrado, el cargo sale solo, con el precio pactado y a nombre del vendedor correcto. Además sabes cuánto ingreso recurrente tienes y qué contratos están por terminar, a tiempo para renovarlos.',
+    tips: [
+      'Antes del primer servicio crea su tarifa: en Productos, marca «Es una tarifa de servicio». Solo esos productos aparecen como tarifa base, y una tarifa no lleva inventario.',
+      'El precio se copia al contrato. Cambiar después el precio del producto no mueve los servicios que ya existen: para eso está «Cambiar tarifa», con fecha de vigencia.',
+      'Los periodos corren desde la fecha de inicio: un contrato mensual que empieza el 15 cobra del 15 al 14. No hay prorrateo; si la fecha de fin cae a medio periodo, el formulario te avisa que el último se cobra completo.',
+      'La orden de cada periodo nace en borrador y no se cobra hasta que alguien la confirma. Revisa «Cargos por revisar» en el listado, en el dashboard o en la campana.',
+      'Deja vacío el número de contrato para usar el folio consecutivo (CT-000001), o escribe el del contrato firmado. No se repite dentro de la empresa.',
+      'Al pausar un servicio se detienen los cargos; al reanudarlo, los periodos que pasaron en pausa no se cobran.',
+      'Cancelar pide un motivo y no toca las órdenes ya generadas: revísalas en la ficha y cancela las que no correspondan.',
+      'Todo el equipo ve los servicios y puede crearlos en borrador. Solo el owner y los administradores activan, cambian la tarifa, pausan, renuevan, cancelan y usan «Generar ahora».',
+      'Una orden normal del mismo cliente (una instalación, un extra) se liga al servicio desde la propia orden, en la tarjeta «Servicio».',
+      'El precio del contrato manda: las órdenes de un servicio no aplican listas de precios ni cupones.'
+    ],
+    fields: [
+      { label: 'Nombre del servicio', required: true, type: 'text', description: 'Título corto para reconocerlo en listados y avisos.', tip: 'Incluye qué es y dónde: «Internet oficina matriz».' },
+      { label: 'Número de contrato', required: false, type: 'text', description: 'Folio del contrato. Vacío, Flowbit asigna el consecutivo de la empresa.' },
+      { label: 'Cliente', required: true, type: 'relation', description: 'Contacto al que se le cobra. Queda fijo al activar el servicio.' },
+      { label: 'Tipo de servicio', required: false, type: 'relation', description: 'Clasificación del catálogo Tipos de servicio. Al elegirlo propone su periodicidad y su tarifa sugeridas.' },
+      { label: 'Vendedor', required: false, type: 'relation', description: 'A quién se atribuyen las órdenes del servicio. Al crear es quien lo registra; solo owner y administradores lo reasignan.' },
+      { label: 'Inicio y fin del contrato', required: true, type: 'date', description: 'Vigencia. El primer cargo sale en la fecha de inicio; la vigencia se extiende con «Renovar contrato».' },
+      { label: 'Se cobra', required: true, type: 'select', description: 'Periodicidad: semanal, quincenal, mensual, bimestral, trimestral, semestral o anual.' },
+      { label: 'Días para pagar', required: false, type: 'number', description: 'Plazo de pago de cada orden; define su fecha de vencimiento.' },
+      { label: 'Tarifa y cargos extra', required: true, type: 'relation', description: 'Conceptos que se cobran cada periodo, con precio sin impuestos e IVA. Exactamente uno es la tarifa base.' },
+      { label: 'Avisar del vencimiento (días antes)', required: false, type: 'number', description: 'Con cuánta anticipación avisa Flowbit que el contrato está por terminar. Por defecto, 30 días.' }
+    ],
+    process: [
+      { step: 1, title: 'Crea la tarifa', description: 'En Inventario › Productos, crea el producto del plan (por ejemplo «Plan soporte mensual»), ponle su precio y marca «Es una tarifa de servicio».' },
+      { step: 2, title: 'Registra el servicio', description: 'En Ventas / Compras › Servicios, pulsa «Nuevo servicio» y captura cliente, vigencia, periodicidad y tarifa. Agrega cargos extra si el contrato los incluye.' },
+      { step: 3, title: 'Actívalo', description: 'Un owner o administrador elige «Activar servicio» en el menú de la ficha (o «Activar al guardar» en el alta). Desde ese momento se generan los cargos.' },
+      { step: 4, title: 'Revisa y confirma cada cargo', description: 'El primer día de cada periodo aparece una orden en borrador en «Cargos por periodo». Ábrela, confírmala y registra el cobro.' },
+      { step: 5, title: 'Renueva o cancela', description: 'Cuando el contrato se acerque a su fin, usa «Renovar contrato» para poner una nueva fecha de fin. Si el cliente se va, «Cancelar servicio» pide el motivo y detiene los cargos.' }
+    ],
+    wizard: {
+      id: 'wizard-first-service',
+      title: 'Tu primer servicio con cobro recurrente',
+      description: 'De la tarifa al primer cargo confirmado.',
+      estimatedMinutes: 10,
+      steps: [
+        {
+          id: 'rate',
+          title: 'Crea la tarifa',
+          description: 'La tarifa es un producto marcado como tarifa de servicio. Su precio de venta es el que se propone al agregarla a un contrato.',
+          action: { label: 'Ir a Productos', route: '/admin/products' },
+          checklist: ['Crea el producto con su precio sin impuestos', 'Marca «Es una tarifa de servicio»'],
+          tip: 'Una tarifa por plan: «Plan básico», «Plan empresarial». El precio de cada cliente se ajusta en su contrato.'
+        },
+        {
+          id: 'type',
+          title: 'Define el tipo de servicio (opcional)',
+          description: 'Los tipos agrupan tus servicios y sugieren periodicidad y tarifa al capturar.',
+          action: { label: 'Ir a Tipos de servicio', route: '/admin/service-types' },
+          checklist: ['Crea un tipo como «Soporte técnico»', 'Elige su periodicidad y tarifa sugeridas']
+        },
+        {
+          id: 'contract',
+          title: 'Registra el contrato',
+          description: 'Captura cliente, vigencia, periodicidad y tarifa. Revisa el aviso de cuántos cargos generará el contrato.',
+          action: { label: 'Nuevo servicio', route: '/admin/services/create' },
+          checklist: ['Elige cliente y fechas de inicio y fin', 'Elige cómo se cobra', 'Agrega la tarifa base y, si aplica, cargos extra'],
+          warning: 'Cliente, vigencia, periodicidad y moneda quedan fijos al activar. Revísalos antes.'
+        },
+        {
+          id: 'activate',
+          title: 'Activa el servicio',
+          description: 'Solo el owner y los administradores activan. Si la fecha de inicio ya llegó, el primer cargo se genera en la siguiente hora o de inmediato con «Generar ahora».',
+          checklist: ['Abre la ficha y elige «Activar servicio»', 'Comprueba «Próximo cargo» en la ficha']
+        },
+        {
+          id: 'charge',
+          title: 'Confirma el primer cargo',
+          description: 'En «Cargos por periodo» verás la orden en borrador. Ábrela, revísala y confírmala para poder cobrarla.',
+          action: { label: 'Ver servicios', route: '/admin/services' },
+          checklist: ['Abre la orden del periodo', 'Confírmala', 'Registra el cobro cuando el cliente pague'],
+          tip: 'Activa los avisos «Cargo de un servicio por revisar» y «Servicio por vencer» en Sistema › Notificaciones para recibirlos por correo.'
+        }
+      ]
+    },
+    faqs: [
+      { question: '¿Flowbit cobra solo al cliente?', answer: 'No. Flowbit prepara la orden de venta de cada periodo en borrador. Una persona la confirma y registra el cobro cuando el cliente paga, igual que en cualquier orden.' },
+      { question: '¿Qué pasa si nadie confirma la orden?', answer: 'Se queda en borrador y cuenta como «cargo por revisar» en el listado, el dashboard y la campana hasta que se confirma o se cancela.' },
+      { question: '¿Cómo cambio el precio de un contrato activo?', answer: 'Con «Cambiar tarifa» en el menú de la ficha: capturas el nuevo precio y desde cuándo aplica. Vale para los cargos cuyo periodo inicia en esa fecha o después; las órdenes ya generadas no cambian.' },
+      { question: 'Cancelé por error la orden de un periodo, ¿se pierde el cargo?', answer: 'No. El cargo queda como cancelado y un owner o administrador puede usar «Regenerar» en la ficha para crear de nuevo su orden, con la tarifa vigente en ese periodo.' },
+      { question: '¿Qué pasa cuando llega la fecha de fin?', answer: 'Cobrado el último periodo ya no se generan cargos y el servicio pasa a «Terminado». Se puede renovar en cualquier momento con una nueva fecha de fin.' },
+      { question: '¿Se renueva solo?', answer: 'No. Flowbit avisa antes del vencimiento y la renovación la hace un owner o administrador. Cada renovación queda en el historial.' },
+      { question: '¿Cómo se calcula el ingreso recurrente mensual?', answer: 'Suma los conceptos de los servicios activos, sin impuestos, llevados a un mes: lo semanal se multiplica por 52 y se divide entre 12, y lo anual se divide entre 12. Los servicios pausados no cuentan y cada moneda se muestra por separado.' },
+      { question: '¿Puedo crear el servicio desde el CRM?', answer: 'Sí. Al marcar un lead como ganado, Flowbit pregunta si quieres crear el servicio y abre el alta con el cliente y el nombre del lead ya puestos. La ficha del lead ganado conserva el botón «Crear servicio».' }
+    ],
+    relatedModules: [
+      { label: 'Servicios', route: '/admin/services' },
+      { label: 'Tipos de servicio', route: '/admin/service-types' },
+      { label: 'Productos', route: '/admin/products' },
+      { label: 'Órdenes', route: '/admin/orders' }
+    ],
+    relatedArticles: ['service-types', 'products-create', 'orders-detail', 'crm-leads-detail', 'email-notifications'],
+    tags: ['servicios', 'contrato', 'cobro recurrente', 'suscripción', 'iguala', 'renta', 'mensualidad', 'tarifa', 'renovación', 'MRR', 'ingreso recurrente']
+  },
+  {
+    id: 'service-types',
+    routePatterns: ['/admin/service-types', '/admin/service-types/create', '/admin/service-types/:id'],
+    module: 'orders',
+    moduleLabel: 'Órdenes',
+    moduleEmoji: '🛒',
+    title: 'Tipos de servicio',
+    viewType: 'config',
+    level: 'basico',
+    isNew: true,
+    summary: 'Clasifica tus contratos (internet, soporte, renta de equipo) y ahorra captura con una periodicidad y una tarifa sugeridas.',
+    description: 'El catálogo de tipos de servicio agrupa los contratos de la empresa. Cada tipo tiene nombre, descripción, una periodicidad sugerida y, si quieres, una tarifa sugerida. Al elegir el tipo en un servicio nuevo, Flowbit propone esos valores y tú los ajustas para ese cliente.',
+    importance: 'Con tipos bien definidos filtras el listado de servicios por línea de negocio y todo el equipo captura los contratos de la misma forma, sin recordar qué tarifa o periodicidad lleva cada uno.',
+    tips: [
+      'Crea un tipo por línea de negocio, no por cliente: «Soporte técnico», «Hospedaje», «Renta de equipo».',
+      'La periodicidad y la tarifa del tipo solo son una sugerencia: cada servicio guarda las suyas y cambiar el tipo después no altera los contratos que ya existen.',
+      'En «Tarifa sugerida» solo aparecen los productos marcados como tarifa de servicio.',
+      'Solo el owner y los administradores crean y editan tipos; todo el equipo los usa al registrar servicios.',
+      'Un tipo archivado deja de ofrecerse en servicios nuevos; los que ya lo usan lo conservan.'
+    ],
+    fields: [
+      { label: 'Nombre', required: true, type: 'text', description: 'Cómo se llama esta clase de servicio.', tip: 'Por ejemplo: Internet, Soporte técnico, Renta de equipo.' },
+      { label: 'Periodicidad sugerida', required: false, type: 'select', description: 'Cada cuánto se cobra normalmente este tipo de servicio.' },
+      { label: 'Tarifa sugerida (opcional)', required: false, type: 'relation', description: 'Producto tarifa que se propone como tarifa base al elegir el tipo.' },
+      { label: 'Descripción', required: false, type: 'textarea', description: 'Qué incluye este tipo de servicio.' }
+    ],
+    relatedModules: [
+      { label: 'Tipos de servicio', route: '/admin/service-types' },
+      { label: 'Servicios', route: '/admin/services' },
+      { label: 'Productos', route: '/admin/products' }
+    ],
+    relatedArticles: ['services', 'products-create'],
+    tags: ['tipos de servicio', 'catálogo', 'servicios', 'periodicidad', 'tarifa']
+  },
+  {
     id: 'receivables-aging',
     routePatterns: ['/admin/reports/receivables', '/admin/reports/receivables/:partnerId'],
     module: 'orders',

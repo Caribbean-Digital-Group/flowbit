@@ -13,6 +13,7 @@
 export type FeatureIcon =
   | 'crm'
   | 'sales'
+  | 'services'
   | 'pos'
   | 'inventory'
   | 'storefront'
@@ -152,6 +153,48 @@ export const FEATURE_MODULES: FeatureModule[] = [
     ],
     manualArticles: ['orders-create', 'orders-detail', 'payment-methods-list', 'sales-report', 'sales-targets', 'receivables-aging', 'pricelists'],
     related: ['inventario', 'punto-de-venta', 'crm']
+  },
+  {
+    slug: 'servicios',
+    name: 'Servicios',
+    category: 'Ventas',
+    icon: 'services',
+    gradient: 'from-violet-500 to-indigo-600',
+    tagline: 'Contratos con cobro recurrente: el cargo de cada periodo sale solo.',
+    mexico: 'Tarifas en pesos sin impuestos con el IVA de cada concepto aparte, igualas y rentas mensuales, bimestrales o anuales, y el día de cobro calculado con la hora de tu empresa, no con la de otro país.',
+    seoTitle: 'Software de contratos y cobro recurrente | Flowbit ERP',
+    seoDescription: 'Controla contratos de servicio con cobro recurrente: tarifa, vigencia, órdenes de venta por periodo, renovaciones e ingreso recurrente mensual. Gratis.',
+    keywords: ['cobro recurrente', 'software de contratos de servicio', 'control de igualas', 'facturación recurrente', 'suscripciones', 'ingreso recurrente mensual'],
+    headline: 'Contratos de servicio con cobro recurrente, sin olvidar un solo periodo',
+    intro: 'Registra el contrato de cada cliente con su tarifa, su periodicidad y su vigencia. Flowbit prepara la orden de venta de cada periodo para que solo la revises, la confirmes y la cobres.',
+    benefits: [
+      { title: 'Ningún periodo se queda sin cobrar', description: 'El primer día de cada periodo se genera la orden de venta del contrato. Si un día el proceso no corrió, los periodos atrasados se recuperan.' },
+      { title: 'Sabes cuánto ingreso recurrente tienes', description: 'El listado y el dashboard muestran el ingreso recurrente mensual de los servicios activos, los cargos por revisar y los contratos por vencer.' },
+      { title: 'Renuevas a tiempo', description: 'Flowbit avisa antes de que termine cada contrato, en la campana y por correo, con los días de anticipación que elijas.' }
+    ],
+    features: [
+      { title: 'Contrato con folio y vigencia', description: 'Número de contrato consecutivo o el de tu contrato firmado, fechas de inicio y fin, cliente, vendedor, descripción y condiciones.' },
+      { title: 'Tarifa base y cargos extra', description: 'La tarifa es un producto marcado como tarifa. Su precio se copia al contrato y puedes sumar cargos extra que se cobran cada periodo.' },
+      { title: 'De semanal a anual', description: 'Cobro semanal, quincenal, mensual, bimestral, trimestral, semestral o anual, con periodos que corren desde la fecha de inicio.' },
+      { title: 'Órdenes de venta por periodo', description: 'Cada cargo es una orden de venta en borrador ligada al servicio. Al confirmarla sigue el flujo normal de cobro y cuentas por cobrar.' },
+      { title: 'Cambio de tarifa con vigencia', description: 'Ajusta el precio desde una fecha. Las órdenes ya generadas no cambian y el ajuste queda en el historial.' },
+      { title: 'Pausar, renovar y cancelar', description: 'Pausa un servicio sin perderlo, renueva la vigencia o cancélalo con su motivo. Cada movimiento queda registrado.' },
+      { title: 'Del lead ganado al contrato', description: 'Al ganar una oportunidad en el CRM, Flowbit ofrece crear el servicio con el cliente y el nombre ya puestos.' },
+      { title: 'Tipos de servicio', description: 'Un catálogo para clasificar tus contratos, con periodicidad y tarifa sugeridas al capturar.' }
+    ],
+    useCases: [
+      'Despachos y agencias que cobran igualas mensuales.',
+      'Proveedores de internet, hospedaje, soporte o mantenimiento con contratos por periodo.',
+      'Negocios que rentan equipo o espacios y cobran cada mes.'
+    ],
+    faqs: [
+      { question: '¿Flowbit le cobra a mi cliente automáticamente?', answer: 'No. Flowbit genera la orden de venta de cada periodo en borrador. Tu equipo la revisa, la confirma y registra el cobro cuando el cliente paga.' },
+      { question: '¿Puedo cambiar el precio de un contrato que ya está activo?', answer: 'Sí. El owner o un administrador cambia la tarifa indicando desde qué fecha aplica. Los periodos ya cobrados no se modifican.' },
+      { question: '¿Los contratos se renuevan solos?', answer: 'No. Flowbit avisa antes del vencimiento y tú decides si renuevas, con la nueva fecha de fin. La renovación queda en el historial del servicio.' },
+      { question: '¿Hay prorrateo si el contrato empieza a medio mes?', answer: 'No. Los periodos corren desde la fecha de inicio (por ejemplo, del 15 al 14) y cada uno se cobra completo.' }
+    ],
+    manualArticles: ['services', 'service-types', 'orders-detail', 'crm-leads-detail'],
+    related: ['ventas', 'crm', 'contactos']
   },
   {
     slug: 'gastos',
@@ -601,6 +644,7 @@ export const FEATURE_MODULES: FeatureModule[] = [
 export const FEATURE_ICON_PATHS: Record<FeatureIcon, string> = {
   crm: 'M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z',
   sales: 'M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01',
+  services: 'M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15',
   pos: 'M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z',
   inventory: 'M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4',
   storefront: 'M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z',
@@ -637,7 +681,7 @@ export const MEXICO_HIGHLIGHTS: FeaturePoint[] = [
 
 /** Preguntas frecuentes generales de la landing y del hub. */
 export const PLATFORM_FAQS: FeatureFaq[] = [
-  { question: '¿Qué es Flowbit ERP?', answer: 'Flowbit es un ERP open source en español hecho para México. Reúne CRM, ventas, gastos, punto de venta, inventario, tienda en línea, sitio web, Recursos Humanos, nómina, proyectos y aprobaciones en una sola plataforma web, gratis y sin límite de usuarios.' },
+  { question: '¿Qué es Flowbit ERP?', answer: 'Flowbit es un ERP open source en español hecho para México. Reúne CRM, ventas, contratos de servicio con cobro recurrente, gastos, punto de venta, inventario, tienda en línea, sitio web, Recursos Humanos, nómina, proyectos y aprobaciones en una sola plataforma web, gratis y sin límite de usuarios.' },
   { question: '¿Por qué un ERP hecho para México?', answer: 'Porque calcula la nómina con ISR, IMSS, INFONAVIT e ISN, aplica la Ley Federal del Trabajo en vacaciones, horas extra y días festivos, maneja IVA y pesos mexicanos, y guarda RFC, CURP y NSS. No hay que adaptar un sistema extranjero.' },
   { question: '¿Flowbit es gratis de verdad?', answer: 'Sí. Todos los módulos y usuarios están incluidos sin costo y no se pide tarjeta de crédito. El código es público con licencia MIT.' },
   { question: '¿Flowbit timbra facturas o recibos de nómina (CFDI)?', answer: 'Todavía no. Flowbit guarda los datos fiscales y las claves del SAT, pero el timbrado se hace con tu proveedor de facturación actual.' },
