@@ -165,6 +165,21 @@ Las órdenes generadas llevan al vendedor del servicio, por la misma ruta de con
   «Servicios» con los que nacieron de él.
 - El servicio creado así queda en **borrador** si lo crea un miembro; owner/admin pueden activarlo ahí mismo.
 
+Decisiones de la fase 4 (TRY-171):
+
+- **La pregunta solo aparece en empresas que usan Servicios** (tienen al menos un tipo de servicio o un
+  contrato). A quien no usa el módulo no se le interrumpe al ganar un lead; el botón «Crear servicio»
+  de la ficha del lead ganado está siempre.
+- El alta es la misma pantalla `/admin/services/create`, con `?lead=<id>`; no hay un formulario aparte.
+  También acepta `?partner=<id>`, que usa la tarjeta «Servicios» del contacto.
+- El responsable del lead pasa como vendedor solo si quien crea es owner/admin; el servicio de un
+  miembro queda a su nombre (la base no le deja asignarlo a otra persona).
+- Si el lead no tiene contacto, el alta ofrece elegirlo o crearlo con los datos del lead (con el aviso
+  de contactos parecidos) y, al guardar, el lead se queda con ese contacto.
+- Owner/admin tienen «Activar al guardar» en el alta cuando ya eligieron la tarifa.
+- Un lead que pasa a ganado porque se confirmó su cotización no abre la pregunta: ese cambio lo hace
+  la base, no la pantalla.
+
 ## 7. Pantallas
 
 | Ruta | Contenido |
@@ -213,6 +228,22 @@ Sidebar: grupo **Ventas/Compras** → «Servicios» y «Tipos de servicio» (la 
 - Prorrateo y día de cobro fijo.
 - Canal «Servicios» en el reporte de ventas por canal (`order.origin`).
 - Reporte de ingresos recurrentes, bajas (churn) y proyección en el flujo de efectivo.
+
+### Decisiones de la fase 5 (TRY-172)
+
+- **Ingreso recurrente mensual:** suma de los conceptos vigentes hoy de los servicios **activos**, sin impuestos,
+  llevada a un mes: semanal × 52 ÷ 12, anual ÷ 12, y todo entre `billing_interval`. Los pausados no cuentan. Si hay
+  servicios en varias monedas se muestra una cifra por moneda, sin convertir.
+- **Cargo por revisar:** un cargo cuya orden sigue en borrador. Sale de la lista al confirmar o cancelar la orden.
+- **Una sola fuente:** el RPC `service_contract_summary` da las tres cifras al listado, al dashboard y a la campana. Se
+  ejecuta con los permisos de quien consulta (RLS), sin `SECURITY DEFINER`.
+- **Campana:** owner/admin ven los cargos y vencimientos de toda la empresa; un miembro, solo los de los servicios que
+  vende. El dashboard y el listado muestran siempre los de la empresa.
+- **Dashboard:** la tarjeta «Servicios» solo aparece si la empresa tiene servicios activos o algo pendiente.
+- **Correos:** `service_charge_generated` (uno por cargo, abre la orden) y `service_contract_expiring` (uno por
+  servicio y fecha de fin, con los días de aviso del propio servicio). Detalle en `docs/notifications.md`.
+- **El aviso de vencimiento corre en la base** (`pg_cron`, cada hora), no en el despacho de correos: así usa el día
+  de cada empresa y no depende de que el sitio esté desplegado.
 
 ## 10. Integración con lo que ya existe
 

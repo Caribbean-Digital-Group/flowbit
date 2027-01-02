@@ -50,6 +50,17 @@ const boardRef = ref<HTMLElement | null>(null)
 const savingLeadIds = ref<string[]>([])
 const creatingStageId = ref<string | null>(null)
 const pendingLost = ref<{ lead: CrmKanbanLead; stageId: string; index: number } | null>(null)
+
+// Al ganar un lead se ofrece crear su servicio (TRY-171)
+const { isInUse: isServicesInUse } = useServiceContract()
+const servicesInUse = ref(false)
+const serviceOfferLead = ref<{ id: string; name: string } | null>(null)
+
+const goToCreateService = async () => {
+  const offered = serviceOfferLead.value
+  serviceOfferLead.value = null
+  if (offered) await navigateTo({ path: '/admin/services/create', query: { lead: offered.id } })
+}
 const isSavingLost = ref(false)
 
 // Avisos
@@ -147,6 +158,8 @@ const loadBoard = async () => {
         label: (m.partner_display_name?.trim() || m.partner_name)?.trim() || m.partner_id
       }))
     loadPrefs(companyId, stageList)
+    // Aparte y sin bloquear el tablero: solo decide si se ofrece crear el servicio al ganar.
+    void isServicesInUse(companyId).then((inUse) => { servicesInUse.value = inUse })
   } finally {
     isLoading.value = false
   }
@@ -435,7 +448,11 @@ const performMove = async (
         showToast(`«${lead.name}» volvió a ${previous.stage_name ?? 'su etapa'}.`, 'info')
       }
 
-      if (target.is_won) showToast(`¡Oportunidad ganada! «${lead.name}» se movió a ${target.name}.`, 'won', undo)
+      if (target.is_won) {
+        showToast(`¡Oportunidad ganada! «${lead.name}» se movió a ${target.name}.`, 'won', undo)
+        // Solo a las empresas que usan Servicios se les ofrece crear el contrato (TRY-171).
+        if (!previous.is_won && servicesInUse.value) serviceOfferLead.value = { id: lead.id, name: lead.name ?? '' }
+      }
       else if (target.is_lost) showToast(`«${lead.name}» se marcó como perdido.`, 'info', undo)
       else showToast(`«${lead.name}» se movió a ${target.name}.`, 'success', undo)
     }
@@ -914,6 +931,14 @@ const toastStyles: Record<Toast['tone'], string> = {
       :is-saving="isSavingLost"
       @confirm="confirmLost"
       @cancel="pendingLost = null"
+    />
+
+    <!-- Servicio al ganar -->
+    <ServiceContractLeadWonDialog
+      :open="serviceOfferLead !== null"
+      :lead-name="serviceOfferLead?.name ?? ''"
+      @confirm="goToCreateService"
+      @cancel="serviceOfferLead = null"
     />
 
     <!-- Región viva para lectores de pantalla -->

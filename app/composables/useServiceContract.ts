@@ -97,6 +97,55 @@ export const useServiceContract = () => {
     return data ? toServiceContractRow(data) : null
   }
 
+  /** Servicios que nacieron de un lead (TRY-171). */
+  const getByLead = async (companyId: string, leadId: string): Promise<ServiceContractView[]> => {
+    if (!companyId || !leadId) return []
+    const { data, error } = await supabase
+      .from('service_contract')
+      .select(CONTRACT_SELECT)
+      .eq('company_id', companyId)
+      .eq('lead_id', leadId)
+      .eq('active', true)
+      .order('created_at', { ascending: false })
+    if (error) { console.error('Error fetching service contracts by lead:', error); return [] }
+    return (data ?? []).map(toServiceContractRow)
+  }
+
+  /** Servicios de un cliente, para la tarjeta de su ficha. */
+  const getByPartner = async (companyId: string, partnerId: string): Promise<ServiceContractView[]> => {
+    if (!companyId || !partnerId) return []
+    const { data, error } = await fetchAllRows((from, to) =>
+      supabase
+        .from('service_contract')
+        .select(CONTRACT_SELECT)
+        .eq('company_id', companyId)
+        .eq('partner_id', partnerId)
+        .eq('active', true)
+        .order('created_at', { ascending: false })
+        .order('id', { ascending: true })
+        .range(from, to)
+    )
+    if (error) { console.error('Error fetching service contracts by partner:', error); return [] }
+    return data.map(toServiceContractRow)
+  }
+
+  /**
+   * ¿La empresa usa Servicios? Con un tipo de servicio o un contrato basta. Decide si al ganar un
+   * lead se ofrece crear el servicio: a quien no usa el módulo no se le interrumpe.
+   */
+  const isInUse = async (companyId: string): Promise<boolean> => {
+    if (!companyId) return false
+    const [types, contracts] = await Promise.all([
+      supabase.from('service_type').select('id', { count: 'exact', head: true }).eq('company_id', companyId).eq('active', true),
+      supabase.from('service_contract').select('id', { count: 'exact', head: true }).eq('company_id', companyId)
+    ])
+    if (types.error || contracts.error) {
+      console.error('Error checking services usage:', types.error ?? contracts.error)
+      return false
+    }
+    return (types.count ?? 0) + (contracts.count ?? 0) > 0
+  }
+
   /** El servicio nace en borrador y, si no se indica vendedor, a nombre de quien lo crea (lo fija la base). */
   const create = async (
     companyId: string,
@@ -289,6 +338,24 @@ export const useServiceContract = () => {
     return null
   }
 
+  /**
+   * Ingreso recurrente mensual, servicios por vencer y cargos por revisar (TRY-172).
+   * Con `salespersonPartnerId`, «por vencer» y «por revisar» se limitan a los servicios de esa persona.
+   */
+  const getSummary = async (
+    companyId: string,
+    options: { salespersonPartnerId?: string | null } = {}
+  ): Promise<ServiceContractSummary> => {
+    if (!companyId) return emptyServiceContractSummary()
+    const { data, error } = await supabase.rpc('service_contract_summary', {
+      p_company_id: companyId,
+      p_today: localDateKey(),
+      ...(options.salespersonPartnerId ? { p_salesperson_partner_id: options.salespersonPartnerId } : {})
+    })
+    if (error) { console.error('Error fetching service contract summary:', error); return emptyServiceContractSummary() }
+    return toServiceContractSummary(data)
+  }
+
   /** Servicio de una orden y si la orden es un cargo recurrente (entonces no se desliga). */
   const getOrderLink = async (
     orderId: string,
@@ -413,6 +480,9 @@ export const useServiceContract = () => {
   return {
     getByCompany,
     getById,
+    getByLead,
+    getByPartner,
+    isInUse,
     create,
     update,
     setActive,
@@ -426,6 +496,7 @@ export const useServiceContract = () => {
     getOrders,
     generateCharges,
     regenerateCharge,
+    getSummary,
     getOrderLink,
     getLinkableByPartner,
     setOrderLink,

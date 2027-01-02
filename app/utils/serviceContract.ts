@@ -429,3 +429,182 @@ export const latestServiceChargeFailure = (
     : null
   return typeof message === 'string' && message.trim() ? message : 'No se pudo generar el cargo.'
 }
+
+// ---------------------------------------------------------------------------
+// Resumen: ingreso recurrente, por vencer y cargos por revisar (TRY-172)
+// ---------------------------------------------------------------------------
+
+/** Ingreso recurrente mensual de los servicios activos en una moneda, sin impuestos. */
+export interface ServiceRecurringAmount {
+  currency: string
+  amount: number
+  contracts: number
+}
+
+export interface ServiceExpiringNotice {
+  id: string
+  contract_number: string
+  name: string
+  end_date: string
+  partner_name: string | null
+}
+
+/** Cargo cuya orden sigue en borrador: nadie la ha revisado ni confirmado. */
+export interface ServicePendingCharge {
+  id: string
+  order_id: string
+  order_name: string | null
+  amount_total: number
+  currency: string
+  contract_id: string
+  contract_number: string
+  contract_name: string
+  partner_name: string | null
+  period_start: string
+  period_end: string
+}
+
+/**
+ * Respuesta de `service_contract_summary`. Las listas traen a lo más cinco elementos;
+ * los contadores, el total.
+ */
+export interface ServiceContractSummary {
+  activeCount: number
+  recurring: ServiceRecurringAmount[]
+  expiringCount: number
+  expiring: ServiceExpiringNotice[]
+  pendingCount: number
+  pending: ServicePendingCharge[]
+}
+
+export const emptyServiceContractSummary = (): ServiceContractSummary => ({
+  activeCount: 0,
+  recurring: [],
+  expiringCount: 0,
+  expiring: [],
+  pendingCount: 0,
+  pending: []
+})
+
+const summaryRecord = (value: unknown): Record<string, unknown> | null =>
+  value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null
+
+const summaryText = (value: unknown): string | null =>
+  typeof value === 'string' && value.trim() !== '' ? value : null
+
+const summaryNumber = (value: unknown): number => {
+  const n = typeof value === 'string' && value.trim() === '' ? NaN : Number(value)
+  return Number.isFinite(n) ? n : 0
+}
+
+const summaryList = <T>(value: unknown, map: (item: Record<string, unknown>) => T | null): T[] =>
+  (Array.isArray(value) ? value : []).flatMap((item) => {
+    const record = summaryRecord(item)
+    const mapped = record ? map(record) : null
+    return mapped ? [mapped] : []
+  })
+
+/** Normaliza el JSON del RPC. Cualquier cosa inesperada da un resumen vacío, nunca un error. */
+export const toServiceContractSummary = (value: unknown): ServiceContractSummary => {
+  const data = summaryRecord(value)
+  if (!data) return emptyServiceContractSummary()
+
+  const expiring = summaryList<ServiceExpiringNotice>(data.expiring, (item) => {
+    const id = summaryText(item.id)
+    const endDate = summaryText(item.end_date)
+    if (!id || !endDate) return null
+    return {
+      id,
+      contract_number: summaryText(item.contract_number) ?? '',
+      name: summaryText(item.name) ?? '',
+      end_date: endDate,
+      partner_name: summaryText(item.partner_name)
+    }
+  })
+  const pending = summaryList<ServicePendingCharge>(data.pending, (item) => {
+    const id = summaryText(item.id)
+    const orderId = summaryText(item.order_id)
+    const contractId = summaryText(item.contract_id)
+    if (!id || !orderId || !contractId) return null
+    return {
+      id,
+      order_id: orderId,
+      order_name: summaryText(item.order_name),
+      amount_total: summaryNumber(item.amount_total),
+      currency: summaryText(item.currency) ?? 'MXN',
+      contract_id: contractId,
+      contract_number: summaryText(item.contract_number) ?? '',
+      contract_name: summaryText(item.contract_name) ?? '',
+      partner_name: summaryText(item.partner_name),
+      period_start: summaryText(item.period_start) ?? '',
+      period_end: summaryText(item.period_end) ?? ''
+    }
+  })
+  const recurring = summaryList<ServiceRecurringAmount>(data.recurring, (item) => {
+    const currency = summaryText(item.currency)
+    return currency
+      ? { currency, amount: summaryNumber(item.amount), contracts: summaryNumber(item.contracts) }
+      : null
+  })
+
+  return {
+    activeCount: summaryNumber(data.active_count),
+    recurring,
+    // El contador nunca es menor que lo que trae la lista.
+    expiringCount: Math.max(summaryNumber(data.expiring_count), expiring.length),
+    expiring,
+    pendingCount: Math.max(summaryNumber(data.pending_count), pending.length),
+    pending
+  }
+}
+
+/** Hay algo que mostrar: la empresa usa Servicios o le quedó algo pendiente. */
+export const serviceSummaryHasContent = (summary: ServiceContractSummary): boolean =>
+  summary.activeCount > 0 || summary.expiringCount > 0 || summary.pendingCount > 0
+
+/** «Vence hoy», «Vence mañana», «Vence en 12 días». */
+export const serviceExpiryLabel = (endDate: string, today: string): string => {
+  const days = serviceDaysToExpiry(endDate, today)
+  if (days < 0) return 'Ya venció'
+  if (days === 0) return 'Vence hoy'
+  if (days === 1) return 'Vence mañana'
+  return `Vence en ${days} días`
+}
+
+// ---------------------------------------------------------------------------
+// Del lead ganado al servicio (TRY-171)
+// ---------------------------------------------------------------------------
+
+/** Lo que el alta de un servicio toma de su lead de origen. */
+export interface ServiceLeadSource {
+  name: string | null
+  partner_id: string | null
+  responsible_partner_id: string | null
+  description: string | null
+}
+
+export interface ServiceLeadPrefill {
+  name: string
+  partner_id: string
+  /** Vacío = queda a nombre de quien crea el servicio. */
+  salesperson_partner_id: string
+  description: string
+}
+
+/**
+ * Datos que el lead le hereda al servicio. El responsable del lead solo pasa como vendedor si quien
+ * crea puede asignarlo (owner/admin) y sigue en el equipo; si no, la base rechazaría el alta.
+ */
+export const serviceContractPrefillFromLead = (
+  lead: ServiceLeadSource,
+  options: { canAssignSalesperson: boolean; teamPartnerIds: readonly string[] }
+): ServiceLeadPrefill => {
+  const responsible = lead.responsible_partner_id ?? ''
+  const keepsResponsible = options.canAssignSalesperson && responsible !== '' && options.teamPartnerIds.includes(responsible)
+  return {
+    name: lead.name?.trim() ?? '',
+    partner_id: lead.partner_id ?? '',
+    salesperson_partner_id: keepsResponsible ? responsible : '',
+    description: lead.description?.trim() ?? ''
+  }
+}
