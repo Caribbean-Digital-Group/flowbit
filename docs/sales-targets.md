@@ -42,7 +42,7 @@ quién hizo la venta va aparte.
 
 ## Ventas por vendedor en el reporte
 
-`/admin/reports/sales` desglosa lo cobrado por persona en cualquier periodo (TRY-162, migración `20270101100000_sales_by_seller.sql`):
+`/admin/reports/sales` desglosa lo cobrado por persona en cualquier periodo (TRY-162, migración `20270102090000_sales_by_seller.sql`):
 
 - `get_sales_by_seller(company, from, to)`: cobrado neto, sin IVA y órdenes con cobro. `SECURITY INVOKER`. El renglón con `partner_id` nulo son las ventas sin vendedor (tienda en línea).
 - La suma es «Cobrado neto» del mismo reporte y, en un mes completo, lo vendido de las metas. Lo comprueba `scripts/ci/check-sales-by-seller.sql`.
