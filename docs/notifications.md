@@ -21,6 +21,7 @@ Cada empresa puede recibir un correo cuando ocurre un evento del ERP, con un bot
 | `storefront_order_created` | Un cliente hace un pedido en la tienda en línea (la orden `origin = 'storefront'` pasa a `posted`) | trigger en `order` (TRY-167) |
 | `service_charge_generated` | Un servicio genera la orden (en borrador) de un periodo | trigger en `service_contract_event` (TRY-172) |
 | `service_contract_expiring` | A un servicio activo o pausado le quedan sus días de aviso (`expiry_notice_days`, 30 por defecto) | `enqueue_expiring_service_contract_notifications`, cada hora con `pg_cron` (TRY-172) |
+| `purchase_order_sent_to_supplier` | Alguien del equipo envía una orden de compra **al proveedor**. No es un aviso que se active: ver «Orden de compra al proveedor» | RPC `purchase_order_send_email` (TRY-145) |
 | `quote_sent_to_customer` | Alguien del equipo envía una cotización **al cliente** desde la orden. No es un aviso que se active: ver «Cotización por correo al cliente» | RPC `order_quote_send_email` (TRY-127) |
 | `team_invitation` | Un owner o admin invita a alguien al equipo o reenvía la invitación. No es un aviso que se active: ver «Invitación al equipo» | RPC `queue_team_invitation_email` (TRY-141) |
 | `test` | Botón «Enviar correo de prueba» | RPC `queue_notification_test` |
@@ -133,7 +134,7 @@ _enqueue_notification ──► notification_outbox (pending)
 - `failed`: error de envío. Si es temporal (conexión, 4xx) vuelve a `pending` con espera
   exponencial (1, 2, 4… min, tope 1 h) hasta 5 intentos. Credenciales malas no se reintentan.
 - Un aviso que se queda en `sending` más de 10 minutos se vuelve a tomar.
-- El panel puede reintentar `failed`/`skipped` con `retry_notification`. Los avisos internos toman los destinatarios actuales de la empresa; la cotización y la invitación conservan a su destinatario y solo se reintentan si siguen vigentes.
+- El panel puede reintentar `failed`/`skipped` con `retry_notification`. Los avisos internos toman los destinatarios actuales de la empresa; la cotización, la orden de compra y la invitación conservan a su destinatario y solo se reintentan si siguen vigentes.
 
 ## Plantilla: Bit firma los avisos (TRY-106)
 
@@ -162,7 +163,7 @@ Las órdenes, solicitudes de aprobación y gastos tienen la opción «Reenviar n
 
 ## Cotización por correo al cliente (TRY-127)
 
-Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/EmailForm.vue`). Junto con la invitación al equipo, es el único correo de la cola que sale hacia un tercero. Los dos usan la plantilla `buildCompanyEmail` (`app/utils/companyEmail.ts`).
+Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/EmailForm.vue`). Como la orden de compra y la invitación al equipo, sale hacia un tercero. Los tres usan la plantilla `buildCompanyEmail` (`app/utils/companyEmail.ts`).
 
 - **Flujo:** `order_quote_email_defaults` sugiere el correo (`order.customer_email` o el del contacto) e indica si la empresa puede enviar. `order_quote_send_email` valida y encola, y el panel lo despacha al momento con `/api/notifications/dispatch` (`{ id }`).
 - **Quién:** cualquier miembro del equipo, igual que compartir el enlace. La empresa debe tener encendidos los «Avisos por correo», así que un owner o admin decide si salen correos a su nombre.
@@ -172,6 +173,25 @@ Botón «Correo» del panel «Cotización en línea» de una orden (`Quote/Email
 - **Historial:** el trigger `log_quote_email_sent` escribe el evento `emailed` en `order_quote_event` cuando el servidor de correo acepta el envío, con el destinatario en `note`. Un envío fallido no aparece como enviado; el motivo queda en `/admin/notifications`.
 - `entity_type = 'order_quote'`, no `'order'`: así «Reenviar notificación» de la orden no toma este correo.
 - Pruebas: `scripts/ci/check-quote-email.sql` (en `npm run db:check`) y `tests/utils/quoteEmail.test.ts`.
+
+## Orden de compra al proveedor (TRY-145)
+
+Panel «Envío al proveedor» en una orden de compra confirmada (`Order/SupplierEmailPanel.vue`, `usePurchaseOrderEmail`).
+
+- **Flujo:** `purchase_order_email_defaults` sugiere el correo del contacto e indica si la empresa puede enviar.
+  `purchase_order_send_email` valida y encola, y el panel lo despacha al momento.
+- **Contenido:** la orden completa, sin enlace público. Las líneas y los importes los toma la base, con el código del
+  proveedor (`product_supplier.supplier_sku`) o, si falta, el SKU propio. Las **notas internas nunca se envían**.
+- **Quién y cuándo:** cualquier miembro del equipo, con los «Avisos por correo» encendidos. Solo órdenes confirmadas, sin
+  archivar y de 1 a 200 líneas.
+- **Límites:** los de la cotización: un destinatario, mensaje de hasta 1000 caracteres sin enlaces, **3 por hora por
+  orden** y **30 por hora por empresa**. En descripciones, condiciones de pago y términos, un enlace se cambia por
+  «[enlace omitido]».
+- **Registro:** el trigger `log_purchase_order_email_sent` escribe `order_supplier_email` cuando el servidor de correo
+  acepta el envío. Es una tabla propia porque la cola se limpia a los 90 días. Nadie la escribe desde el cliente.
+- `entity_type = 'order_supplier'`: «Reenviar notificación» de la orden no toma este correo.
+- Plantilla en `app/utils/purchaseOrderEmail.ts`. Pruebas: `scripts/ci/check-purchase-order-email.sql`,
+  `tests/utils/purchaseOrderEmail.test.ts` y `e2e/purchase-order-email.spec.ts`.
 
 ## Invitación al equipo (TRY-141)
 

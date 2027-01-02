@@ -29,11 +29,11 @@ export type NotificationEventType =
   | 'service_charge_generated'
   | 'service_contract_expiring'
 
-/** Todo lo que pasa por la cola: los avisos, la prueba y los correos hacia otra persona: cotización (`quoteEmail.ts`) e invitación (`teamInvitationEmail.ts`). */
-export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer' | 'team_invitation'
+/** Todo lo que pasa por la cola: los avisos, la prueba y los correos hacia otra persona: cotización (`quoteEmail.ts`), orden de compra (`purchaseOrderEmail.ts`) e invitación (`teamInvitationEmail.ts`). */
+export type NotificationOutboxEvent = NotificationEventType | 'test' | 'quote_sent_to_customer' | 'purchase_order_sent_to_supplier' | 'team_invitation'
 
 /** Correos que firma Bit: los que recibe el equipo. */
-export type BitEmailEvent = Exclude<NotificationOutboxEvent, 'quote_sent_to_customer' | 'team_invitation'>
+export type BitEmailEvent = Exclude<NotificationOutboxEvent, 'quote_sent_to_customer' | 'purchase_order_sent_to_supplier' | 'team_invitation'>
 
 export type NotificationEventGroup = 'sales' | 'services' | 'payments' | 'approvals' | 'expenses'
 
@@ -148,6 +148,7 @@ export const NOTIFICATION_EVENT_LABELS: Record<NotificationOutboxEvent, string> 
   ...Object.fromEntries(NOTIFICATION_EVENTS.map(e => [e.key, e.label])) as Record<NotificationEventType, string>,
   test: 'Correo de prueba',
   quote_sent_to_customer: 'Cotización enviada al cliente',
+  purchase_order_sent_to_supplier: 'Orden de compra enviada al proveedor',
   team_invitation: 'Invitación al equipo'
 }
 

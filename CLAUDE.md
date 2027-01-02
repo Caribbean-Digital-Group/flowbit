@@ -311,7 +311,7 @@ flowbit/
 > `netlify/functions/notifications-dispatch.mts`. La contraseña SMTP se cifra en el servidor (`notification_smtp_secret`,
 > sin acceso para `authenticated`). Plantilla y catálogo de eventos en `app/utils/notifications.ts`; usa los tipos generados
 > (`Tables<'notification_settings'>`, `Tables<'notification_outbox'>`). Proveedor recomendado y variables: `docs/notifications.md`.
-> Los correos hacia otra persona (cotización al cliente e invitación al equipo, `queue_team_invitation_email`) usan `app/utils/companyEmail.ts`, con destinatario y topes validados en la base.
+> Los correos hacia otra persona (cotización al cliente, orden de compra al proveedor con `purchase_order_send_email` e invitación al equipo, `queue_team_invitation_email`) usan `app/utils/companyEmail.ts`, con destinatario y topes validados en la base.
 > Bit firma los correos internos (avatar `public/email/bit.png`, saludo por evento en `BIT_EMAIL_INTROS`). Órdenes, solicitudes y gastos
 > tienen «Reenviar notificación» en su menú (owner/admin, RPC `resend_record_notification`, `useNotificationResend`).
 >

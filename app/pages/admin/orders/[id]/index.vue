@@ -1509,6 +1509,13 @@ const formatDate = (dateString: string | null): string => {
         @changed="loadOrder"
       />
 
+      <OrderSupplierEmailPanel
+        v-if="!isEditing && orderId && selectedCompanyId && formData.order_type === 'purchase' && formData.order_state !== 'draft'"
+        :order-id="orderId"
+        :company-id="selectedCompanyId"
+        :readonly="isArchived || formData.order_state !== 'posted'"
+      />
+
       <OrderServiceLink
         v-if="!isEditing && orderId && selectedCompanyId && formData.order_type === 'sale'"
         :order-id="orderId"

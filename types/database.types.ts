@@ -4579,6 +4579,66 @@ export type Database = {
           },
         ]
       }
+      order_supplier_email: {
+        Row: {
+          actor_name: string | null
+          company_id: string
+          created_at: string
+          created_by: string | null
+          id: string
+          order_id: string
+          recipient: string
+        }
+        ComputedFields: never
+        Insert: {
+          actor_name?: string | null
+          company_id: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_id: string
+          recipient: string
+        }
+        Update: {
+          actor_name?: string | null
+          company_id?: string
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          order_id?: string
+          recipient?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_supplier_email_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "company"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_supplier_email_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "order"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_supplier_email_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_order_attribution"
+            referencedColumns: ["order_id"]
+          },
+          {
+            foreignKeyName: "order_supplier_email_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "v_orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       order_refund: {
         Row: {
           active: boolean
@@ -15462,6 +15522,14 @@ export type Database = {
       project_task_timesheet_hours: {
         Args: { p_task_id: string }
         Returns: number
+      }
+      purchase_order_email_defaults: {
+        Args: { p_order_id: string }
+        Returns: Json
+      }
+      purchase_order_send_email: {
+        Args: { p_message?: string; p_order_id: string; p_recipient: string }
+        Returns: string
       }
       queue_notification_test: {
         Args: { p_company_id: string }
