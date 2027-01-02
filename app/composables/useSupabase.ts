@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Database } from '~/types/database.types'
 import { emailConfirmUrl } from '~/utils/authRedirect'
+import { isEmailNotConfirmedError, resendErrorMessage } from '~/utils/confirmationResend'
 import { passwordErrorMessage } from '~/utils/password'
 
 let supabaseClient: SupabaseClient<Database> | null = null
@@ -53,6 +54,8 @@ interface AuthResult {
   success: boolean
   error: string | null
   requiresConfirmation?: boolean
+  /** La contraseña es correcta, pero falta confirmar el correo. */
+  emailNotConfirmed?: boolean
 }
 
 interface ChangePasswordResult extends AuthResult {
@@ -140,6 +143,19 @@ export const useSupabaseAuth = () => {
     return { success: true, error: null }
   }
 
+  /** Pide otro correo de confirmación. `success` no dice si la cuenta existe: Supabase responde igual. */
+  const resendConfirmation = async (email: string, redirect?: unknown): Promise<AuthResult> => {
+    const { error } = await supabase.auth.resend({
+      type: 'signup',
+      email,
+      options: { emailRedirectTo: emailConfirmUrl(window.location.origin, redirect) },
+    })
+    if (error) console.error('Error resending confirmation email:', error)
+
+    const message = resendErrorMessage(error)
+    return { success: !message, error: message }
+  }
+
   const signInOrSignUp = async (credentials: LoginCredentials): Promise<AuthResult> => {
     const { data: signInData, error: signInError } = await supabase.auth.signInWithPassword({
       email: credentials.email,
@@ -151,6 +167,10 @@ export const useSupabaseAuth = () => {
         await authStore.setSession(signInData.session)
       }
       return { success: true, error: null }
+    }
+
+    if (isEmailNotConfirmedError(signInError)) {
+      return { success: false, error: 'Aún no confirmas tu correo. Abre el enlace que te enviamos o pide otro.', emailNotConfirmed: true }
     }
 
     if (!isInvalidCredentialsError(signInError)) {
@@ -255,5 +275,5 @@ export const useSupabaseAuth = () => {
     return { success: true, error: null, otherSessionsClosed: !error }
   }
 
-  return { signIn, signUp, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
+  return { signIn, signUp, resendConfirmation, signInOrSignUp, signInOrCreate, signOut, requestPasswordReset, updatePassword, changePassword }
 }

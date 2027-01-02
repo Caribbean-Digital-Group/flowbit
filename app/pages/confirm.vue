@@ -41,6 +41,10 @@ onMounted(async () => {
         >
           Iniciar sesión
         </NuxtLink>
+        <div class="mt-8 border-t border-slate-100 pt-6">
+          <p class="mb-4 text-sm text-slate-500">¿Aún no confirmas tu cuenta? Te enviamos un enlace nuevo.</p>
+          <FormResendConfirmation :redirect="destination" />
+        </div>
       </template>
     </div>
   </main>
